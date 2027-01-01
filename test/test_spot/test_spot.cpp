@@ -1,4 +1,9 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+#include <algorithm>
 #include <initializer_list>
+#include <vector>
 
 #include "../HandheldToy.h"
 #include "../PerceivedColor.h"
@@ -66,7 +71,7 @@ void test_target_shows_for_a_second_after_a_dark_pause_of_one_second() {
   t.onlyKeyShowing(target);
 }
 
-void test_every_target_and_every_position_comes_up() {
+void test_targets_and_positions_are_random() {
   bool targets[RAINBOW_LENGTH] = {};
   uint16_t positions[KEY_COUNT] = {};
   for (uint32_t seed = 0; seed < 3200; seed++) {
@@ -77,35 +82,146 @@ void test_every_target_and_every_position_comes_up() {
     t.wait(1500);
     positions[t.onlyKeyShowing(target)]++;
   }
-  for (bool seen : targets) TEST_ASSERT_TRUE(seen);
+  // Some colors are rarer than others, and may not come up by chance.
+  TEST_ASSERT_GREATER_THAN(220,
+                           std::count(targets, targets + RAINBOW_LENGTH, true));
   for (uint16_t count : positions) TEST_ASSERT_UINT16_WITHIN(60, 200, count);
 }
 
-// Checks that the wrong colors lie within a range of distances from the Target,
-// and at least three of them on each side of it.
-static void checkWrongColors(const SpotToy &t, const Turn &turn, double nearest,
-                             double farthest) {
-  uint8_t before = 0;
-  uint8_t after = 0;
-  for (uint8_t i = 0; i < KEY_COUNT; i++) {
-    if (i == turn.key) continue;
-    const double distance = perceivedDistance(turn.target, t.key(i));
-    TEST_ASSERT_TRUE_MESSAGE(distance > nearest - 0.001, "too similar");
-    TEST_ASSERT_TRUE_MESSAGE(distance < farthest + 0.001, "too different");
-    (stepsAlongRainbow(turn.target, t.key(i)) < 0 ? before : after)++;
+// One of the colors to choose from, and what a player can tell about it without
+// knowing the Target.
+struct Choice {
+  int position;      // on the rainbow
+  uint8_t key;       // one that shows it
+  uint8_t keys;      // how many do
+  double isolation;  // the distance to the most similar other color
+};
+
+typedef std::vector<Choice> Choices;
+
+// The different colors that the Keys show, in their order along the rainbow. It
+// begins after the longest part of the rainbow without any.
+static Choices choicesOf(const SpotToy &t) {
+  Choices choices;
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    const int position = rainbowPosition(t.key(key));
+    const auto known = std::find_if(
+        choices.begin(), choices.end(),
+        [&](const Choice &choice) { return choice.position == position; });
+    if (known == choices.end()) {
+      choices.push_back({position, key, 1, 100});
+    } else {
+      known->keys++;
+    }
   }
-  TEST_ASSERT_GREATER_OR_EQUAL_UINT8_MESSAGE(3, before, "side before");
-  TEST_ASSERT_GREATER_OR_EQUAL_UINT8_MESSAGE(3, after, "side after");
+  for (Choice &a : choices) {
+    for (const Choice &b : choices) {
+      if (a.key == b.key) continue;
+      a.isolation =
+          fmin(a.isolation, perceivedDistance(t.key(a.key), t.key(b.key)));
+    }
+  }
+  std::sort(
+      choices.begin(), choices.end(),
+      [](const Choice &a, const Choice &b) { return a.position < b.position; });
+  size_t first = 0;
+  int longest = 0;
+  for (size_t i = 0; i < choices.size(); i++) {
+    const int previous = i > 0 ? choices[i - 1].position
+                               : choices.back().position - RAINBOW_LENGTH;
+    if (choices[i].position - previous <= longest) continue;
+    longest = choices[i].position - previous;
+    first = i;
+  }
+  std::rotate(choices.begin(), choices.begin() + first, choices.end());
+  return choices;
 }
 
-void test_first_wrong_colors_are_25_to_50_away_on_both_sides() {
-  for (uint32_t seed = 0; seed < 1000; seed++) {
+// Ways to choose without having looked at the Target. As only one Key shows it,
+// they choose among the colors that show once, which are given by their places
+// among all of them.
+typedef std::vector<size_t> Places;
+struct BlindPlayer {
+  const char *name;
+  size_t (*choose)(const Choices &all, const Places &single, uint32_t turn);
+};
+static const BlindPlayer BLIND_PLAYERS[] = {
+    {"most isolated",
+     [](const Choices &all, const Places &single, uint32_t) {
+       return *std::max_element(single.begin(), single.end(),
+                                [&](size_t a, size_t b) {
+                                  return all[a].isolation < all[b].isolation;
+                                });
+     }},
+    {"middle",
+     [](const Choices &all, const Places &single, uint32_t) {
+       // Along the rainbow, between the first color and the last one.
+       const auto offset = [&](size_t place) {
+         const int start = all.front().position;
+         const int steps = all[place].position - start + RAINBOW_LENGTH;
+         const int length = all.back().position - start + RAINBOW_LENGTH;
+         return abs(2 * (steps % RAINBOW_LENGTH) - length % RAINBOW_LENGTH);
+       };
+       return *std::min_element(
+           single.begin(), single.end(),
+           [&](size_t a, size_t b) { return offset(a) < offset(b); });
+     }},
+    {"first", [](const Choices &, const Places &single,
+                 uint32_t) { return single.front(); }},
+    {"last", [](const Choices &, const Places &single,
+                uint32_t) { return single.back(); }},
+    {"random",
+     [](const Choices &, const Places &single, uint32_t turn) {
+       // Other random numbers than those of the toy.
+       return single[RandomSource(~turn).below(single.size())];
+     }},
+};
+static const uint8_t BLIND_PLAYER_COUNT =
+    sizeof(BLIND_PLAYERS) / sizeof(BLIND_PLAYERS[0]);
+
+// How well the blind players do over many turns.
+struct BlindScores {
+  uint32_t turns = 0;
+  uint32_t right[BLIND_PLAYER_COUNT] = {};
+  double expected = 0;  // of guessing among the colors that show once
+
+  void note(const SpotToy &t, const Turn &turn) {
+    const Choices all = choicesOf(t);
+    Places single;
+    for (size_t i = 0; i < all.size(); i++) {
+      if (all[i].keys == 1) single.push_back(i);
+    }
+    for (uint8_t i = 0; i < BLIND_PLAYER_COUNT; i++) {
+      const size_t chosen = BLIND_PLAYERS[i].choose(all, single, turns);
+      if (all[chosen].key == turn.key) right[i]++;
+    }
+    expected += 1.0 / single.size();
+    turns++;
+  }
+  // Allows a quarter more for chance, which is enough for thousands of turns.
+  void checkNoBetterThanGuessing() const {
+    bool better = false;
+    for (uint8_t i = 0; i < BLIND_PLAYER_COUNT; i++) {
+      char line[80];
+      snprintf(line, sizeof(line), "%s: %.1f%% right, guessing: %.1f%%",
+               BLIND_PLAYERS[i].name, 100.0 * right[i] / turns,
+               100 * expected / turns);
+      if (right[i] < 1.25 * expected) continue;
+      TEST_MESSAGE(line);
+      better = true;
+    }
+    TEST_ASSERT_FALSE_MESSAGE(better, "the Target can be found blindly");
+  }
+};
+
+void test_first_target_cannot_be_found_without_having_seen_it() {
+  BlindScores scores;
+  for (uint32_t seed = 0; seed < 2000; seed++) {
     SpotToy t(seed);
     t.wait(1000);
-    const Color target = t.commonColor();
-    t.wait(1500);
-    checkWrongColors(t, {target, t.onlyKeyShowing(target)}, 25, 50);
+    scores.note(t, watch(t));
   }
+  scores.checkNoBetterThanGuessing();
 }
 
 // Presses the Target, and waits until the next one is due.
@@ -114,38 +230,97 @@ static void find(SpotToy &t, const Turn &turn) {
   t.wait(1000);
 }
 
-void test_wrong_colors_get_closer_by_7_percent_down_to_5_to_10() {
-  // 25 shortened by 7% for each Target found. The farthest is twice as far.
-  static const double NEAREST[] = {
-      25,      23.25,   21.6225, 20.1089, 18.7013, 17.3922, 16.1747, 15.0425,
-      13.9895, 13.0103, 12.0995, 11.2526, 10.4649, 9.7324,  9.0511,  8.4175,
-      7.8283,  7.2803,  6.7707,  6.2967,  5.8560,  5.4460,  5.0648};
-  for (uint32_t seed = 0; seed < 100; seed++) {
+void test_targets_at_the_limit_cannot_be_found_without_having_seen_them() {
+  BlindScores scores;
+  for (uint32_t seed = 0; seed < 400; seed++) {
     SpotToy t(seed);
     for (uint8_t found = 0; found < 32; found++) {
       const Turn turn = watch(t);
-      const double nearest = found < 23 ? NEAREST[found] : 5;
-      checkWrongColors(t, turn, nearest, 2 * nearest);
+      if (found >= 23) scores.note(t, turn);
+      find(t, turn);
+    }
+  }
+  scores.checkNoBetterThanGuessing();
+}
+
+// Checks that the colors are at least this far apart, and that they are as many
+// as fit, up to 16.
+static void checkColors(const SpotToy &t, double distance) {
+  const Choices choices = choicesOf(t);
+  for (const Choice &choice : choices) {
+    TEST_ASSERT_TRUE_MESSAGE(choice.isolation > distance - 0.001,
+                             "too similar");
+  }
+  if (choices.size() == KEY_COUNT) return;
+  for (int position = 0; position < RAINBOW_LENGTH; position++) {
+    const Color another = colorAtPosition(position);
+    const bool fits =
+        std::all_of(choices.begin(), choices.end(), [&](const Choice &choice) {
+          return perceivedDistance(another, t.key(choice.key)) >= distance;
+        });
+    TEST_ASSERT_FALSE_MESSAGE(fits, "another color would fit");
+  }
+}
+
+// 25 shortened by 7% for each Target found, down to 5.
+static double distanceAfter(uint8_t found) {
+  static const double DISTANCES[] = {
+      25,      23.25,   21.6225, 20.1089, 18.7013, 17.3922, 16.1747, 15.0425,
+      13.9895, 13.0103, 12.0995, 11.2526, 10.4649, 9.7324,  9.0511,  8.4175,
+      7.8283,  7.2803,  6.7707,  6.2967,  5.8560,  5.4460,  5.0648};
+  return found < 23 ? DISTANCES[found] : 5;
+}
+
+void test_colors_get_closer_by_7_percent_down_to_5() {
+  for (uint32_t seed = 0; seed < 50; seed++) {
+    SpotToy t(seed);
+    for (uint8_t found = 0; found < 32; found++) {
+      const Turn turn = watch(t);
+      checkColors(t, distanceAfter(found));
       find(t, turn);
     }
   }
 }
 
-void test_wrong_colors_use_the_whole_range() {
-  double nearest = 100;
-  double farthest = 0;
-  for (uint32_t seed = 0; seed < 100; seed++) {
+void test_neighboring_colors_are_hardly_farther_apart_than_needed() {
+  for (uint32_t seed = 0; seed < 50; seed++) {
     SpotToy t(seed);
-    const Turn turn = watch(t);
-    for (uint8_t i = 0; i < KEY_COUNT; i++) {
-      if (i == turn.key) continue;
-      const double distance = perceivedDistance(turn.target, t.key(i));
-      nearest = fmin(nearest, distance);
-      farthest = fmax(farthest, distance);
+    for (uint8_t found = 0; found < 32; found++) {
+      const Turn turn = watch(t);
+      // Before, the colors go almost around the rainbow. The last ones then may
+      // have to skip some that are too close to the first ones.
+      if (found >= 16) {
+        const Choices choices = choicesOf(t);
+        TEST_ASSERT_EQUAL(KEY_COUNT, choices.size());
+        for (uint8_t i = 1; i < KEY_COUNT; i++) {
+          const double step = perceivedDistance(t.key(choices[i - 1].key),
+                                                t.key(choices[i].key));
+          TEST_ASSERT_TRUE_MESSAGE(step < 1.5 * distanceAfter(found), "a gap");
+        }
+      }
+      find(t, turn);
     }
   }
-  TEST_ASSERT_TRUE(nearest < 26);
-  TEST_ASSERT_TRUE(farthest > 49);
+}
+
+void test_half_of_the_colors_show_once_and_the_others_share_the_other_keys() {
+  for (uint32_t seed = 0; seed < 200; seed++) {
+    SpotToy t(seed);
+    for (uint8_t found = 0; found < 32; found++) {
+      const Turn turn = watch(t);  // which checks that the Target shows once
+      std::vector<uint8_t> keys;
+      for (const Choice &choice : choicesOf(t)) keys.push_back(choice.keys);
+      std::sort(keys.begin(), keys.end());
+      const uint8_t once =
+          keys.size() == KEY_COUNT ? 16 : (keys.size() + 1) / 2;
+      for (uint8_t i = 0; i < once; i++) TEST_ASSERT_EQUAL_UINT8(1, keys[i]);
+      if (once < keys.size()) {
+        TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(1, keys.back() - keys[once],
+                                          "uneven");
+      }
+      find(t, turn);
+    }
+  }
 }
 
 void test_each_target_is_at_least_25_away_from_the_previous_one() {
@@ -237,14 +412,14 @@ static uint8_t playToTheEnd(SpotToy &t) {
   return last.key;
 }
 
-// Checks that a Run starts right now, at the easiest range, and leaves it at
-// its first choice.
+// Checks that a Run starts right now, at the easiest distance, and leaves it
+// at its first choice.
 static Turn checkNewRun(SpotToy &t) {
   t.waitInTheDark(999);
   t.wait(1);
   TEST_ASSERT_FALSE(t.isDark());
   const Turn turn = watch(t);
-  checkWrongColors(t, turn, 25, 50);
+  checkColors(t, 25);
   return turn;
 }
 
@@ -443,10 +618,13 @@ void test_the_distance_used_by_these_tests_is_right() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_target_shows_for_a_second_after_a_dark_pause_of_one_second);
-  RUN_TEST(test_every_target_and_every_position_comes_up);
-  RUN_TEST(test_first_wrong_colors_are_25_to_50_away_on_both_sides);
-  RUN_TEST(test_wrong_colors_get_closer_by_7_percent_down_to_5_to_10);
-  RUN_TEST(test_wrong_colors_use_the_whole_range);
+  RUN_TEST(test_targets_and_positions_are_random);
+  RUN_TEST(test_first_target_cannot_be_found_without_having_seen_it);
+  RUN_TEST(test_targets_at_the_limit_cannot_be_found_without_having_seen_them);
+  RUN_TEST(test_colors_get_closer_by_7_percent_down_to_5);
+  RUN_TEST(test_neighboring_colors_are_hardly_farther_apart_than_needed);
+  RUN_TEST(
+      test_half_of_the_colors_show_once_and_the_others_share_the_other_keys);
   RUN_TEST(test_each_target_is_at_least_25_away_from_the_previous_one);
   RUN_TEST(test_finding_the_target_plays_a_green_ripple_from_its_key);
   RUN_TEST(test_next_target_shows_half_a_second_after_the_ripple);

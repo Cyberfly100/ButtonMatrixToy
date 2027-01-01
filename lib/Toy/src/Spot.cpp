@@ -2,19 +2,23 @@
 
 #include <math.h>
 
-#include "ColorDistance.h"
 #include "GreenRipple.h"
 #include "Rainbow.h"
+#include "RainbowLooks.h"
 #include "RunEnd.h"
 #include "Shuffle.h"
+
+// How far along the rainbow to begin instead if the Target would be too similar
+// to the previous one. Over a third of it on, the colors most likely differ
+// enough. Has no common factor with RAINBOW_COLORS, to come to every start.
+static const uint8_t NEXT_START = 97;
 
 void Spot::start(ModeContext &context) { startRun(context); }
 
 void Spot::startRun(ModeContext &context) {
   clock_.begin(Phase::OPENING_PAUSE, context.now);
   found_ = 0;
-  nearest_ = STARTING_NEAREST;
-  farthest_ = STARTING_FARTHEST;
+  distance_ = STARTING_DISTANCE;
 }
 
 void Spot::update(ModeContext &context) {
@@ -44,8 +48,7 @@ void Spot::choose(uint8_t key, ModeContext &context) {
 
 void Spot::bringColorsCloser() {
   const float kept = (100 - CLOSER_PERCENT) / 100.0f;
-  nearest_ = fmaxf(nearest_ * kept, MINIMUM_NEAREST);
-  farthest_ = fmaxf(farthest_ * kept, MINIMUM_FARTHEST);
+  distance_ = fmaxf(distance_ * kept, MINIMUM_DISTANCE);
 }
 
 void Spot::endTimedPhases(ModeContext &context) {
@@ -90,64 +93,44 @@ bool Spot::endPhaseIfOver(ModeContext &context) {
 }
 
 void Spot::prepareTurn(RandomSource &random) {
-  chooseTarget(random);
-  uint8_t wrong[KEY_COUNT - 1];
-  chooseWrongColors(wrong, random);
+  uint8_t colors[KEY_COUNT];
+  const uint8_t count = chooseColors(colors, random);
+  target_ = colors[0];
 
-  choices_[0] = target_;
-  for (uint8_t i = 1; i < KEY_COUNT; i++) choices_[i] = wrong[i - 1];
+  // Every color shows on one Key. Any Keys left over go to the last half of the
+  // colors in turn, so that the Target is not the only one that shows once.
+  shuffle(colors + 1, count - 1, random);
+  const uint8_t single = (count + 1) / 2;
+  for (uint8_t i = 0; i < KEY_COUNT; i++) {
+    choices_[i] =
+        colors[i < count ? i : single + (i - count) % (count - single)];
+  }
   shuffle(choices_, KEY_COUNT, random);
   targetKey_ = 0;
   while (choices_[targetKey_] != target_) targetKey_++;
 }
 
-// This and choosing the wrong colors go through all colors once and then draw
-// from the fitting ones. That takes the same time whatever the random numbers
-// are, while drawing until a color fits might take long.
-void Spot::chooseTarget(RandomSource &random) {
-  if (found_ == 0) {
-    target_ = random.below(RAINBOW_COLORS);
-    return;
-  }
-  const Oklab previous = oklab(rainbow(target_));
-  uint8_t fitting[RAINBOW_COLORS];
+uint8_t Spot::chooseColors(uint8_t (&colors)[KEY_COUNT], RandomSource &random) {
+  const RainbowLooks looks;
+  // Where the Target lies among the colors, as a fraction of 65536. If that
+  // color is too close to the previous Target, others are tried, but for the
+  // same place. Drawing from the remaining colors instead would favor the outer
+  // ones, and now and then there are none.
+  const uint32_t place = random.below(65536);
+  uint8_t start = random.below(RAINBOW_COLORS);
   uint8_t count = 0;
-  for (uint8_t position = 0; position < RAINBOW_COLORS; position++) {
-    const float change = colorDistance(previous, oklab(rainbow(position)));
-    if (change >= MINIMUM_TARGET_CHANGE) fitting[count++] = position;
+  uint8_t drawn = 0;
+  for (uint8_t i = 0; i < RAINBOW_COLORS; i++) {
+    count = looks.takeFrom(start, distance_, colors, KEY_COUNT);
+    drawn = place * count / 65536;
+    if (found_ == 0) break;
+    if (looks.distance(target_, colors[drawn]) >= MINIMUM_TARGET_CHANGE) break;
+    start = (start + NEXT_START) % RAINBOW_COLORS;
   }
-  target_ = fitting[random.below(count)];
-}
-
-void Spot::chooseWrongColors(uint8_t (&wrong)[KEY_COUNT - 1],
-                             RandomSource &random) const {
-  static_assert(2 * WRONG_KEYS_PER_SIDE < KEY_COUNT, "Too few wrong Keys");
-  const Oklab target = oklab(rainbow(target_));
-  // First the ones on one side of the Target, and then those on the other. A
-  // color is on the side from which the way along the rainbow is shorter. As
-  // the number of colors is odd, there is none just opposite the Target.
-  uint8_t fitting[RAINBOW_COLORS - 1];
-  uint8_t count = 0;
-  uint8_t firstSide = 0;
-  for (uint8_t steps = 1; steps < RAINBOW_COLORS; steps++) {
-    const uint8_t position = (target_ + steps) % RAINBOW_COLORS;
-    const float distance = colorDistance(target, oklab(rainbow(position)));
-    if (distance < nearest_ || distance > farthest_) continue;
-    fitting[count++] = position;
-    if (steps <= RAINBOW_COLORS / 2) firstSide = count;
-  }
-
-  for (uint8_t i = 0; i < KEY_COUNT - 1; i++) {
-    uint8_t drawn;
-    if (i < WRONG_KEYS_PER_SIDE) {
-      drawn = random.below(firstSide);
-    } else if (i < 2 * WRONG_KEYS_PER_SIDE) {
-      drawn = firstSide + random.below(count - firstSide);
-    } else {
-      drawn = random.below(count);
-    }
-    wrong[i] = fitting[drawn];
-  }
+  const uint8_t target = colors[drawn];
+  colors[drawn] = colors[0];
+  colors[0] = target;
+  return count;
 }
 
 void Spot::draw(ModeContext &context) const {

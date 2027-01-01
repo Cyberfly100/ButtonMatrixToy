@@ -53,12 +53,11 @@ inline int rainbowPosition(const Color &color) {
   return (170 + color.g / 3) % RAINBOW_LENGTH;
 }
 
-// How many steps along the rainbow lead from one color to another, the short
-// way around: from -127 to 127, where the sign tells the side. As the number of
-// colors is odd, no color is equally far both ways.
-inline int stepsAlongRainbow(const Color &from, const Color &to) {
-  const int steps = rainbowPosition(to) - rainbowPosition(from);
-  if (steps > RAINBOW_LENGTH / 2) return steps - RAINBOW_LENGTH;
-  if (steps < -(RAINBOW_LENGTH / 2)) return steps + RAINBOW_LENGTH;
-  return steps;
+// The color at a place on the rainbow, counted as above.
+inline Color colorAtPosition(int position) {
+  const uint8_t rising = position % 85 * 3;
+  const uint8_t falling = 255 - rising;
+  if (position < 85) return {rising, falling, 0};
+  if (position < 170) return {falling, 0, rising};
+  return {0, rising, falling};
 }
