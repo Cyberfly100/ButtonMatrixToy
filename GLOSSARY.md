@@ -20,8 +20,12 @@ One of the 16 positions on the grid, consisting of a button and the light beneat
 _Avoid_: Pixel, LED, cell, pad
 
 **Run**:
-One attempt at a Mode that keeps a score, from its start until the score is shown.
+One attempt at a Mode that keeps a score, from its start until the score can no longer change.
 _Avoid_: Game, round, try
+
+**Best Score**:
+The highest score of any finished Run in a Mode. Each Mode that keeps a score has its own.
+_Avoid_: High score, record
 
 **Mistake**:
 A wrong press that ends a Run.
@@ -102,3 +106,29 @@ _Avoid_: Simon, which is a different Mode
 
 **Avoidable Mismatch**:
 A Mismatch the player could have prevented by remembering: the Partner of the first Key, or the second Key itself, had been seen before. Only these lower the score.
+
+## Lights Out
+
+**Lights Out**:
+The Mode in which the player solves one Puzzle after another.
+
+**Puzzle**:
+A grid of lit and dark Keys that the player has to turn completely dark, where each press flips a Key and its direct neighbors.
+_Avoid_: Panel, level, board
+
+**Shortest Solution**:
+The fewest presses that solve a Puzzle from how it was first shown. It determines how hard the Puzzle is.
+_Avoid_: Optimal solution, par
+
+**Hint**:
+A Key the toy points out to a player who has stopped pressing, because pressing it leads to the dark grid in the fewest presses.
+_Avoid_: Help, tip
+
+## Ripples
+
+**Ripples**:
+The Mode in which every press sends out a Wave, and Waves mix where they meet. There is nothing to win.
+
+**Wave**:
+A ring of one color that spreads over the grid from a pressed Key.
+_Avoid_: Ripple, which is the effect other Modes play when the player got something right
