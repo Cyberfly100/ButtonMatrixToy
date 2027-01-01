@@ -1,30 +1,18 @@
-#include <Fade.h>
-#include <Simon.h>
-#include <Snake.h>
-
 #include <vector>
 
 #include "../HandheldToy.h"
 #include "../RunChecks.h"
+#include "../ShippedToy.h"
 
 void setUp() {}
 void tearDown() {}
 
 typedef std::vector<uint8_t> Keys;
 
-// The toy as it ships, powered on with Simon as the saved Mode.
-struct SimonToy : HandheldToy {
-  Fade fade;
-  Snake snake;
-  Simon simon;
-
+// Powered on with Simon as the saved Mode.
+struct SimonToy : ShippedToy {
   explicit SimonToy(uint32_t seed, uint32_t startTime = 0)
-      : HandheldToy(3, seed, startTime) {
-    modes[0] = &fade;
-    modes[1] = &snake;
-    modes[2] = &simon;
-    toy.start(now, 3);
-  }
+      : ShippedToy(3, seed, startTime) {}
 
   // Watches Playback until this many Keys have lit up and gone dark again, and
   // returns them. What is still lit from Recall is not counted.
@@ -60,8 +48,6 @@ struct SimonToy : HandheldToy {
     for (uint8_t correct : sequence) pressCorrectly(correct);
   }
 };
-
-static uint8_t otherKey(uint8_t key) { return (key + 1) % KEY_COUNT; }
 
 // Checks that a Run starts right now, and returns the only Key of its Sequence.
 static uint8_t checkNewRun(SimonToy &t) {
@@ -186,23 +172,7 @@ void test_completed_sequence_plays_a_green_ripple_from_the_last_key() {
     t.tap(last);
     assertColor(GRADIENT[last], t.key(last));
     TEST_ASSERT_EQUAL_UINT8(last, t.litKey());
-    uint16_t litAt[KEY_COUNT] = {};
-    uint8_t brightest[KEY_COUNT] = {};
-    for (uint16_t elapsed = 1; elapsed < 500; elapsed++) {
-      t.wait(1);
-      for (uint8_t i = 0; i < KEY_COUNT; i++) {
-        const Color color = t.key(i);
-        if (color == OFF) continue;
-        // The last Key also still fades in its own color.
-        if (i != last || elapsed >= 300) assertColor({0, color.g, 0}, color);
-        if (litAt[i] == 0 && i != last) litAt[i] = elapsed;
-        if (color.g > brightest[i]) brightest[i] = color.g;
-      }
-    }
-    for (uint8_t green : brightest) {
-      TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(200, green, "not reached");
-    }
-    checkSpreading(litAt, last);
+    checkGreenRipple(t, last, 300);
   }
   for (bool key : completed) TEST_ASSERT_TRUE(key);
 }

@@ -1,36 +1,18 @@
-#include <Fade.h>
-#include <Pairs.h>
-#include <Simon.h>
-#include <Snake.h>
-#include <Spot.h>
-
 #include <algorithm>
 
 #include "../HandheldToy.h"
 #include "../PanelChecks.h"
 #include "../PerceivedColor.h"
 #include "../RunChecks.h"
+#include "../ShippedToy.h"
 
 void setUp() {}
 void tearDown() {}
 
-// The toy as it ships, powered on with Pairs as the saved Mode.
-struct PairsToy : HandheldToy {
-  Fade fade;
-  Snake snake;
-  Simon simon;
-  Spot spot;
-  Pairs pairs;
-
+// Powered on with Pairs as the saved Mode.
+struct PairsToy : ShippedToy {
   explicit PairsToy(uint32_t seed, uint32_t startTime = 0)
-      : HandheldToy(5, seed, startTime) {
-    modes[0] = &fade;
-    modes[1] = &snake;
-    modes[2] = &simon;
-    modes[3] = &spot;
-    modes[4] = &pairs;
-    toy.start(now, 5);
-  }
+      : ShippedToy(5, seed, startTime) {}
 };
 
 void test_panel_appears_at_once_and_stays_visible() {

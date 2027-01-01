@@ -2,6 +2,7 @@
 
 #include "KeyFades.h"
 #include "Mode.h"
+#include "PhaseClock.h"
 
 // The toy plays back a growing Sequence of Keys, and the player repeats it.
 class Simon : public Mode {
@@ -42,8 +43,6 @@ class Simon : public Mode {
   void endTimedPhases(ModeContext &context);
   // Moves on from the phase if its time is over, and returns whether it was.
   bool endPhaseIfOver(ModeContext &context);
-  // Moves on if the phase has lasted this long, and returns whether it has.
-  bool moveOnAfter(uint32_t duration, Phase next, uint32_t now);
   void addKey(RandomSource &random);
   void speedUp();
   void recall(uint8_t key, ModeContext &context);
@@ -51,8 +50,7 @@ class Simon : public Mode {
   void drawPlayback(ModeContext &context) const;
   void drawPresses(ModeContext &context);
 
-  Phase phase_ = Phase::OPENING_PAUSE;
-  uint32_t phaseStartedAt_ = 0;  // when it was due to start
+  PhaseClock<Phase> clock_;
 
   uint8_t sequence_[LONGEST_SEQUENCE] = {};
   uint8_t length_ = 0;

@@ -2,6 +2,7 @@
 
 #include "ColorDistance.h"
 #include "Rainbow.h"
+#include "Shuffle.h"
 
 // Goes along the rainbow once and takes each color that is far enough from all
 // those taken before. Returns whether that gives enough colors.
@@ -44,13 +45,8 @@ void Panel::fill(float minimumDistance, RandomSource &random) {
   uint8_t chosen[COLORS] = {};
   chooseColors(minimumDistance, random, chosen);
 
-  uint8_t keys[KEY_COUNT];
-  for (uint8_t i = 0; i < KEY_COUNT; i++) keys[i] = i;
-  for (uint8_t left = KEY_COUNT; left > 0; left--) {
-    const uint8_t drawn = random.below(left);
-    positions_[keys[drawn]] = chosen[(left - 1) / 2];
-    keys[drawn] = keys[left - 1];
-  }
+  for (uint8_t i = 0; i < KEY_COUNT; i++) positions_[i] = chosen[i / 2];
+  shuffle(positions_, KEY_COUNT, random);
   for (bool &inPlay : inPlay_) inPlay = true;
 }
 

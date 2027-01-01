@@ -22,6 +22,8 @@ inline void assertColor(Color expected, Color actual) {
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected.b, actual.b, "blue");
 }
 
+inline uint8_t otherKey(uint8_t key) { return (key + 1) % KEY_COUNT; }
+
 // Squared straight-line distance between two Keys as they lie on the grid.
 inline uint8_t distanceSquared(uint8_t a, uint8_t b) {
   const int8_t rows = a / 4 - b / 4;

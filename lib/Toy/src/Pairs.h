@@ -3,6 +3,7 @@
 #include "KeyFades.h"
 #include "Mode.h"
 #include "Panel.h"
+#include "PhaseClock.h"
 
 // The player empties one Panel after another, with all colors visible.
 class Pairs : public Mode {
@@ -35,8 +36,6 @@ class Pairs : public Mode {
   void showNewPanel(RandomSource &random);
   // Moves on from every phase whose time is over.
   void endTimedPhases(ModeContext &context);
-  // Moves on if the phase has lasted this long, and returns whether it has.
-  bool moveOnAfter(uint32_t duration, Phase next, uint32_t now);
   void bringColorsCloser();
   void choose(uint8_t key, uint32_t now);
   void select(uint8_t key, uint32_t now);
@@ -45,8 +44,7 @@ class Pairs : public Mode {
   // What a Key in play shows.
   Color shownColor(uint8_t key, uint32_t now);
 
-  Phase phase_ = Phase::PLAYING;
-  uint32_t phaseStartedAt_ = 0;  // when it was due to start; not for PLAYING
+  PhaseClock<Phase> clock_;
 
   Panel panel_;
   float distance_ = STARTING_DISTANCE;

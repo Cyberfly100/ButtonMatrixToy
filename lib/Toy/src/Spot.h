@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Mode.h"
+#include "PhaseClock.h"
 
 // The toy shows the Target, and the player finds it among other colors.
 class Spot : public Mode {
@@ -46,8 +47,6 @@ class Spot : public Mode {
   void endTimedPhases(ModeContext &context);
   // Moves on from the phase if its time is over, and returns whether it was.
   bool endPhaseIfOver(ModeContext &context);
-  // Moves on if the phase has lasted this long, and returns whether it has.
-  bool moveOnAfter(uint32_t duration, Phase next, uint32_t now);
   void choose(uint8_t key, ModeContext &context);
   void bringColorsCloser();
   // Chooses the next Target and what each Key will show.
@@ -57,8 +56,7 @@ class Spot : public Mode {
                          RandomSource &random) const;
   void draw(ModeContext &context) const;
 
-  Phase phase_ = Phase::OPENING_PAUSE;
-  uint32_t phaseStartedAt_ = 0;  // when it was due to start
+  PhaseClock<Phase> clock_;
 
   uint8_t found_ = 0;  // how many Targets in this Run, which is the score
 

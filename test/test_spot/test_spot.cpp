@@ -1,32 +1,17 @@
-#include <Fade.h>
-#include <Simon.h>
-#include <Snake.h>
-#include <Spot.h>
-
 #include <initializer_list>
 
 #include "../HandheldToy.h"
 #include "../PerceivedColor.h"
 #include "../RunChecks.h"
+#include "../ShippedToy.h"
 
 void setUp() {}
 void tearDown() {}
 
-// The toy as it ships, powered on with Spot as the saved Mode.
-struct SpotToy : HandheldToy {
-  Fade fade;
-  Snake snake;
-  Simon simon;
-  Spot spot;
-
+// Powered on with Spot as the saved Mode.
+struct SpotToy : ShippedToy {
   explicit SpotToy(uint32_t seed, uint32_t startTime = 0)
-      : HandheldToy(4, seed, startTime) {
-    modes[0] = &fade;
-    modes[1] = &snake;
-    modes[2] = &simon;
-    modes[3] = &spot;
-    toy.start(now, 4);
-  }
+      : ShippedToy(4, seed, startTime) {}
 
   // The color that all Keys show, which this checks.
   Color commonColor() const {
@@ -185,22 +170,7 @@ void test_finding_the_target_plays_a_green_ripple_from_its_key() {
     SpotToy t(seed, 0xFFFFF500u);  // the clock wraps during the ripple
     const Turn turn = watch(t);
     t.tap(turn.key);
-    uint16_t litAt[KEY_COUNT] = {};
-    uint8_t brightest[KEY_COUNT] = {};
-    for (uint16_t elapsed = 1; elapsed < 500; elapsed++) {
-      t.wait(1);
-      for (uint8_t i = 0; i < KEY_COUNT; i++) {
-        const Color color = t.key(i);
-        if (color == OFF) continue;
-        assertColor({0, color.g, 0}, color);
-        if (litAt[i] == 0) litAt[i] = elapsed;
-        if (color.g > brightest[i]) brightest[i] = color.g;
-      }
-    }
-    for (uint8_t green : brightest) {
-      TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(200, green, "not reached");
-    }
-    checkSpreading(litAt, turn.key);
+    checkGreenRipple(t, turn.key);
   }
 }
 
@@ -246,8 +216,6 @@ void test_press_counts_before_an_update_has_shown_the_choices() {
   t.wait(750);
   watch(t);
 }
-
-static uint8_t otherKey(uint8_t key) { return (key + 1) % KEY_COUNT; }
 
 // Finds this many Targets, and returns the turn after them.
 static Turn playTo(SpotToy &t, uint8_t found) {

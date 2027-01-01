@@ -15,7 +15,7 @@ void Memory::start(ModeContext &context) {
 }
 
 void Memory::startRun(ModeContext &context) {
-  phase_ = Phase::FIRST_KEY;
+  clock_.begin(Phase::FIRST_KEY, context.now);
   panel_.fill(COLOR_DISTANCE, context.random);
   matches_.clear();
   for (bool &seen : seen_) seen = false;
@@ -29,7 +29,7 @@ void Memory::update(ModeContext &context) {
 
 void Memory::keyPressed(uint8_t key, ModeContext &context) {
   endTimedPhase(context);
-  if (phase_ == Phase::WAITING) {
+  if (clock_.phase() == Phase::WAITING) {
     startRun(context);
   } else if (panel_.isInPlay(key)) {  // none is during the ripple
     choose(key, context.now);
@@ -38,24 +38,21 @@ void Memory::keyPressed(uint8_t key, ModeContext &context) {
 }
 
 void Memory::endTimedPhase(ModeContext &context) {
-  const uint32_t elapsed = context.now - phaseStartedAt_;
-  if (phase_ == Phase::MISMATCH && elapsed >= MISMATCH_MS) {
-    phase_ = Phase::FIRST_KEY;
-  } else if (phase_ == Phase::RIPPLE && elapsed >= RAINBOW_RIPPLE_MS) {
-    phase_ = Phase::WAITING;
-    // Counted from when the ripple was due to end, not from a late update.
-    phaseStartedAt_ += RAINBOW_RIPPLE_MS;
+  if (clock_.phase() == Phase::MISMATCH) {
+    clock_.moveOnAfter(MISMATCH_MS, Phase::FIRST_KEY, context.now);
+  } else if (clock_.phase() == Phase::RIPPLE) {
+    clock_.moveOnAfter(RAINBOW_RIPPLE_MS, Phase::WAITING, context.now);
   }
 }
 
 void Memory::choose(uint8_t key, uint32_t now) {
-  if (phase_ == Phase::SECOND_KEY) {
+  if (clock_.phase() == Phase::SECOND_KEY) {
     if (key != first_) chooseSecond(key, now);
     return;
   }
   // Also cuts a Mismatch short, which hides both of its Keys.
   first_ = key;
-  phase_ = Phase::SECOND_KEY;
+  clock_.begin(Phase::SECOND_KEY, now);
 }
 
 void Memory::chooseSecond(uint8_t key, uint32_t now) {
@@ -66,8 +63,7 @@ void Memory::chooseSecond(uint8_t key, uint32_t now) {
   if (isAvoidable(key) && score_ > 0) score_--;
   seen_[first_] = seen_[key] = true;
   second_ = key;
-  phase_ = Phase::MISMATCH;
-  phaseStartedAt_ = now;
+  clock_.begin(Phase::MISMATCH, now);
 }
 
 bool Memory::isAvoidable(uint8_t second) const {
@@ -84,11 +80,10 @@ void Memory::match(uint8_t key, uint32_t now) {
     matches_.press(matched, now, panel_.colorOf(matched));
   }
   if (!panel_.isEmpty()) {
-    phase_ = Phase::FIRST_KEY;
+    clock_.begin(Phase::FIRST_KEY, now);
     return;
   }
-  phase_ = Phase::RIPPLE;
-  phaseStartedAt_ = now;
+  clock_.begin(Phase::RIPPLE, now);
   emptiedBy_ = key;
 }
 
@@ -97,8 +92,8 @@ void Memory::draw(ModeContext &context) {
                 "The score would not fit on the Keys");
   static_assert(MATCH_FADE_MS <= RAINBOW_RIPPLE_MS,
                 "The score would cut the last match short");
-  const uint32_t elapsed = context.now - phaseStartedAt_;
-  if (phase_ == Phase::WAITING) {
+  const uint32_t elapsed = clock_.elapsed(context.now);
+  if (clock_.phase() == Phase::WAITING) {
     RunEnd::drawScore(context.frame, elapsed, score_);
     return;
   }
@@ -111,12 +106,12 @@ void Memory::draw(ModeContext &context) {
     }
   }
   // Over the last two Keys, which still fade.
-  if (phase_ == Phase::RIPPLE) {
+  if (clock_.phase() == Phase::RIPPLE) {
     drawRainbowRipple(context.frame, elapsed, emptiedBy_);
   }
 }
 
 bool Memory::isShowing(uint8_t key) const {
-  if (phase_ == Phase::SECOND_KEY) return key == first_;
-  return phase_ == Phase::MISMATCH && (key == first_ || key == second_);
+  if (clock_.phase() == Phase::SECOND_KEY) return key == first_;
+  return clock_.phase() == Phase::MISMATCH && (key == first_ || key == second_);
 }

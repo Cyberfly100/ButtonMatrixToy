@@ -115,9 +115,7 @@ inline bool isFullyLit(const Color &color) {
 // right now by pressing this Key last.
 inline void checkEmptiedRipple(HandheldToy &t, const Look &look, uint8_t last) {
   uint16_t litAt[KEY_COUNT] = {};
-  bool reddish[KEY_COUNT] = {};
-  bool greenish[KEY_COUNT] = {};
-  bool bluish[KEY_COUNT] = {};
+  RainbowWatch seen;
   for (uint16_t elapsed = 1; elapsed < RIPPLE_MS; elapsed++) {
     t.wait(1);
     for (uint8_t i = 0; i < KEY_COUNT; i++) {
@@ -133,13 +131,9 @@ inline void checkEmptiedRipple(HandheldToy &t, const Look &look, uint8_t last) {
       }
       rainbowPosition(color);
       if (litAt[i] == 0) litAt[i] = elapsed;
-      if (color.r > 150) reddish[i] = true;
-      if (color.g > 150) greenish[i] = true;
-      if (color.b > 150) bluish[i] = true;
+      seen.note(i, color);
     }
   }
-  for (uint8_t i = 0; i < KEY_COUNT; i++) {
-    TEST_ASSERT_TRUE(reddish[i] && greenish[i] && bluish[i]);
-  }
+  seen.checkEveryKey();
   checkSpreading(litAt, last);
 }

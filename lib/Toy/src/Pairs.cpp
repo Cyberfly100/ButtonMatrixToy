@@ -13,13 +13,13 @@ static const Color MISMATCH_COLOR = {Pairs::MISMATCH_FLASH_BRIGHTNESS,
 
 void Pairs::start(ModeContext &context) {
   distance_ = STARTING_DISTANCE;
+  clock_.begin(Phase::PLAYING, context.now);
   matches_.clear();
   showNewPanel(context.random);
   draw(context);
 }
 
 void Pairs::showNewPanel(RandomSource &random) {
-  phase_ = Phase::PLAYING;
   panel_.fill(distance_, random);
   selected_ = NO_KEY;
   for (bool &flashing : flashing_) flashing = false;
@@ -38,23 +38,14 @@ void Pairs::keyPressed(uint8_t key, ModeContext &context) {
 }
 
 void Pairs::endTimedPhases(ModeContext &context) {
-  if (phase_ == Phase::RIPPLE) {
-    moveOnAfter(RAINBOW_RIPPLE_MS, Phase::EMPTIED_PAUSE, context.now);
+  if (clock_.phase() == Phase::RIPPLE) {
+    clock_.moveOnAfter(RAINBOW_RIPPLE_MS, Phase::EMPTIED_PAUSE, context.now);
   }
-  if (phase_ == Phase::EMPTIED_PAUSE &&
-      moveOnAfter(EMPTIED_PAUSE_MS, Phase::PLAYING, context.now)) {
+  if (clock_.phase() == Phase::EMPTIED_PAUSE &&
+      clock_.moveOnAfter(EMPTIED_PAUSE_MS, Phase::PLAYING, context.now)) {
     bringColorsCloser();
     showNewPanel(context.random);
   }
-}
-
-bool Pairs::moveOnAfter(uint32_t duration, Phase next, uint32_t now) {
-  if (now - phaseStartedAt_ < duration) return false;
-  // Counted from when the phase was due to end, so that late updates do not
-  // add up.
-  phaseStartedAt_ += duration;
-  phase_ = next;
-  return true;
 }
 
 void Pairs::bringColorsCloser() {
@@ -88,8 +79,7 @@ void Pairs::match(uint8_t key, uint32_t now) {
   }
   selected_ = NO_KEY;
   if (!panel_.isEmpty()) return;
-  phase_ = Phase::RIPPLE;
-  phaseStartedAt_ = now;
+  clock_.begin(Phase::RIPPLE, now);
   emptiedBy_ = key;
 }
 
@@ -99,9 +89,9 @@ void Pairs::draw(ModeContext &context) {
                                   ? shownColor(key, context.now)
                                   : matches_.colorOf(key, context.now);
   }
-  if (phase_ == Phase::RIPPLE) {
+  if (clock_.phase() == Phase::RIPPLE) {
     // Over the last two Keys, which still fade.
-    drawRainbowRipple(context.frame, context.now - phaseStartedAt_, emptiedBy_);
+    drawRainbowRipple(context.frame, clock_.elapsed(context.now), emptiedBy_);
   }
 }
 

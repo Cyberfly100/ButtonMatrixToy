@@ -93,13 +93,52 @@ inline void checkSpreading(const uint16_t (&litAt)[KEY_COUNT], uint8_t center) {
   }
 }
 
+// Checks the green ripple up to its last moment. The press that started it was
+// right now, and its Key may still fade in its own color for this long.
+inline void checkGreenRipple(HandheldToy &t, uint8_t center,
+                             uint16_t centerFadeMs = 0) {
+  uint16_t litAt[KEY_COUNT] = {};
+  uint8_t brightest[KEY_COUNT] = {};
+  for (uint16_t elapsed = 1; elapsed < 500; elapsed++) {
+    t.wait(1);
+    for (uint8_t i = 0; i < KEY_COUNT; i++) {
+      const Color color = t.key(i);
+      if (color == OFF) continue;
+      const bool fading = i == center && elapsed < centerFadeMs;
+      if (!fading) assertColor({0, color.g, 0}, color);
+      if (litAt[i] == 0) litAt[i] = elapsed;
+      if (color.g > brightest[i]) brightest[i] = color.g;
+    }
+  }
+  for (uint8_t green : brightest) {
+    TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(200, green, "not reached");
+  }
+  checkSpreading(litAt, center);
+}
+
+// Notes which parts of the rainbow each Key has shown.
+struct RainbowWatch {
+  bool reddish[KEY_COUNT] = {};
+  bool greenish[KEY_COUNT] = {};
+  bool bluish[KEY_COUNT] = {};
+
+  void note(uint8_t key, const Color &color) {
+    if (color.r > 150) reddish[key] = true;
+    if (color.g > 150) greenish[key] = true;
+    if (color.b > 150) bluish[key] = true;
+  }
+  void checkEveryKey() const {
+    for (uint8_t i = 0; i < KEY_COUNT; i++) {
+      TEST_ASSERT_TRUE(reddish[i] && greenish[i] && bluish[i]);
+    }
+  }
+};
+
 // Checks the celebration, which has to have begun right now: a big rainbow that
 // spreads from a Key. What that Key shows at first may be left from a press.
 inline void checkCelebration(HandheldToy &t, uint8_t center) {
   uint16_t litAt[KEY_COUNT] = {};
-  bool reddish[KEY_COUNT] = {};
-  bool greenish[KEY_COUNT] = {};
-  bool bluish[KEY_COUNT] = {};
+  RainbowWatch seen;
   uint16_t allLit = 0;
   for (uint16_t elapsed = 1; elapsed < CELEBRATION_MS; elapsed++) {
     t.wait(1);
@@ -109,15 +148,11 @@ inline void checkCelebration(HandheldToy &t, uint8_t center) {
       if (color == OFF) continue;
       lit++;
       if (litAt[i] == 0 && i != center) litAt[i] = elapsed;
-      if (color.r > 150) reddish[i] = true;
-      if (color.g > 150) greenish[i] = true;
-      if (color.b > 150) bluish[i] = true;
+      seen.note(i, color);
     }
     if (lit == KEY_COUNT) allLit++;
   }
-  for (uint8_t i = 0; i < KEY_COUNT; i++) {
-    TEST_ASSERT_TRUE(reddish[i] && greenish[i] && bluish[i]);
-  }
+  seen.checkEveryKey();
   // The ripple never lights the whole grid.
   TEST_ASSERT_GREATER_THAN_UINT16(1000, allLit);
   checkSpreading(litAt, center);

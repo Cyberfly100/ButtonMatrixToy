@@ -3,6 +3,7 @@
 #include "KeyFades.h"
 #include "Mode.h"
 #include "Panel.h"
+#include "PhaseClock.h"
 
 // The player empties a Panel whose colors are hidden until pressed.
 class Memory : public Mode {
@@ -46,9 +47,7 @@ class Memory : public Mode {
   void draw(ModeContext &context);
   bool isShowing(uint8_t key) const;
 
-  Phase phase_ = Phase::FIRST_KEY;
-  // When it was due to start. Not for FIRST_KEY and SECOND_KEY.
-  uint32_t phaseStartedAt_ = 0;
+  PhaseClock<Phase> clock_;
 
   Panel panel_;
   uint8_t first_ = 0;      // of this turn; not in FIRST_KEY

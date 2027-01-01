@@ -1,42 +1,22 @@
-#include <Fade.h>
-#include <Memory.h>
-#include <Pairs.h>
-#include <Simon.h>
-#include <Snake.h>
-#include <Spot.h>
-
 #include <algorithm>
 #include <initializer_list>
+#include <set>
 
 #include "../HandheldToy.h"
 #include "../PanelChecks.h"
 #include "../PerceivedColor.h"
 #include "../RunChecks.h"
+#include "../ShippedToy.h"
 
 void setUp() {}
 void tearDown() {}
 
 static const uint32_t MISMATCH_MS = 1000;
 
-// The toy as it ships, powered on with Memory as the saved Mode.
-struct MemoryToy : HandheldToy {
-  Fade fade;
-  Snake snake;
-  Simon simon;
-  Spot spot;
-  Pairs pairs;
-  Memory memory;
-
+// Powered on with Memory as the saved Mode.
+struct MemoryToy : ShippedToy {
   explicit MemoryToy(uint32_t seed, uint32_t startTime = 0)
-      : HandheldToy(6, seed, startTime) {
-    modes[0] = &fade;
-    modes[1] = &snake;
-    modes[2] = &simon;
-    modes[3] = &spot;
-    modes[4] = &pairs;
-    modes[5] = &memory;
-    toy.start(now, 6);
-  }
+      : ShippedToy(6, seed, startTime) {}
 };
 
 // Learns a new Panel by pressing every Key once. As a Key is only matched once
@@ -53,8 +33,8 @@ static Look explore(MemoryToy &t) {
 
 // The first Panel that a toy with this seed shows, learned from another one.
 static Look firstPanel(uint32_t seed) {
-  MemoryToy twin(seed);
-  return explore(twin);
+  MemoryToy other(seed);
+  return explore(other);
 }
 
 static uint16_t bits(std::initializer_list<uint8_t> keys) {
@@ -112,14 +92,19 @@ void test_all_keys_glow_the_same_dim_white_at_the_start() {
 }
 
 void test_eight_colors_are_at_least_20_apart_on_every_panel() {
-  bool seen[RAINBOW_LENGTH] = {};
-  for (uint32_t seed = 0; seed < 1000; seed++) {
+  std::set<std::set<int>> choices;  // of eight colors, as rainbow positions
+  for (uint32_t seed = 0; seed < 2000; seed++) {
     const Look look = firstPanel(seed);
     TEST_ASSERT_TRUE_MESSAGE(look.closest() > 20 - 0.001, "too similar");
-    for (const Color &color : look.colors) seen[rainbowPosition(color)] = true;
+    std::set<int> positions;
+    for (const Color &color : look.colors) {
+      positions.insert(rainbowPosition(color));
+    }
+    choices.insert(positions);
   }
-  // Not always the same few colors.
-  TEST_ASSERT_GREATER_THAN(60, std::count(seen, seen + RAINBOW_LENGTH, true));
+  // All that come about by beginning at each of the 255 colors in turn. Never
+  // beginning in some part of the rainbow would leave some out.
+  TEST_ASSERT_EQUAL(71, choices.size());
 }
 
 void test_first_key_shows_its_color_until_a_second_one_is_pressed() {
