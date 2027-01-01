@@ -46,17 +46,21 @@ static SettingsCopy readCopy(uint8_t place) {
   // meanwhile: FAULTMASK raises the priority to that of a hard fault, where
   // BFHFNMIGN makes failed loads carry on (Cortex-M4 Devices Generic User
   // Guide, DUI 0553A, sections 2.1.3 and 4.3.7).
+  // First, writes of other code have to be over, so that only the loads below
+  // can set the flags.
   const uint32_t maskBefore = __get_FAULTMASK();
+  __DSB();
   __set_FAULTMASK(1);
   const uint32_t controlBefore = SCB->CCR;
   SCB->CCR = controlBefore | SCB_CCR_BFHFNMIGN_Msk;
+  SCB->CFSR = SCB_CFSR_BUSFAULTSR_Msk;  // cleared by writing ones
   __DSB();
   __ISB();
 
   for (uint8_t i = 0; i < SettingsCopy::WORDS; i++) copy.words[i] = stored[i];
   __DSB();
   const bool failed = SCB->CFSR & SCB_CFSR_BUSFAULTSR_Msk;
-  SCB->CFSR = SCB_CFSR_BUSFAULTSR_Msk;  // cleared by writing ones
+  SCB->CFSR = SCB_CFSR_BUSFAULTSR_Msk;
 
   SCB->CCR = controlBefore;
   __DSB();
