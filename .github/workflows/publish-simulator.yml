@@ -1,0 +1,76 @@
+# Publishes the Simulator at https://cyberfly100.github.io/ButtonMatrixToy/,
+# if all tests and the build succeed.
+name: Publish the Simulator
+
+on:
+  push:
+    branches: [main]
+  # Started by hand on another branch, it tests and builds, but does not publish.
+  workflow_dispatch:
+
+# Each job gets only the permissions it lists.
+permissions: {}
+
+# One run at a time, so that an older state never replaces a newer one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  native-tests:
+    name: Native tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+      - name: Run the native tests
+        run: pio test -e native
+
+  simulator:
+    name: Build and test the Simulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the Emscripten version
+        id: emscripten
+        run: echo "version=$(<simulator/EMSCRIPTEN_VERSION)" >> "$GITHUB_OUTPUT"
+      - uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: ${{ steps.emscripten.outputs.version }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Build the Simulator
+        run: simulator/build.sh
+      - name: Test the Simulator
+        run: node --test simulator/test/*.mjs
+      - name: Keep the page for publishing
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: simulator/build
+
+  publish:
+    name: Publish the page
+    needs: [native-tests, simulator]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
