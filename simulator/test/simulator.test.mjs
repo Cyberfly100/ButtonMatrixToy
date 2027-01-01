@@ -124,7 +124,7 @@ test('a press sends a Wave over the grid in Ripples, which then is dark again', 
   assert.deepEqual(litKeys(), []);
 });
 
-test('a new Best Score is saved with those of other Modes, and then blinks', () => {
+test('a new Best Score is saved with the others, and then blinks', () => {
   simulator.start(
     SEED, { mode: 4, brightness: 4, bestScores: [0, 0, 7, 0, 0, 16] }, 1000);
   const colorOf = (key) =>
@@ -145,7 +145,11 @@ test('a new Best Score is saved with those of other Modes, and then blinks', () 
   simulator.update(6000 + 2000);  // after the Mistake
   const saved = simulator.takeSaveRequest();
   assert.deepEqual(saved,
-    { mode: 4, brightness: 4, bestScores: [0, 0, 7, 1, 0, 16, 0, 0, 0, 0, 0, 0] });
+    {
+      mode: 4,
+      brightness: 4,
+      bestScores: [0, 0, 7, 1, 0, 16, 0, 0, 0, 0, 0, 0],
+    });
   assert.equal(simulator.takeSaveRequest(), undefined);
   simulator.update(8000 + 2000);  // after the count-up
   assert.ok(!litKeys().includes(0));

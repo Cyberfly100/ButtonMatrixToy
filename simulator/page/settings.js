@@ -10,8 +10,8 @@ function isByte(value) {
   return Number.isInteger(value) && value >= 0 && value <= 255;
 }
 
-// Whether the Mode and the level exist, and whether the Best Scores are possible,
-// is left to the Toy. Earlier versions did not save any Best Scores.
+// Whether the Mode and the level exist, and whether the Best Scores are
+// possible, is left to the Toy. Earlier versions did not save any Best Scores.
 export function loadSettings() {
   try {
     const { mode, brightness, bestScores } =

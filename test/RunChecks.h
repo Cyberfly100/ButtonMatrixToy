@@ -41,8 +41,8 @@ inline void checkBrightWhite(const Color &color) {
   assertColor({color.r, color.r, color.r}, color);
 }
 
-// Follows the dim white light that Keys pulse in. It cannot be seen all the time
-// if the only such Key also blinks.
+// Follows the dim white light that Keys pulse in. It cannot be seen all the
+// time if the only such Key also blinks.
 struct PulseWatch {
   uint8_t dimmest = 255;
   uint8_t brightest = 0;

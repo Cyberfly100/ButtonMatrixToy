@@ -8,9 +8,9 @@
 void setUp() {}
 void tearDown() {}
 
-// How each Mode that keeps a score is played in these tests. `endRun` plays from
-// the start of a Run up to the press that makes its score final, which is right
-// now, and returns how long it takes until the score screen is due.
+// How each Mode that keeps a score is played in these tests. `endRun` plays
+// from the start of a Run up to the press that makes its score final, which is
+// right now, and returns how long it takes until the score screen is due.
 struct SimonPlayer {
   typedef SimonToy ToyType;
   static const uint8_t MODE = 3;

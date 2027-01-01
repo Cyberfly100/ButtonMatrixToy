@@ -8,8 +8,8 @@
 
 typedef std::vector<uint8_t> Keys;
 
-// Powered on with Simon as the saved Mode. Its Best Score is the highest possible
-// one unless given, so that no Run brings a new one.
+// Powered on with Simon as the saved Mode. Unless given, its Best Score is the
+// highest possible one, so that no Run brings a new one.
 struct SimonToy : ShippedToy {
   explicit SimonToy(uint32_t seed, uint32_t startTime = 0,
                     uint8_t bestScore = 32)

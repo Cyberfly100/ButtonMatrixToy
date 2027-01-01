@@ -6,8 +6,8 @@
 #include "PanelChecks.h"
 #include "ShippedToy.h"
 
-// Powered on with Memory as the saved Mode. Its Best Score is the highest possible
-// one unless given, so that no Run brings a new one.
+// Powered on with Memory as the saved Mode. Unless given, its Best Score is the
+// highest possible one, so that no Run brings a new one.
 struct MemoryToy : ShippedToy {
   explicit MemoryToy(uint32_t seed, uint32_t startTime = 0,
                      uint8_t bestScore = 16)
