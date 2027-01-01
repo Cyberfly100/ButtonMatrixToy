@@ -125,7 +125,7 @@ uint8_t Spot::chooseColors(uint8_t (&colors)[KEY_COUNT], RandomSource &random) {
     count = looks.takeFrom(start, distance_, colors, KEY_COUNT);
     drawn = place * count / 65536;
     if (found_ == 0) break;
-    if (looks.distance(target_, colors[drawn]) >= CLEAR_CHANGE) break;
+    if (looks.distance(target_, colors[drawn]) >= MINIMUM_CLEAR_CHANGE) break;
     start = (start + NEXT_START) % RAINBOW_COLORS;
   }
   const uint8_t target = colors[drawn];

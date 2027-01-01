@@ -71,9 +71,8 @@ static uint8_t drawColor(uint8_t previous, RandomSource &random) {
   const ColorLook previousLook = lookOf(rainbow(previous));
   while (true) {
     const uint8_t color = random.below(RAINBOW_COLORS);
-    if (colorDistance(previousLook, lookOf(rainbow(color))) >= CLEAR_CHANGE) {
-      return color;
-    }
+    const ColorLook look = lookOf(rainbow(color));
+    if (colorDistance(previousLook, look) >= MINIMUM_CLEAR_CHANGE) return color;
   }
 }
 

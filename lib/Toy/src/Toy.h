@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "Frame.h"
+#include "KeySet.h"
 #include "Mode.h"
 #include "RandomSource.h"
 
@@ -90,9 +91,9 @@ class Toy {
   bool saveRequested_ = false;
 
   // One bit per Key. A Key settles for DEBOUNCE_MS after an accepted change.
-  uint16_t reported_ = 0;  // down according to the latest event
-  uint16_t down_ = 0;      // as accepted, which is all the rest of the Toy sees
-  uint16_t settling_ = 0;
+  KeySet reported_ = 0;  // down according to the latest event
+  KeySet down_ = 0;      // as accepted, which is all the rest of the Toy sees
+  KeySet settling_ = 0;
   uint32_t changedAt_[KEY_COUNT] = {};  // when the latest change was accepted
 
   Menu menu_ = Menu::CLOSED;

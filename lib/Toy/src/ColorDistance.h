@@ -60,4 +60,4 @@ inline float colorDistance(const ColorLook &first, const ColorLook &second) {
 
 // Between two colors that follow each other, so that the player notices the
 // change at once.
-static const float CLEAR_CHANGE = 25;
+static const float MINIMUM_CLEAR_CHANGE = 25;
