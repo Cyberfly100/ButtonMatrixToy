@@ -16,24 +16,8 @@ class Simon : public Mode {
   static const uint32_t LIT_PERCENT = 80;  // of a step; the rest is the gap
   // How long a Key takes to fade after a correct press.
   static const uint32_t PRESS_FADE_MS = 300;
-  // Plays when a Sequence is completed.
-  static const uint32_t RIPPLE_MS = 500;
-  // Plays instead when the longest Sequence is completed.
-  static const uint32_t CELEBRATION_MS = 3000;
-  // Between the ripple and the next Playback.
+  // Between the ripple for a completed Sequence and the next Playback.
   static const uint32_t COMPLETED_PAUSE_MS = 500;
-  // A Mistake flashes the grid red, and then the correct Key blinks.
-  static const uint32_t MISTAKE_FLASH_MS = 500;
-  static const uint8_t MISTAKE_FLASH_BRIGHTNESS = 150;  // of 255
-  static const uint32_t BLINK_MS = 500;  // lit for the first half
-  static const uint8_t BLINKS = 3;
-  // While waiting, the Keys beyond the score pulse dim white.
-  static const uint32_t PULSE_MS = 2000;
-  static const uint8_t PULSE_MINIMUM_BRIGHTNESS = 5;   // of 255
-  static const uint8_t PULSE_MAXIMUM_BRIGHTNESS = 40;  // of 255
-  // Of the Keys that count a score above 16. Outshines the rainbow colors, but
-  // white at full brightness on every Key would draw about 1 A.
-  static const uint8_t BRIGHT_WHITE = 120;  // of 255
 
   void start(ModeContext &context) override;
   void update(ModeContext &context) override;
@@ -65,11 +49,7 @@ class Simon : public Mode {
   void recall(uint8_t key, ModeContext &context);
   void draw(ModeContext &context);
   void drawPlayback(ModeContext &context) const;
-  void drawRipple(ModeContext &context) const;
-  void drawCelebration(ModeContext &context) const;
   void drawPresses(ModeContext &context);
-  void drawMistake(ModeContext &context) const;
-  void drawScore(ModeContext &context) const;
 
   Phase phase_ = Phase::OPENING_PAUSE;
   uint32_t phaseStartedAt_ = 0;  // when it was due to start

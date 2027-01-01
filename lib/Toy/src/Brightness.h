@@ -4,6 +4,9 @@
 
 #include "Frame.h"
 
+// In radians. The sine rises from 0 to 1 and falls back over a half turn.
+static const float HALF_TURN = 3.14159265f;
+
 // A color at a brightness from 0, which is off, to 1, which is unchanged.
 inline Color scaled(const Color &color, float level) {
   return {static_cast<uint8_t>(lroundf(color.r * level)),

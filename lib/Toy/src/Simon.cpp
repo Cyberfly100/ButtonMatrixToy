@@ -3,35 +3,10 @@
 #include <math.h>
 
 #include "Brightness.h"
+#include "GreenRipple.h"
 #include "Rainbow.h"
-#include "Ripple.h"
+#include "RunEnd.h"
 #include "Speed.h"
-
-static const Color MISTAKE_COLOR = {Simon::MISTAKE_FLASH_BRIGHTNESS, 0, 0};
-
-// How many Keys wide the ring of the ripple is.
-static const float RIPPLE_WIDTH = 2.5f;
-
-// The celebration is a ring wide enough to fill the grid for a while, holding
-// several rainbows. Even then it draws no more than a full grid in rainbow
-// colors, as each of them is only as bright as a single full channel.
-static const float CELEBRATION_WIDTH = 10.0f;
-static const uint8_t CELEBRATION_RAINBOWS = 4;
-// How sharply the ring of the celebration starts and ends; higher is sharper.
-static const float CELEBRATION_EDGE = 4.0f;
-
-static const float HALF_TURN = 3.14159265f;  // in radians
-
-// The ring of the ripple is brightest in its middle.
-static Color rippleColor(float behind) {
-  return scaled({0, 255, 0}, sinf(behind * HALF_TURN));
-}
-
-static Color celebrationColor(float behind) {
-  const uint16_t position = behind * CELEBRATION_RAINBOWS * 255;
-  const float level = fminf(1, CELEBRATION_EDGE * sinf(behind * HALF_TURN));
-  return scaled(rainbow(position % 255), level);
-}
 
 // Both colors at once, without getting brighter than the brighter one.
 static Color combined(const Color &a, const Color &b) {
@@ -98,7 +73,7 @@ bool Simon::endPhaseIfOver(ModeContext &context) {
       return true;
     }
     case Phase::RIPPLE:
-      return moveOnAfter(RIPPLE_MS, Phase::COMPLETED_PAUSE, context.now);
+      return moveOnAfter(GREEN_RIPPLE_MS, Phase::COMPLETED_PAUSE, context.now);
     case Phase::COMPLETED_PAUSE:
       if (!moveOnAfter(COMPLETED_PAUSE_MS, Phase::PLAYBACK, context.now)) {
         return false;
@@ -107,10 +82,9 @@ bool Simon::endPhaseIfOver(ModeContext &context) {
       speedUp();
       return true;
     case Phase::CELEBRATION:
-      return moveOnAfter(CELEBRATION_MS, Phase::WAITING, context.now);
+      return moveOnAfter(RunEnd::CELEBRATION_MS, Phase::WAITING, context.now);
     case Phase::MISTAKE:
-      return moveOnAfter(MISTAKE_FLASH_MS + BLINKS * BLINK_MS, Phase::WAITING,
-                         context.now);
+      return moveOnAfter(RunEnd::MISTAKE_MS, Phase::WAITING, context.now);
     case Phase::RECALL:
     case Phase::WAITING:
       return false;  // only end by a Key press
@@ -143,16 +117,24 @@ void Simon::speedUp() {
 }
 
 void Simon::draw(ModeContext &context) {
-  context.frame.clear();
+  static_assert(LONGEST_SEQUENCE <= RunEnd::HIGHEST_SCORE,
+                "The score would not fit on the Keys");
+  Frame &frame = context.frame;
+  const uint32_t elapsed = context.now - phaseStartedAt_;
+  frame.clear();
   if (phase_ == Phase::PLAYBACK) {
     drawPlayback(context);
   } else if (phase_ == Phase::MISTAKE) {
-    drawMistake(context);
+    const uint8_t correct = sequence_[recalled_];
+    RunEnd::drawMistake(frame, elapsed, correct, keyColor(correct));
   } else if (phase_ == Phase::WAITING) {
-    drawScore(context);
+    RunEnd::drawScore(frame, elapsed, score_);
   } else {
-    if (phase_ == Phase::RIPPLE) drawRipple(context);
-    if (phase_ == Phase::CELEBRATION) drawCelebration(context);
+    const uint8_t last = sequence_[length_ - 1];
+    if (phase_ == Phase::RIPPLE) drawGreenRipple(frame, elapsed, last);
+    if (phase_ == Phase::CELEBRATION) {
+      RunEnd::drawCelebration(frame, elapsed, last);
+    }
     drawPresses(context);
   }
 }
@@ -166,65 +148,14 @@ void Simon::drawPlayback(ModeContext &context) const {
   context.frame.keys[key] = scaled(keyColor(key), sinf(progress * HALF_TURN));
 }
 
-void Simon::drawRipple(ModeContext &context) const {
-  const float progress =
-      static_cast<float>(context.now - phaseStartedAt_) / RIPPLE_MS;
-  drawRing(context.frame, sequence_[length_ - 1], progress, RIPPLE_WIDTH,
-           rippleColor);
-}
-
-void Simon::drawCelebration(ModeContext &context) const {
-  const float progress =
-      static_cast<float>(context.now - phaseStartedAt_) / CELEBRATION_MS;
-  drawRing(context.frame, sequence_[length_ - 1], progress, CELEBRATION_WIDTH,
-           celebrationColor);
-}
-
 // Adds the fading Keys to what is already drawn.
 void Simon::drawPresses(ModeContext &context) {
-  static_assert(PRESS_FADE_MS <= RIPPLE_MS + COMPLETED_PAUSE_MS,
+  static_assert(PRESS_FADE_MS <= GREEN_RIPPLE_MS + COMPLETED_PAUSE_MS,
                 "Playback would cut the last press short");
-  static_assert(PRESS_FADE_MS <= CELEBRATION_MS,
+  static_assert(PRESS_FADE_MS <= RunEnd::CELEBRATION_MS,
                 "The score would cut the last press short");
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
     Color &color = context.frame.keys[key];
     color = combined(color, presses_.colorOf(key, context.now));
-  }
-}
-
-void Simon::drawMistake(ModeContext &context) const {
-  const uint32_t elapsed = context.now - phaseStartedAt_;
-  if (elapsed < MISTAKE_FLASH_MS) {
-    // Dark at its end, so that the correct Key stands out from it.
-    const float progress = static_cast<float>(elapsed) / MISTAKE_FLASH_MS;
-    const Color color = scaled(MISTAKE_COLOR, 1 - progress);
-    for (Color &key : context.frame.keys) key = color;
-  } else if ((elapsed - MISTAKE_FLASH_MS) % BLINK_MS < BLINK_MS / 2) {
-    const uint8_t correct = sequence_[recalled_];
-    context.frame.keys[correct] = keyColor(correct);
-  }
-}
-
-void Simon::drawScore(ModeContext &context) const {
-  static_assert(LONGEST_SEQUENCE <= 2 * KEY_COUNT,
-                "The score would not fit on the Keys");
-  if (score_ > KEY_COUNT) {
-    const Color white = {BRIGHT_WHITE, BRIGHT_WHITE, BRIGHT_WHITE};
-    for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      context.frame.keys[key] =
-          key < score_ - KEY_COUNT ? white : keyColor(key);
-    }
-    return;
-  }
-  const uint32_t elapsed = context.now - phaseStartedAt_;
-  const float progress = static_cast<float>(elapsed % PULSE_MS) / PULSE_MS;
-  // From 0 to 1 and back.
-  const float swell = (1 - cosf(progress * 2 * HALF_TURN)) / 2;
-  const uint8_t level = lroundf(
-      PULSE_MINIMUM_BRIGHTNESS +
-      swell * (PULSE_MAXIMUM_BRIGHTNESS - PULSE_MINIMUM_BRIGHTNESS));
-  const Color pulse = {level, level, level};
-  for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    context.frame.keys[key] = key < score_ ? keyColor(key) : pulse;
   }
 }
