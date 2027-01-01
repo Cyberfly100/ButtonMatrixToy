@@ -16,6 +16,26 @@ _Avoid_: Selection mode, mode switch
 One of the 16 positions on the grid, consisting of a button and the light beneath it.
 _Avoid_: Pixel, LED, cell, pad
 
+**Run**:
+One attempt at a Mode that keeps a score, from its start until the score is shown.
+_Avoid_: Game, round, try
+
+**Mistake**:
+A wrong press that ends a Run.
+_Avoid_: Miss, Mismatch, fail, error
+
+**Panel**:
+A full grid of eight colors, each on two Keys, that the player empties by matching them.
+_Avoid_: Board, level
+
+**Partner**:
+The other Key of a Panel with the same color.
+_Avoid_: Twin, match
+
+**Mismatch**:
+Picking two Keys of different colors, one after the other. It does not end anything.
+_Avoid_: Mistake, Miss, error
+
 ## Snake
 
 **Snake**:
@@ -36,11 +56,11 @@ _Avoid_: Hit, win, success
 A press of any Key the Head does not currently occupy.
 _Avoid_: Fail, error
 
-## Memory
+## Simon
 
-**Memory**:
-The Mode in which the player repeats an ever-longer Sequence from memory.
-_Avoid_: Simon, memory game
+**Simon**:
+The Mode in which the player repeats an ever-longer Sequence.
+_Avoid_: Memory, which is a different Mode
 
 **Sequence**:
 The ordered list of Keys the player must repeat. It grows by one Key at its end each time it is repeated correctly, and the same Key may occur more than once.
@@ -54,10 +74,24 @@ _Avoid_: Demo, preview
 The player's turn to press the Keys of the Sequence in order.
 _Avoid_: Input phase, answer
 
-**Mistake**:
-A press during Recall of any Key other than the next one in the Sequence. It ends the Run.
-_Avoid_: Miss, fail, error
+## Spot
 
-**Run**:
-One attempt at Memory, from a Sequence of one Key until a Mistake or the longest possible Sequence is completed.
-_Avoid_: Game, round, try
+**Spot**:
+The Mode in which the player is shown the Target and then has to find it among other colors.
+
+**Target**:
+The color the player has to find. Exactly one Key shows it.
+
+## Pairs
+
+**Pairs**:
+The Mode in which the player empties one Panel after another, with all colors visible.
+
+## Memory
+
+**Memory**:
+The Mode in which the player empties a Panel whose colors are hidden until pressed.
+_Avoid_: Simon, which is a different Mode
+
+**Avoidable Mismatch**:
+A Mismatch the player could have prevented by remembering: the Partner of the first Key, or the second Key itself, had been seen before. Only these lower the score.
