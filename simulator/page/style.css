@@ -20,6 +20,14 @@ main {
   gap: 1.5rem;
 }
 
+/* Keeps its height while the name is not there yet. */
+#mode {
+  min-height: 1.5em;
+  color: #d8d8dc;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+
 #grid {
   box-sizing: border-box;
   /* As large as fits beside the rest, which keeps its size. */

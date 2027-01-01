@@ -1,14 +1,14 @@
 // The page of the Simulator: switches the Toy on, passes it Key events and the
-// time, and shows its lights.
+// time, shows its lights and the name of its Mode, and keeps its Settings.
 
 import { now } from './clock.js';
 import {
   Holds, letGoWhenAway, listenToKeyboard, listenToMenuButton, listenToPointers,
 } from './input.js';
 import { showLights } from './lights.js';
+import { loadSettings, saveSettings } from './settings.js';
 import createSimulator from './simulator.mjs';
 
-const NOTHING_SAVED = { mode: 0, brightness: 0 };
 const SEED_LIMIT = 2 ** 32;
 
 // A new one each time, unless the address has one, as in `?seed=123`.
@@ -22,9 +22,18 @@ function chooseSeed() {
 
 const grid = document.getElementById('grid');
 const keys = [...grid.children];
+const modeName = document.getElementById('mode');
 const simulator = await createSimulator();
 
-simulator.start(chooseSeed(), NOTHING_SAVED, now());
+// Like the Toy, takes a Mode that does not exist as Mode 1.
+function showModeName(number) {
+  const exists = number >= 1 && number <= simulator.modeCount();
+  modeName.textContent = simulator.modeName(exists ? number : 1);
+}
+
+const saved = loadSettings();
+simulator.start(chooseSeed(), saved, now());
+showModeName(saved.mode);
 
 const holds = new Holds({
   press: (key) => simulator.keyPressed(key, now()),
@@ -38,6 +47,12 @@ letGoWhenAway(holds);
 function step() {
   simulator.update(now());
   showLights(keys, simulator.frame(), simulator.brightness());
+  // There is one whenever another Mode was chosen.
+  const toSave = simulator.takeSaveRequest();
+  if (toSave) {
+    saveSettings(toSave);
+    showModeName(toSave.mode);
+  }
   requestAnimationFrame(step);
 }
 step();
