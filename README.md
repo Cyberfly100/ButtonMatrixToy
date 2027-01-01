@@ -1,0 +1,59 @@
+# Button Matrix Toy
+
+Sixteen light-up buttons, six small games, and no screen. You hold it in your hands, press things, and it lights up.
+
+**[Play it in your browser](https://cyberfly100.github.io/ButtonMatrixToy/)**. The page runs the same C++ code as the real toy, compiled to WebAssembly. It works with a mouse, a keyboard or your fingers.
+
+| Menu | Snake | Pairs | Memory |
+|:---:|:---:|:---:|:---:|
+| ![The Menu, with six colored keys for the games and four white ones for the brightness](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
+
+## What you can play
+
+1. **Fade**: Press a key and it lights up, then fades. There is nothing to win.
+2. **Snake**: A snake wanders around by itself. Hit its red head. Every catch makes it faster, and three misses in a row slow it back down.
+3. **Simon**: Watch the sequence, then repeat it. It gets one key longer each time, up to 32.
+4. **Spot**: Remember the color you are shown, then find it among the others. They get harder to tell apart as you go.
+5. **Pairs**: Find the two keys with the same color until the grid is empty. The next grid uses colors that are closer together.
+6. **Memory**: The same idea, but the colors stay hidden until you press them. You start with 16 points and only lose one for a mismatch you could have avoided. Bad luck is free.
+
+Simon, Spot and Memory show your score on the keys: one colored key per point. Above 16, all keys are lit and the white ones count the extra points.
+
+## Switching games
+
+Hold all four corners, then let go. The colored keys at the top are the games, in the order above. The four white keys at the bottom set the brightness. Press the corners again to go back without choosing, or wait ten seconds.
+
+The toy remembers your game and brightness when you switch it off. In the browser there is also a Menu button, because a mouse can't hold four corners at once.
+
+## Building a real one
+
+The hardware is Adafruit's [4x4 NeoTrellis Feather M4 kit](https://www.adafruit.com/product/4352). With [PlatformIO](https://platformio.org/) installed, connect the board and run:
+
+```sh
+pio run -t upload
+```
+
+The firmware expects the button board's interrupt line on pin 10.
+
+## Working on the code
+
+| Command | What it does |
+|---|---|
+| `pio test -e native` | Runs the tests on your computer, no board needed |
+| `pio run` | Compiles the firmware |
+| `simulator/build.sh serve` | Builds the browser version and serves it at http://localhost:6931 |
+| `node --test simulator/test/*.mjs` | Tests the browser version after it has been built |
+
+The browser version needs [Emscripten](https://emscripten.org/) in the version given in `simulator/EMSCRIPTEN_VERSION`. Add `?seed=123` to its address to get the same random numbers every time, which helps when chasing a bug.
+
+- `lib/Toy` holds the games and the menu. It knows nothing about the hardware: key presses and the time go in, colors come out.
+- `src` connects that to the board.
+- `simulator` connects it to a web page.
+
+To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
+
+Every push to `main` runs the tests and, if they pass, updates the public page.
+
+## License
+
+[MIT](LICENSE)
