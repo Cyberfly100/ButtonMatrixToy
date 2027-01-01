@@ -113,14 +113,24 @@ struct SnakeToy : HandheldToy {
   uint8_t missedKey_ = 0;
 };
 
-// The Keys above, right of, below and left of each Key, including over the
-// edges.
+static const uint8_t NONE = KEY_COUNT;
+
+// The Keys above, right of, below and left of each Key. There are none beyond
+// the edges.
 static const uint8_t NEIGHBORS[KEY_COUNT][4] = {
-    {12, 1, 4, 3},   {13, 2, 5, 0},    {14, 3, 6, 1},   {15, 0, 7, 2},
-    {0, 5, 8, 7},    {1, 6, 9, 4},     {2, 7, 10, 5},   {3, 4, 11, 6},
-    {4, 9, 12, 11},  {5, 10, 13, 8},   {6, 11, 14, 9},  {7, 8, 15, 10},
-    {8, 13, 0, 15},  {9, 14, 1, 12},   {10, 15, 2, 13}, {11, 12, 3, 14},
+    {NONE, 1, 4, NONE}, {NONE, 2, 5, 0},    {NONE, 3, 6, 1},
+    {NONE, NONE, 7, 2}, {0, 5, 8, NONE},    {1, 6, 9, 4},
+    {2, 7, 10, 5},      {3, NONE, 11, 6},   {4, 9, 12, NONE},
+    {5, 10, 13, 8},     {6, 11, 14, 9},     {7, NONE, 15, 10},
+    {8, 13, NONE, NONE}, {9, 14, NONE, 12}, {10, 15, NONE, 13},
+    {11, NONE, NONE, 14},
 };
+
+// The Key two away from another one in a direction.
+static uint8_t twoAway(uint8_t key, uint8_t direction) {
+  const uint8_t next = NEIGHBORS[key][direction];
+  return next == NONE ? NONE : NEIGHBORS[next][direction];
+}
 
 // The direction from one Key to a neighbor, as an index into NEIGHBORS.
 static uint8_t direction(uint8_t from, uint8_t to) {
@@ -136,8 +146,9 @@ static uint8_t direction(uint8_t from, uint8_t to) {
 static uint8_t startingDirection(const SnakeToy &t) {
   const uint8_t head = t.head();
   for (uint8_t i = 0; i < 4; i++) {
-    const uint8_t behind = NEIGHBORS[head][(i + 2) % 4];
-    if (t.isBody(behind) && t.isBody(NEIGHBORS[behind][(i + 2) % 4])) return i;
+    const uint8_t end = twoAway(head, (i + 2) % 4);
+    if (end == NONE) continue;
+    if (t.isBody(NEIGHBORS[head][(i + 2) % 4]) && t.isBody(end)) return i;
   }
   TEST_FAIL_MESSAGE("the Body does not trail the Head");
   return 0;
@@ -151,6 +162,17 @@ void test_snake_is_chosen_in_the_menu_and_has_a_head_and_two_body_keys() {
   startingDirection(t);
 }
 
+// Checks for every Key and direction that a Snake has started there, if there is
+// room for its Body.
+static void checkAllStartsSeen(const bool (&seen)[KEY_COUNT][4]) {
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    for (uint8_t i = 0; i < 4; i++) {
+      const bool fits = twoAway(key, (i + 2) % 4) != NONE;
+      TEST_ASSERT_EQUAL_MESSAGE(fits, seen[key][i], "starts here");
+    }
+  }
+}
+
 void test_snake_starts_at_a_random_position_and_direction() {
   bool seen[KEY_COUNT][4] = {};
   for (uint32_t seed = 0; seed < 1000; seed++) {
@@ -158,11 +180,7 @@ void test_snake_starts_at_a_random_position_and_direction() {
     const uint8_t facing = startingDirection(t);
     seen[t.head()][facing] = true;
   }
-  for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    for (uint8_t i = 0; i < 4; i++) {
-      TEST_ASSERT_TRUE_MESSAGE(seen[key][i], "a start that never happens");
-    }
-  }
+  checkAllStartsSeen(seen);
 }
 
 void test_snake_moves_one_key_every_600_ms() {
@@ -204,36 +222,50 @@ void test_body_follows_the_head_over_many_steps() {
   }
 }
 
-void test_snake_goes_straight_on_left_or_right_equally_often_and_never_back() {
+void test_snake_picks_equally_among_the_ways_open_to_it_and_never_goes_back() {
   SnakeToy t(1);
   uint8_t facing = startingDirection(t);
-  uint16_t turns[4] = {};  // straight on, right, back, left
-  for (uint16_t step = 0; step < 3000; step++) {
+  // How often each turn (straight on, right, back, left) was taken, by whether
+  // the edge was straight ahead, to the right or to the left. In a corner only
+  // one way is open.
+  uint16_t turns[8][4] = {};
+  for (uint16_t step = 0; step < 20000; step++) {
     const uint8_t before = t.head();
+    uint8_t edges = 0;
+    if (NEIGHBORS[before][facing] == NONE) edges |= 1;
+    if (NEIGHBORS[before][(facing + 1) % 4] == NONE) edges |= 2;
+    if (NEIGHBORS[before][(facing + 3) % 4] == NONE) edges |= 4;
     t.wait(600);
-    const uint8_t next = direction(before, t.head());
-    turns[(next + 4 - facing) % 4]++;
+    const uint8_t next = direction(before, t.head());  // fails over an edge
+    turns[edges][(next + 4 - facing) % 4]++;
     facing = next;
   }
-  TEST_ASSERT_UINT16_WITHIN(150, 1000, turns[0]);
-  TEST_ASSERT_UINT16_WITHIN(150, 1000, turns[1]);
-  TEST_ASSERT_EQUAL_UINT16(0, turns[2]);
-  TEST_ASSERT_UINT16_WITHIN(150, 1000, turns[3]);
+  for (uint8_t edges = 0; edges < 7; edges++) {
+    if (edges == 6) continue;  // edges on both sides do not occur
+    const bool open[4] = {!(edges & 1), !(edges & 2), false, !(edges & 4)};
+    const uint8_t ways = open[0] + open[1] + open[3];
+    uint16_t total = 0;
+    for (uint16_t count : turns[edges]) total += count;
+    TEST_ASSERT_GREATER_THAN_UINT16_MESSAGE(500, total, "too few to judge");
+    for (uint8_t turn = 0; turn < 4; turn++) {
+      const uint16_t expected = open[turn] ? total / ways : 0;
+      const uint16_t tolerance = ways > 1 && open[turn] ? total / 12 : 0;
+      TEST_ASSERT_UINT16_WITHIN(tolerance, expected, turns[edges][turn]);
+    }
+  }
 }
 
-void test_snake_leaves_every_edge_and_reenters_at_the_opposite_one() {
-  SnakeToy t(1);
-  bool moved[KEY_COUNT][4] = {};
-  for (uint16_t step = 0; step < 3000; step++) {
-    const uint8_t before = t.head();
-    t.wait(600);
-    moved[before][direction(before, t.head())] = true;
-  }
-  for (uint8_t i = 0; i < 4; i++) {
-    TEST_ASSERT_TRUE_MESSAGE(moved[i][0], "over the top edge");
-    TEST_ASSERT_TRUE_MESSAGE(moved[i * 4 + 3][1], "over the right edge");
-    TEST_ASSERT_TRUE_MESSAGE(moved[12 + i][2], "over the bottom edge");
-    TEST_ASSERT_TRUE_MESSAGE(moved[i * 4][3], "over the left edge");
+void test_snake_reaches_every_key_without_crossing_the_edges() {
+  for (uint32_t seed = 0; seed < 20; seed++) {
+    SnakeToy t(seed);
+    bool visited[KEY_COUNT] = {};
+    for (uint16_t step = 0; step < 1000; step++) {
+      const uint8_t before = t.head();
+      visited[before] = true;
+      t.wait(600);
+      direction(before, t.head());  // fails unless it is a neighbor
+    }
+    for (bool key : visited) TEST_ASSERT_TRUE(key);
   }
 }
 
@@ -300,11 +332,7 @@ void test_new_snake_starts_at_a_random_place_after_the_ripple() {
     const uint8_t facing = startingDirection(t);
     seen[t.head()][facing] = true;
   }
-  for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    for (uint8_t i = 0; i < 4; i++) {
-      TEST_ASSERT_TRUE_MESSAGE(seen[key][i], "a start that never happens");
-    }
-  }
+  checkAllStartsSeen(seen);
 }
 
 void test_each_catch_shortens_the_step_by_15_percent_down_to_100_ms() {
@@ -494,6 +522,9 @@ void test_snake_keeps_moving_during_a_flash_and_can_be_caught() {
   t.wait(1);
   TEST_ASSERT_TRUE(t.flashesWhite());
   direction(before, t.fullyRedKey());  // fails unless it is a neighbor
+  t.settle();  // twice, in case the Head is now on the Key of the Miss
+  t.settle();
+  TEST_ASSERT_TRUE(t.flashesWhite());
   t.tap(t.fullyRedKey());
   TEST_ASSERT_FALSE(t.flashesWhite());
   // Nothing of the flash is left in the ripple, which starts at one Key.
@@ -640,8 +671,8 @@ int main() {
   RUN_TEST(test_snake_moves_one_key_every_600_ms);
   RUN_TEST(test_late_updates_do_not_slow_the_snake_down);
   RUN_TEST(test_body_follows_the_head_over_many_steps);
-  RUN_TEST(test_snake_goes_straight_on_left_or_right_equally_often_and_never_back);
-  RUN_TEST(test_snake_leaves_every_edge_and_reenters_at_the_opposite_one);
+  RUN_TEST(test_snake_picks_equally_among_the_ways_open_to_it_and_never_goes_back);
+  RUN_TEST(test_snake_reaches_every_key_without_crossing_the_edges);
   RUN_TEST(test_path_depends_only_on_the_seed);
   RUN_TEST(test_catch_plays_a_rainbow_ripple_spreading_from_the_head);
   RUN_TEST(test_new_snake_starts_at_a_random_place_after_the_ripple);

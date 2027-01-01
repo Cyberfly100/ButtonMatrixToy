@@ -4,7 +4,7 @@
 
 #include "Frame.h"
 
-// The straight-line distance between two Keys, not going over the edges.
+// The straight-line distance between two Keys.
 inline float distance(uint8_t a, uint8_t b) {
   const int rows = a / KEYS_PER_SIDE - b / KEYS_PER_SIDE;
   const int columns = a % KEYS_PER_SIDE - b % KEYS_PER_SIDE;

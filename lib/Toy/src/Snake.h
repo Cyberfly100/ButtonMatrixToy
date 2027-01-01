@@ -6,7 +6,7 @@
 // catch its Head.
 class Snake : public Mode {
  public:
-  static const uint8_t LENGTH = 3;  // the Head and the Body, 2 to 4 Keys
+  static const uint8_t LENGTH = 3;  // the Head and the Body, 2 or 3 Keys
   static const uint32_t STARTING_STEP_MS = 600;
   static const uint32_t MINIMUM_STEP_MS = 100;
   static const uint32_t SPEED_UP_PERCENT = 15;  // off the step, per Catch
@@ -28,6 +28,7 @@ class Snake : public Mode {
   static const uint8_t NO_KEY = KEY_COUNT;
 
   void place(ModeContext &context);
+  bool layOut(uint8_t head, uint8_t direction);
   void step(RandomSource &random);
   bool isCatch(uint8_t key, uint32_t now) const;
   bool occupies(uint8_t key) const;
