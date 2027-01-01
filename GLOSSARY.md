@@ -123,3 +123,12 @@ _Avoid_: Optimal solution, par
 **Hint**:
 A Key the toy points out to a player who has stopped pressing, because pressing it leads to the dark grid in the fewest presses.
 _Avoid_: Help, tip
+
+## Ripples
+
+**Ripples**:
+The Mode in which every press sends out a Wave, and Waves mix where they meet. There is nothing to win.
+
+**Wave**:
+A ring of one color that spreads over the grid from a pressed Key.
+_Avoid_: Ripple, which is the effect other Modes play when the player got something right
