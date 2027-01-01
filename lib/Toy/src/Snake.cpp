@@ -1,8 +1,7 @@
 #include "Snake.h"
 
-#include <math.h>
-
 #include "Rainbow.h"
+#include "Ripple.h"
 
 static const Color HEAD_COLOR = {255, 0, 0};
 static const Color BODY_COLOR = {0, 255, 0};
@@ -11,14 +10,17 @@ static const Color MISS_COLOR = {Snake::MISS_FLASH_BRIGHTNESS,
                                  Snake::MISS_FLASH_BRIGHTNESS};
 static const Color RESET_COLOR = {Snake::RESET_FLASH_BRIGHTNESS, 0, 0};
 
-// How many Keys wide the ring of the ripple is. It holds one whole rainbow.
+// How many Keys wide the ring of the ripple is.
 static const float RIPPLE_WIDTH = 2.5f;
-
-static const uint8_t SIDE = 4;  // Keys per row and per column
 
 // Directions are numbered clockwise: up, right, down, left.
 static const uint8_t DIRECTIONS = 4;
 static const uint8_t BACK = 2;
+
+// The ring of the ripple holds one whole rainbow.
+static Color rippleColor(float behind) {
+  return rainbow(static_cast<uint8_t>(behind * 255));
+}
 
 // The next Key in a direction, re-entering at the opposite edge.
 static uint8_t neighbor(uint8_t key, uint8_t direction) {
@@ -27,13 +29,6 @@ static uint8_t neighbor(uint8_t key, uint8_t direction) {
   const uint8_t row = (key / SIDE + ROW_STEP[direction]) % SIDE;
   const uint8_t column = (key % SIDE + COLUMN_STEP[direction]) % SIDE;
   return row * SIDE + column;
-}
-
-// The straight-line distance between two Keys, not going over the edges.
-static float distance(uint8_t a, uint8_t b) {
-  const int rows = a / SIDE - b / SIDE;
-  const int columns = a % SIDE - b % SIDE;
-  return sqrtf(rows * rows + columns * columns);
 }
 
 void Snake::start(ModeContext &context) {
@@ -132,22 +127,11 @@ void Snake::speedUp() {
   if (stepMs_ < MINIMUM_STEP_MS) stepMs_ = MINIMUM_STEP_MS;
 }
 
-// A ring that grows from the caught Key until it has left the whole grid.
 void Snake::drawRipple(ModeContext &context) const {
-  float farthest = 0;
-  for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    farthest = fmaxf(farthest, distance(caughtKey_, key));
-  }
   const float progress =
       static_cast<float>(context.now - caughtAt_) / RIPPLE_MS;
-  const float front = progress * (farthest + RIPPLE_WIDTH);
-
   context.frame.clear();
-  for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    const float behind = (front - distance(caughtKey_, key)) / RIPPLE_WIDTH;
-    if (behind < 0 || behind >= 1) continue;
-    context.frame.keys[key] = rainbow(static_cast<uint8_t>(behind * 255));
-  }
+  drawRing(context.frame, caughtKey_, progress, RIPPLE_WIDTH, rippleColor);
 }
 
 void Snake::step(RandomSource &random) {
