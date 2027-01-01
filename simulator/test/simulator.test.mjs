@@ -44,7 +44,7 @@ function openMenu(now) {
 test('the four corners open the Menu, with a lit Key per Mode and per level', () => {
   simulator.start(SEED, NOTHING_SAVED, 1000);
   openMenu(1000);
-  assert.ok(simulator.modeCount() >= 7);
+  assert.ok(simulator.modeCount() >= 8);
   const modeKeys = [...Array(simulator.modeCount()).keys()];
   assert.deepEqual(litKeys(), [...modeKeys, 12, 13, 14, 15]);
 });
@@ -101,13 +101,30 @@ test('a Puzzle of Lights Out is solved by one press, and another follows', () =>
   assert.notDeepEqual(litKeys(), []);
 });
 
+test('a press sends a Wave over the grid in Ripples, which then is dark again', () => {
+  simulator.start(SEED, { mode: 8, brightness: 4 }, 1000);
+  simulator.update(1000);
+  assert.deepEqual(litKeys(), []);
+  simulator.keyPressed(0, 1010);
+  simulator.update(1010);
+  assert.deepEqual(litKeys(), [0]);
+  simulator.update(1010 + 990);
+  assert.ok(!litKeys().includes(0));
+  assert.ok(!litKeys().includes(15));
+  simulator.update(1010 + 1010);  // one second from corner to corner
+  assert.ok(litKeys().includes(15));
+  simulator.update(1010 + 1400);
+  assert.deepEqual(litKeys(), []);
+});
+
 test('every Mode has a name', () => {
   const names = [];
   for (let mode = 1; mode <= simulator.modeCount(); mode++) {
     names.push(simulator.modeName(mode));
   }
-  assert.deepEqual(names.slice(0, 7),
-    ['Fade', 'Snake', 'Simon', 'Spot', 'Pairs', 'Memory', 'Lights Out']);
+  assert.deepEqual(names.slice(0, 8),
+    ['Fade', 'Snake', 'Simon', 'Spot', 'Pairs', 'Memory', 'Lights Out',
+      'Ripples']);
   assert.ok(names.every((name) => name.length > 0));
 });
 
