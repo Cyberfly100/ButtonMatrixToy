@@ -1,6 +1,6 @@
 # Button Matrix Toy
 
-Sixteen light-up buttons, seven small games, and no screen. You hold it in your hands, press things, and it lights up.
+Sixteen light-up buttons, eight small games, and no screen. You hold it in your hands, press things, and it lights up.
 
 **[Play it in your browser](https://cyberfly100.github.io/ButtonMatrixToy/)**. The page runs the same C++ code as the real toy, compiled to WebAssembly. It works with a mouse, a keyboard or your fingers.
 
@@ -17,6 +17,7 @@ Sixteen light-up buttons, seven small games, and no screen. You hold it in your 
 5. **Pairs**: Find the two keys with the same color until the grid is empty. The next grid uses colors that are closer together.
 6. **Memory**: The same idea, but the colors stay hidden until you press them. You start with 16 points and only lose one for a mismatch you could have avoided. Bad luck is free.
 7. **Lights Out**: Turn all keys dark. Each press flips a key and the ones right next to it, between lit and dark. Use as few presses as possible and you get a rainbow. If you are stuck, wait 30 seconds for a hint.
+8. **Ripples**: Every press sends a ring of color across the grid, and the colors mix where rings meet. There is nothing to win here either.
 
 Simon, Spot and Memory show your score on the keys: one colored key per point. Above 16, all keys are lit and the white ones count the extra points.
 
