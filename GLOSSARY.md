@@ -36,6 +36,10 @@ _Avoid_: Twin, match
 Picking two Keys of different colors, one after the other. It does not end anything.
 _Avoid_: Mistake, Miss, error
 
+**Simulator**:
+The toy on a web page, playing the same Modes as the handheld one.
+_Avoid_: Emulator, web version, demo
+
 ## Snake
 
 **Snake**:
