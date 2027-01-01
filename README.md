@@ -21,11 +21,13 @@ Sixteen light-up buttons, eight small games, and no screen. You hold it in your 
 
 Simon, Spot and Memory show your score on the keys: one colored key per point. Above 16, all keys are lit and the white ones count the extra points.
 
+The key that blinks there is your best score in that game: in its own color up to 16, in white above. When you beat it, your score first counts up key by key and flashes.
+
 ## Switching games
 
 Hold all four corners, then let go. The colored keys at the top are the games, in the order above. The four white keys at the bottom set the brightness. Press the corners again to go back without choosing, or wait ten seconds.
 
-The toy remembers your game and brightness when you switch it off. In the browser there is also a Menu button, because a mouse can't hold four corners at once.
+The toy remembers your game, the brightness and your best scores when you switch it off. The browser version keeps its own. In the browser there is also a Menu button, because a mouse can't hold four corners at once.
 
 ## Building a real one
 
@@ -52,7 +54,7 @@ The browser version needs [Emscripten](https://emscripten.org/) in the version g
 - `src` connects that to the board.
 - `simulator` connects it to a web page.
 
-To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
+To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. If it keeps a score, `RunEnd.h` has the score screen, and the toy takes care of the best score. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
 
 Every push to `main` runs the tests and, if they pass, updates the public page.
 
