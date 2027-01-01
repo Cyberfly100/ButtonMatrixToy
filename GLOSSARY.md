@@ -102,3 +102,20 @@ _Avoid_: Simon, which is a different Mode
 
 **Avoidable Mismatch**:
 A Mismatch the player could have prevented by remembering: the Partner of the first Key, or the second Key itself, had been seen before. Only these lower the score.
+
+## Lights Out
+
+**Lights Out**:
+The Mode in which the player solves one Puzzle after another.
+
+**Puzzle**:
+A grid of lit and dark Keys that the player has to turn completely dark, where each press flips a Key and its direct neighbors.
+_Avoid_: Panel, level, board
+
+**Shortest Solution**:
+The fewest presses that solve a Puzzle from how it was first shown. It determines how hard the Puzzle is.
+_Avoid_: Optimal solution, par
+
+**Hint**:
+A Key the toy points out to a player who has stopped pressing, because pressing it leads to the dark grid in the fewest presses.
+_Avoid_: Help, tip
