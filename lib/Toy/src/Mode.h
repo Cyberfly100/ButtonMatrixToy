@@ -1,0 +1,29 @@
+#pragma once
+
+#include <stdint.h>
+
+#include "Frame.h"
+#include "RandomSource.h"
+
+// What a Mode is given on every call. The frame keeps its contents between
+// calls, so a Mode only needs to draw what changes.
+struct ModeContext {
+  uint32_t now;  // milliseconds; wraps around, so only compare differences
+  Frame &frame;
+  RandomSource &random;
+};
+
+// One of the self-contained programs the toy can run. Nothing here may block.
+class Mode {
+ public:
+  // Must fully reset the Mode: it can be started again at any moment. The
+  // frame is already dark.
+  virtual void start(ModeContext &context) = 0;
+
+  virtual void update(ModeContext &context) = 0;
+
+  virtual void keyPressed(uint8_t key, ModeContext &context) = 0;
+
+ protected:
+  ~Mode() = default;  // Modes are never deleted through this interface
+};

@@ -1,69 +1,90 @@
+// The hardware layer: passes Key events and the time to the Toy, and shows its
+// frame on the lights.
+
+#include <Adafruit_NeoTrellis.h>
 #include <Arduino.h>
-#include "Adafruit_seesaw.h"
-#include <seesaw_neopixel.h>
 
-#define DEFAULT_I2C_ADDR 0x30
-#define NEOPIXELOUT 14
+#include <Fade.h>
+#include <Toy.h>
 
-Adafruit_seesaw seesaw;
-seesaw_NeoPixel pixels = seesaw_NeoPixel(4, NEOPIXELOUT, NEO_GRB + NEO_KHZ800);
+static const uint8_t BRIGHTNESS = 255;  // 255 is full
+static const uint8_t INTERRUPT_PIN = 10;
 
-void setup()
-{
-  Serial.begin(115200);
+// The ordered list of Modes. To add one, add it here.
+static Fade fade;
+static Mode *const MODES[] = {&fade};
+static const uint8_t MODE_COUNT = sizeof(MODES) / sizeof(MODES[0]);
 
-  // while (!Serial) delay(10);   // wait until serial port is opened
+static Adafruit_NeoTrellis trellis;
 
-  Serial.println(F("Adafruit PID 5295 I2C QT Slide Potentiometer test!"));
-
-  if (!seesaw.begin(DEFAULT_I2C_ADDR))
-  {
-    Serial.println(F("seesaw not found!"));
-    while (1)
-      delay(10);
+// A different number at every power-on, from the chip's random generator.
+static uint32_t randomSeed32() {
+  MCLK->APBCMASK.bit.TRNG_ = 1;
+  TRNG->CTRLA.bit.ENABLE = 1;
+  while (!TRNG->INTFLAG.bit.DATARDY) {
   }
-
-  uint16_t pid;
-  uint8_t year, mon, day;
-
-  seesaw.getProdDatecode(&pid, &year, &mon, &day);
-  Serial.print("seesaw found PID: ");
-  Serial.print(pid);
-  Serial.print(" datecode: ");
-  Serial.print(2000 + year);
-  Serial.print("/");
-  Serial.print(mon);
-  Serial.print("/");
-  Serial.println(day);
-
-  if (pid != 5295)
-  {
-    Serial.println(F("Wrong seesaw PID"));
-    while (1)
-      delay(10);
-  }
-
-  if (!pixels.begin(DEFAULT_I2C_ADDR))
-  {
-    Serial.println("seesaw pixels not found!");
-    while (1)
-      delay(10);
-  }
-
-  Serial.println(F("seesaw started OK!"));
-
-  pixels.setBrightness(255); // half bright
-  pixels.show();             // Initialize all pixels to 'off'
+  return TRNG->DATA.reg;
 }
 
-void loop()
-{
+static Toy &toy() {
+  static Toy instance(MODES, MODE_COUNT, randomSeed32());
+  return instance;
+}
 
-  for (uint8_t i = 0; i < pixels.numPixels(); i++)
-  {
-    pixels.setPixelColor(i, seesaw_NeoPixel::Color(random(0, 255), random(0, 255), random(0, 255)));
+static void onKeyEvent(keyEvent event) {
+  // The library reports a press as a rising edge.
+  if (event.bit.EDGE == SEESAW_KEYPAD_EDGE_RISING) {
+    toy().keyPressed(event.bit.NUM, millis());
+  } else if (event.bit.EDGE == SEESAW_KEYPAD_EDGE_FALLING) {
+    toy().keyReleased(event.bit.NUM, millis());
   }
-  pixels.show();
+}
 
-  delay(50);
+static uint8_t dimmed(uint8_t value) {
+  return static_cast<uint16_t>(value) * BRIGHTNESS / 255;
+}
+
+// Sends only the Keys that changed, as each one takes time on the I2C bus.
+static void showFrame(const Frame &frame, bool everyKey = false) {
+  static Frame shown = {};
+  bool changed = false;
+  for (uint8_t i = 0; i < KEY_COUNT; i++) {
+    const Color color = frame.keys[i];
+    if (!everyKey && color == shown.keys[i]) continue;
+    trellis.pixels.setPixelColor(i, dimmed(color.r), dimmed(color.g),
+                                 dimmed(color.b));
+    shown.keys[i] = color;
+    changed = true;
+  }
+  if (changed) trellis.pixels.show();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(INTERRUPT_PIN, INPUT);
+
+  if (!trellis.begin()) {
+    // Repeated, so that it is seen whenever the serial monitor is opened.
+    while (true) {
+      Serial.println(
+          "NeoTrellis button board not found. Check its wiring and power.");
+      delay(1000);
+    }
+  }
+
+  for (uint8_t i = 0; i < KEY_COUNT; i++) {
+    trellis.activateKey(i, SEESAW_KEYPAD_EDGE_RISING);
+    trellis.activateKey(i, SEESAW_KEYPAD_EDGE_FALLING);
+    trellis.registerCallback(i, onKeyEvent);
+  }
+
+  toy().start(millis());
+  // The lights may still show something from before a reset.
+  showFrame(toy().frame(), true);
+}
+
+void loop() {
+  if (digitalRead(INTERRUPT_PIN) == LOW) trellis.read(false);
+  toy().update(millis());
+  showFrame(toy().frame());
 }
