@@ -32,7 +32,7 @@ void Toy::start(uint32_t now, const Settings &saved) {
   saved_.mode = currentIndex_ + 1;
   saved_.brightness = brightness_;
   for (uint8_t i = 0; i < modeCount_; i++) {
-    if (saved_.bestScores[i] > modes_[i]->highestScore()) {
+    if (saved_.bestScores[i] > modes_[i]->highestPossibleScore()) {
       saved_.bestScores[i] = 0;
     }
   }

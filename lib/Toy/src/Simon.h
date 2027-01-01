@@ -23,7 +23,7 @@ class Simon : public Mode {
   void start(ModeContext &context) override;
   void update(ModeContext &context) override;
   void keyPressed(uint8_t key, ModeContext &context) override;
-  uint8_t highestScore() const override { return LONGEST_SEQUENCE; }
+  uint8_t highestPossibleScore() const override { return LONGEST_SEQUENCE; }
 
  private:
   enum class Phase : uint8_t {
