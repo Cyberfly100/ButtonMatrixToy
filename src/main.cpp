@@ -5,29 +5,14 @@
 #include <Arduino.h>
 
 #include <Brightness.h>
-#include <Fade.h>
-#include <Memory.h>
-#include <Pairs.h>
-#include <Simon.h>
-#include <Snake.h>
-#include <Spot.h>
+#include <ModeList.h>
 #include <Toy.h>
 
 #include "SettingsStorage.h"
 
 static const uint8_t INTERRUPT_PIN = 10;
 
-// The ordered list of Modes. To add one, add it here.
-static Fade fade;
-static Snake snake;
-static Simon simon;
-static Spot spot;
-static Pairs pairs;
-static Memory memory;
-static Mode *const MODES[] = {&fade, &snake, &simon, &spot, &pairs, &memory};
-static const uint8_t MODE_COUNT = sizeof(MODES) / sizeof(MODES[0]);
-static_assert(sizeof(MODES) / sizeof(MODES[0]) <= Toy::MODE_LIMIT,
-              "The Menu has no more Keys for Modes");
+static ModeList modeList;
 
 static Adafruit_NeoTrellis trellis;
 
@@ -41,7 +26,7 @@ static uint32_t randomSeed32() {
 }
 
 static Toy &toy() {
-  static Toy instance(MODES, MODE_COUNT, randomSeed32());
+  static Toy instance(modeList.modes(), ModeList::COUNT, randomSeed32());
   return instance;
 }
 
