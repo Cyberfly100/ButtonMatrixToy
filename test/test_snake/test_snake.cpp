@@ -11,7 +11,7 @@ void tearDown() {}
 static const Color RED = {255, 0, 0};
 static const Color GREEN = {0, 255, 0};
 
-// The toy as it ships, with Snake just chosen in the Menu.
+// The toy as it ships, powered on with Snake as the saved Mode.
 struct SnakeToy : HandheldToy {
   Fade fade;
   Snake snake;
@@ -20,8 +20,7 @@ struct SnakeToy : HandheldToy {
       : HandheldToy(2, seed, startTime) {
     modes[0] = &fade;
     modes[1] = &snake;
-    toy.start(now);
-    chooseSnake();
+    toy.start(now, 2);
   }
 
   void chooseSnake() {
@@ -43,14 +42,15 @@ struct SnakeToy : HandheldToy {
     tap(fullyRedKey());
     wait(1000);
   }
-  // Presses a Key that is not part of the Snake.
+  // Presses a Key that is not part of the Snake, and a different one each time,
+  // so that Misses can follow each other at once.
   void miss() {
-    for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      const Color color = toy.frame().keys[key];
-      if (color == RED || color == GREEN) continue;
-      tap(key);
-      return;
-    }
+    Color color;
+    do {
+      missedKey_ = (missedKey_ + 1) % KEY_COUNT;
+      color = toy.frame().keys[missedKey_];
+    } while (color == RED || color == GREEN);
+    tap(missedKey_);
   }
 
   bool isBody(uint8_t key) const { return toy.frame().keys[key] == GREEN; }
@@ -115,6 +115,9 @@ struct SnakeToy : HandheldToy {
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(13, counts.dark, "dark Keys");
     return fullyRedKey();
   }
+
+ private:
+  uint8_t missedKey_ = 0;
 };
 
 // The Keys above, right of, below and left of each Key, including over the
@@ -149,6 +152,9 @@ static uint8_t startingDirection(const SnakeToy &t) {
 
 void test_snake_is_chosen_in_the_menu_and_has_a_head_and_two_body_keys() {
   SnakeToy t(1);
+  t.toy.start(t.now, 1);  // in Fade
+  TEST_ASSERT_FALSE(t.showsSnake());
+  t.chooseSnake();
   startingDirection(t);
 }
 
@@ -423,7 +429,9 @@ void test_presses_during_the_ripple_are_ignored() {
   t.tap(t.head());
   untouched.tap(untouched.head());
   for (uint16_t elapsed = 0; elapsed < 1000; elapsed += 50) {
-    for (uint8_t key = 0; key < KEY_COUNT; key++) t.tap(key);
+    // One row after another, as all corners together would open the Menu.
+    const uint8_t row = elapsed / 50 % 4;
+    for (uint8_t i = 0; i < 4; i++) t.tap(row * 4 + i);
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
       TEST_ASSERT_TRUE(t.toy.frame().keys[key] ==
                        untouched.toy.frame().keys[key]);
@@ -580,6 +588,26 @@ void test_miss_during_the_red_flash_counts_but_does_not_cut_it_short() {
   TEST_ASSERT_TRUE(t.flashesRed());
 }
 
+void test_a_bouncing_press_is_one_miss() {
+  SnakeToy t(1);
+  const uint8_t key = (t.head() + 10) % KEY_COUNT;  // out of the Snake's reach
+  TEST_ASSERT_FALSE(t.isBody(key));
+  for (uint8_t misses = 1; misses <= 3; misses++) {
+    for (uint8_t bounce = 0; bounce < 4; bounce++) {
+      t.press(key);
+      t.wait(3);
+      t.release(key);
+      t.wait(3);
+    }
+    t.press(key);
+    TEST_ASSERT_EQUAL(misses == 3, t.flashesRed());
+    TEST_ASSERT_EQUAL(misses < 3, t.flashesWhite());
+    t.wait(70);
+    t.release(key);
+    t.wait(80);
+  }
+}
+
 // Checks that it takes three more Misses to reset the speed.
 static void checkNoMissesCounted(SnakeToy &t) {
   t.miss();
@@ -613,6 +641,7 @@ void test_starting_snake_again_clears_the_misses_and_the_flash() {
   t.miss();
   t.chooseSnake();
   TEST_ASSERT_TRUE(t.showsSnake());
+  t.wait(100);  // the Keys used to choose have to settle
   checkNoMissesCounted(t);
   t.chooseSnake();
   TEST_ASSERT_TRUE(t.showsSnake());
@@ -649,6 +678,7 @@ int main() {
   RUN_TEST(test_speed_reset_clears_the_count);
   RUN_TEST(test_snake_can_be_caught_during_the_red_flash);
   RUN_TEST(test_miss_during_the_red_flash_counts_but_does_not_cut_it_short);
+  RUN_TEST(test_a_bouncing_press_is_one_miss);
   RUN_TEST(test_catch_clears_the_misses);
   RUN_TEST(test_presses_during_the_ripple_are_not_misses);
   RUN_TEST(test_starting_snake_again_clears_the_misses_and_the_flash);

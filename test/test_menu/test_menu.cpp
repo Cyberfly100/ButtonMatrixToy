@@ -30,6 +30,7 @@ void test_corners_pressed_one_after_another_do_not_open_the_menu() {
   StandInToy t(2);
   for (uint8_t corner : CORNERS) {
     t.press(corner);
+    t.settle();
     t.release(corner);
   }
   assertPlaying(1, 4, t);
@@ -48,7 +49,9 @@ void test_pressing_a_lit_key_starts_its_mode() {
   t.openMenu();
   t.press(1);
   assertPlaying(2, 0, t);
+  t.settle();
   t.release(1);
+  t.settle();
   t.press(1);
   assertPlaying(2, 1, t);
 }
@@ -56,8 +59,11 @@ void test_pressing_a_lit_key_starts_its_mode() {
 void test_unlit_keys_do_nothing_in_the_menu() {
   StandInToy t(3);
   t.openMenu();
+  t.settle();
   for (uint8_t key = 3; key < KEY_COUNT; key++) {
     t.press(key);
+    assertMenu(3, t);
+    t.settle();
     t.release(key);
     assertMenu(3, t);
   }
@@ -67,18 +73,23 @@ void test_menu_ignores_input_until_all_corners_are_released() {
   StandInToy t(3);
   t.pressCorners();
   t.press(1);
+  t.settle();
   t.release(1);
   t.press(2);  // held until after the corners are released
   t.release(0);
-  t.press(0);  // a corner that bounces is not a choice either
+  t.settle();
+  t.press(0);  // a corner that is pressed again is not a choice either
+  t.settle();
   t.release(0);
   t.release(3);
   t.release(12);
   t.press(1);
+  t.settle();
   t.release(1);
   t.release(15);
   t.release(2);
   assertMenu(3, t);
+  t.settle();
   t.press(2);
   assertPlaying(3, 0, t);
 }
@@ -88,6 +99,7 @@ void test_a_lit_corner_key_starts_its_mode_on_release() {
   for (uint8_t i = 0; i < 4; i++) {
     StandInToy t(modeCounts[i]);
     t.openMenu();
+    t.settle();
     t.press(CORNERS[i]);
     t.wait(300);
     assertMenu(modeCounts[i], t);
@@ -99,9 +111,11 @@ void test_a_lit_corner_key_starts_its_mode_on_release() {
 void test_releasing_one_of_several_held_corners_starts_its_mode() {
   StandInToy t(4);
   t.openMenu();
+  t.settle();
   t.press(0);
   t.press(3);
   t.press(12);
+  t.settle();
   t.release(12);  // not lit
   assertMenu(4, t);
   t.release(3);
@@ -114,13 +128,16 @@ void test_all_corners_down_together_cancels_the_menu() {
   StandInToy t(4);
   t.openMenu();
   t.press(1);  // Mode 2 is current from here on
+  t.settle();
   t.release(1);
   t.press(5);
   assertPlaying(2, 1, t);
 
   t.openMenu();
+  t.settle();
   t.pressCorners();
   assertPlaying(2, 0, t);
+  t.settle();
   t.releaseCorners();  // must neither choose Mode 1 nor reopen the Menu
   t.wait(10);
   assertPlaying(2, 0, t);
@@ -129,7 +146,9 @@ void test_all_corners_down_together_cancels_the_menu() {
 void test_menu_opens_again_after_a_cancel() {
   StandInToy t(4);
   t.openMenu();
+  t.settle();
   t.pressCorners();
+  t.settle();
   t.releaseCorners();
   t.openMenu();
   assertMenu(4, t);
@@ -139,7 +158,9 @@ void test_choosing_the_current_mode_starts_it_fresh() {
   StandInToy t(2);
   t.press(5);
   t.openMenu();
+  t.settle();
   t.press(0);
+  t.settle();
   t.release(0);
   assertPlaying(1, 0, t);
 }
@@ -147,10 +168,12 @@ void test_choosing_the_current_mode_starts_it_fresh() {
 void test_keys_still_held_when_a_mode_starts_do_nothing_on_release() {
   StandInToy t(4);
   t.openMenu();
+  t.settle();
   t.press(0);
   t.press(9);
   t.press(2);
   assertPlaying(3, 0, t);
+  t.settle();
   t.release(0);
   t.release(9);
   t.release(2);
@@ -187,6 +210,7 @@ void test_every_opening_of_the_menu_gets_the_full_time() {
   t.openMenu();
   t.wait(9000);
   t.pressCorners();
+  t.settle();
   t.releaseCorners();
   t.openMenu();
   t.wait(9999);
@@ -214,6 +238,7 @@ void test_key_events_after_the_timeout_go_to_the_mode() {
   assertPlaying(1, 1, t);
 
   t.openMenu();
+  t.settle();
   t.press(3);
   t.now += 10000;
   t.release(3);

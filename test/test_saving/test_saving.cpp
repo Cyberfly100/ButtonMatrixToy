@@ -59,7 +59,9 @@ void test_choosing_a_different_mode_requests_one_save() {
   assertNoSaveRequested(t);
 
   t.openMenu();
+  t.settle();
   t.tap(0);  // a corner, which chooses at release
+  t.settle();
   assertOneSaveRequested(1, t);
 }
 
@@ -74,6 +76,7 @@ void test_choosing_the_current_mode_requests_no_save() {
 void test_cancelling_the_menu_requests_no_save() {
   SavingToy t(3);
   t.openMenu();
+  t.settle();
   t.pressCorners();
   assertPlaying(3, 0, t);
   assertNoSaveRequested(t);

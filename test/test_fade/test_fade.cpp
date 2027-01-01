@@ -97,6 +97,7 @@ void test_keys_fade_independently() {
 void test_pressing_a_fading_key_restarts_it_at_full_brightness() {
   FadeToy t;
   t.toy.keyPressed(0, 0);
+  t.toy.keyReleased(0, 100);
   t.toy.update(700);
   t.toy.keyPressed(0, 700);
   assertColor(GRADIENT[0], t.key(0));

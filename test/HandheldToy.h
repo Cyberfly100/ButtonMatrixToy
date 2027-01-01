@@ -20,6 +20,8 @@ struct HandheldToy {
 
   void press(uint8_t key) { toy.keyPressed(key, now); }
   void release(uint8_t key) { toy.keyReleased(key, now); }
+  // Too short to be told from a bounce, so the release only takes effect once
+  // the Key has settled.
   void tap(uint8_t key) {
     press(key);
     release(key);
@@ -34,8 +36,15 @@ struct HandheldToy {
   void releaseCorners() {
     for (uint8_t corner : CORNERS) release(corner);
   }
+  // Waits until a Key that was just pressed or released can change again.
+  void settle() { wait(Toy::DEBOUNCE_MS); }
+  // The Menu takes input from the current time on. The corners themselves still
+  // have to settle before they can be pressed again.
   void openMenu() {
+    settle();  // twice, in case a corner has just been tapped
+    settle();
     pressCorners();
+    settle();
     releaseCorners();
   }
 };
