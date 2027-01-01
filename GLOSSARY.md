@@ -20,8 +20,12 @@ One of the 16 positions on the grid, consisting of a button and the light beneat
 _Avoid_: Pixel, LED, cell, pad
 
 **Run**:
-One attempt at a Mode that keeps a score, from its start until the score is shown.
+One attempt at a Mode that keeps a score, from its start until the score can no longer change.
 _Avoid_: Game, round, try
+
+**Best Score**:
+The highest score of any finished Run in a Mode. Each Mode that keeps a score has its own.
+_Avoid_: High score, record
 
 **Mistake**:
 A wrong press that ends a Run.
