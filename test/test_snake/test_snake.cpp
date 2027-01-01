@@ -45,10 +45,10 @@ struct SnakeToy {
   }
   // Waits for the next step and returns how long it took.
   uint16_t measureStep() {
-    const uint8_t before = head();
+    const uint8_t before = brightestRed();
     for (uint16_t waited = 1; waited <= 1000; waited++) {
       wait(1);
-      if (head() != before) return waited;
+      if (brightestRed() != before) return waited;
     }
     TEST_FAIL_MESSAGE("the Snake does not move");
     return 0;
@@ -64,6 +64,61 @@ struct SnakeToy {
       if (color == OFF) dark++;
     }
     return heads == 1 && bodies == 2 && dark == 13;
+  }
+
+  // The Head, also while a flash lights the Keys around it. Checks that exactly
+  // one Key is fully red.
+  uint8_t brightestRed() const {
+    uint8_t found = KEY_COUNT;
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      if (toy.frame().keys[key] != RED) continue;
+      TEST_ASSERT_EQUAL_UINT8_MESSAGE(KEY_COUNT, found, "a second Head");
+      found = key;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(found != KEY_COUNT, "no Head");
+    return found;
+  }
+
+  // Whether a Snake is shown with every other Key dim white.
+  bool flashesWhite() const {
+    uint8_t heads = 0, bodies = 0, white = 0;
+    for (const Color &color : toy.frame().keys) {
+      if (color == RED) heads++;
+      if (color == GREEN) bodies++;
+      if (color.r > 0 && color.r < 128 && color.g == color.r &&
+          color.b == color.r) {
+        white++;
+      }
+    }
+    return heads == 1 && bodies == 2 && white == 13;
+  }
+
+  // Whether the whole grid is red, with the Head the brightest.
+  bool flashesRed() const {
+    uint8_t heads = 0, dimmer = 0;
+    for (const Color &color : toy.frame().keys) {
+      if (color == RED) heads++;
+      if (color.r > 0 && color.r < 128 && color.g == 0 && color.b == 0) {
+        dimmer++;
+      }
+    }
+    return heads == 1 && dimmer == 15;
+  }
+
+  // Catches the Snake, and waits for the next one.
+  void catchSnake() {
+    press(brightestRed());
+    wait(1000);
+  }
+
+  // Presses a Key that is not part of the Snake.
+  void miss() {
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      const Color color = toy.frame().keys[key];
+      if (color == RED || color == GREEN) continue;
+      press(key);
+      return;
+    }
   }
 
   // Checks that exactly one red and two green Keys are lit, and returns the
@@ -324,8 +379,10 @@ void test_key_the_head_left_less_than_100_ms_ago_still_counts() {
     const uint8_t left = t.head();
     t.wait(600);
     t.wait(late);
+    const uint8_t head = t.head();
     t.press(left);
-    TEST_ASSERT_TRUE(t.showsSnake());
+    TEST_ASSERT_TRUE(t.flashesWhite());
+    TEST_ASSERT_EQUAL_UINT8(head, t.brightestRed());
   }
 }
 
@@ -357,30 +414,34 @@ void test_grace_period_at_the_fastest_speed_covers_only_the_latest_key() {
     const uint8_t left = t.head();
     for (uint8_t i = 0; i < stepsAgo; i++) t.wait(100);
     t.press(left);
-    TEST_ASSERT_EQUAL(stepsAgo == 2, t.showsSnake());
+    TEST_ASSERT_EQUAL(stepsAgo == 2, t.flashesWhite());
   }
 }
 
 void test_other_keys_are_not_caught() {
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
     SnakeToy t(1);  // no step yet, so the Head has not left any Key
-    if (key == t.head()) continue;
+    const uint8_t head = t.head();
+    if (key == head) continue;
     t.press(key);
-    TEST_ASSERT_TRUE(t.showsSnake());
+    TEST_ASSERT_TRUE(t.flashesWhite());
+    TEST_ASSERT_EQUAL_UINT8(head, t.brightestRed());
     TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
   }
 }
 
 void test_new_snake_has_not_just_left_a_key() {
   for (uint32_t seed = 0; seed < 100; seed++) {
-    SnakeToy t(seed);
-    t.wait(600);
-    t.press(t.head());
-    t.wait(1000);
-    const uint8_t head = t.head();
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      if (key != head) t.press(key);
-      TEST_ASSERT_TRUE(t.showsSnake());
+      SnakeToy t(seed);
+      t.wait(600);
+      t.press(t.head());
+      t.wait(1000);
+      const uint8_t head = t.head();
+      if (key == head) continue;
+      t.press(key);
+      TEST_ASSERT_TRUE(t.flashesWhite());
+      TEST_ASSERT_EQUAL_UINT8(head, t.brightestRed());
     }
   }
 }
@@ -443,6 +504,159 @@ void test_menu_opens_from_snake_and_a_new_snake_starts_afterwards() {
   direction(start, t.head());
 }
 
+void test_miss_shows_a_brief_dim_white_flash_around_the_snake() {
+  SnakeToy t(1, 0xFFFFFF80u);  // the clock wraps during the flash
+  const uint8_t head = t.head();
+  t.miss();
+  TEST_ASSERT_TRUE(t.flashesWhite());
+  t.wait(Snake::MISS_FLASH_MS - 1);
+  TEST_ASSERT_TRUE(t.flashesWhite());
+  t.wait(1);
+  TEST_ASSERT_TRUE(t.showsSnake());
+  TEST_ASSERT_EQUAL_UINT8(head, t.head());
+}
+
+void test_press_on_either_body_key_is_a_miss() {
+  for (uint8_t which = 0; which < 2; which++) {
+    SnakeToy t(1);
+    t.wait(1200);  // one step, as one update takes at most one
+    t.wait(0);     // and the other
+    t.wait(100);   // out of the grace period
+    uint8_t body[2], count = 0;
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      if (t.isBody(key)) body[count++] = key;
+    }
+    t.press(body[which]);
+    TEST_ASSERT_TRUE(t.flashesWhite());
+  }
+}
+
+void test_snake_keeps_moving_during_a_flash_and_can_be_caught() {
+  SnakeToy t(1);
+  const uint8_t before = t.head();
+  t.wait(599);
+  t.miss();
+  t.wait(1);
+  TEST_ASSERT_TRUE(t.flashesWhite());
+  direction(before, t.brightestRed());  // fails unless it is a neighbor
+  t.press(t.brightestRed());
+  TEST_ASSERT_FALSE(t.flashesWhite());
+  // Nothing of the flash is left in the ripple, which starts at one Key.
+  uint8_t lit = 0;
+  for (const Color &color : t.toy.frame().keys) lit += color != OFF;
+  TEST_ASSERT_EQUAL_UINT8(1, lit);
+  t.wait(1000);
+  TEST_ASSERT_TRUE(t.showsSnake());
+}
+
+void test_third_miss_flashes_the_whole_grid_red() {
+  SnakeToy t(1, 0xFFFFFF00u);  // the clock wraps during the flash
+  const uint8_t head = t.head();
+  t.miss();
+  t.miss();
+  TEST_ASSERT_TRUE(t.flashesWhite());
+  t.miss();
+  TEST_ASSERT_TRUE(t.flashesRed());
+  TEST_ASSERT_EQUAL_UINT8(head, t.brightestRed());
+  t.wait(Snake::RESET_FLASH_MS - 1);
+  TEST_ASSERT_TRUE(t.flashesRed());
+  t.wait(1);
+  TEST_ASSERT_TRUE(t.showsSnake());
+}
+
+void test_third_miss_restores_the_starting_speed_without_a_jump() {
+  SnakeToy t(1);
+  for (uint8_t i = 0; i < 4; i++) t.catchSnake();
+  TEST_ASSERT_UINT16_WITHIN(1, 313, t.measureStep());
+  t.miss();
+  TEST_ASSERT_UINT16_WITHIN(1, 313, t.measureStep());
+  t.miss();
+  TEST_ASSERT_UINT16_WITHIN(1, 313, t.measureStep());
+  const uint8_t head = t.brightestRed();
+  t.wait(200);
+  t.miss();
+  TEST_ASSERT_TRUE(t.flashesRed());
+  // The step in progress is lengthened too: 600 ms since the latest one.
+  TEST_ASSERT_EQUAL_UINT16(400, t.measureStep());
+  direction(head, t.brightestRed());  // fails unless it is a neighbor
+  TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
+}
+
+void test_speed_reset_clears_the_count() {
+  SnakeToy t(1);
+  for (uint8_t round = 0; round < 3; round++) {
+    t.miss();
+    TEST_ASSERT_TRUE(t.flashesWhite());
+    t.miss();
+    TEST_ASSERT_TRUE(t.flashesWhite());
+    t.miss();
+    TEST_ASSERT_TRUE(t.flashesRed());
+    t.wait(Snake::RESET_FLASH_MS);
+  }
+}
+
+void test_snake_can_be_caught_during_the_red_flash() {
+  SnakeToy t(1);
+  for (uint8_t i = 0; i < 3; i++) t.miss();
+  t.press(t.brightestRed());
+  TEST_ASSERT_FALSE(t.flashesRed());
+  t.wait(1000);
+  TEST_ASSERT_TRUE(t.showsSnake());
+  TEST_ASSERT_EQUAL_UINT16(510, t.measureStep());
+}
+
+void test_miss_during_the_red_flash_counts_but_does_not_cut_it_short() {
+  SnakeToy t(1);
+  for (uint8_t i = 0; i < 3; i++) t.miss();
+  t.wait(Snake::RESET_FLASH_MS - 1);
+  t.miss();
+  TEST_ASSERT_TRUE(t.flashesRed());
+  t.wait(1);
+  TEST_ASSERT_TRUE(t.showsSnake());
+  t.miss();
+  TEST_ASSERT_TRUE(t.flashesWhite());
+  t.miss();
+  TEST_ASSERT_TRUE(t.flashesRed());
+}
+
+// Checks that it takes three more Misses to reset the speed.
+static void checkNoMissesCounted(SnakeToy &t) {
+  t.miss();
+  t.miss();
+  TEST_ASSERT_TRUE(t.flashesWhite());
+  t.miss();
+  TEST_ASSERT_TRUE(t.flashesRed());
+}
+
+void test_catch_clears_the_misses() {
+  SnakeToy t(1);
+  t.miss();
+  t.miss();
+  t.catchSnake();
+  checkNoMissesCounted(t);
+}
+
+void test_presses_during_the_ripple_are_not_misses() {
+  SnakeToy t(1);
+  t.press(t.head());
+  t.wait(500);
+  t.press(5);
+  t.press(6);
+  t.wait(500);
+  checkNoMissesCounted(t);
+}
+
+void test_starting_snake_again_clears_the_misses_and_the_flash() {
+  SnakeToy t(1);
+  t.miss();
+  t.miss();
+  t.chooseSnake();
+  TEST_ASSERT_TRUE(t.showsSnake());
+  checkNoMissesCounted(t);
+  t.chooseSnake();
+  TEST_ASSERT_TRUE(t.showsSnake());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_snake_is_chosen_in_the_menu_and_has_a_head_and_two_body_keys);
@@ -466,5 +680,16 @@ int main() {
   RUN_TEST(test_presses_during_the_ripple_are_ignored);
   RUN_TEST(test_corners_open_the_menu_during_the_ripple);
   RUN_TEST(test_menu_opens_from_snake_and_a_new_snake_starts_afterwards);
+  RUN_TEST(test_miss_shows_a_brief_dim_white_flash_around_the_snake);
+  RUN_TEST(test_press_on_either_body_key_is_a_miss);
+  RUN_TEST(test_snake_keeps_moving_during_a_flash_and_can_be_caught);
+  RUN_TEST(test_third_miss_flashes_the_whole_grid_red);
+  RUN_TEST(test_third_miss_restores_the_starting_speed_without_a_jump);
+  RUN_TEST(test_speed_reset_clears_the_count);
+  RUN_TEST(test_snake_can_be_caught_during_the_red_flash);
+  RUN_TEST(test_miss_during_the_red_flash_counts_but_does_not_cut_it_short);
+  RUN_TEST(test_catch_clears_the_misses);
+  RUN_TEST(test_presses_during_the_ripple_are_not_misses);
+  RUN_TEST(test_starting_snake_again_clears_the_misses_and_the_flash);
   return UNITY_END();
 }

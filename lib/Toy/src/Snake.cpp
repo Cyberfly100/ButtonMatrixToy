@@ -6,6 +6,10 @@
 
 static const Color HEAD_COLOR = {255, 0, 0};
 static const Color BODY_COLOR = {0, 255, 0};
+static const Color MISS_COLOR = {Snake::MISS_FLASH_BRIGHTNESS,
+                                 Snake::MISS_FLASH_BRIGHTNESS,
+                                 Snake::MISS_FLASH_BRIGHTNESS};
+static const Color RESET_COLOR = {Snake::RESET_FLASH_BRIGHTNESS, 0, 0};
 
 // How many Keys wide the ring of the ripple is. It holds one whole rainbow.
 static const float RIPPLE_WIDTH = 2.5f;
@@ -34,12 +38,14 @@ static float distance(uint8_t a, uint8_t b) {
 
 void Snake::start(ModeContext &context) {
   stepMs_ = STARTING_STEP_MS;
+  misses_ = 0;
   place(context);
 }
 
 // Shows a new Snake at a random position and direction.
 void Snake::place(ModeContext &context) {
   rippling_ = false;
+  flash_ = Flash::NONE;
   leftKey_ = NO_KEY;
   const uint8_t direction = context.random.below(DIRECTIONS);
   keys_[0] = context.random.below(KEY_COUNT);
@@ -59,18 +65,52 @@ void Snake::update(ModeContext &context) {
     }
     return;
   }
-  if (context.now - steppedAt_ < stepMs_) return;
-  // Counted from when the step was due, so that late updates do not add up.
-  steppedAt_ += stepMs_;
-  leftKey_ = keys_[0];
-  leftAt_ = context.now;
-  step(context.random);
-  draw(context.frame);
+  bool changed = endFlashIfOver(context.now);
+  if (context.now - steppedAt_ >= stepMs_) {
+    // Counted from when the step was due, so that late updates do not add up.
+    steppedAt_ += stepMs_;
+    leftKey_ = keys_[0];
+    leftAt_ = context.now;
+    step(context.random);
+    changed = true;
+  }
+  if (changed) draw(context.frame);
 }
 
 void Snake::keyPressed(uint8_t key, ModeContext &context) {
   if (rippling_) return;
-  if (isCatch(key, context.now)) catchAt(key, context);
+  if (isCatch(key, context.now)) {
+    catchAt(key, context);
+  } else {
+    miss(context);
+  }
+}
+
+void Snake::miss(ModeContext &context) {
+  endFlashIfOver(context.now);
+  misses_++;
+  if (misses_ == MISS_LIMIT) {
+    misses_ = 0;
+    // Also lengthens the step in progress, so the Snake does not jump.
+    stepMs_ = STARTING_STEP_MS;
+    flash_ = Flash::RESET;
+  } else if (flash_ == Flash::RESET) {
+    return;  // it is not cut short, so that the player notices it
+  } else {
+    flash_ = Flash::MISS;
+  }
+  flashedAt_ = context.now;
+  draw(context.frame);
+}
+
+// Returns whether a flash has just ended.
+bool Snake::endFlashIfOver(uint32_t now) {
+  if (flash_ == Flash::NONE) return false;
+  const uint32_t duration =
+      flash_ == Flash::RESET ? RESET_FLASH_MS : MISS_FLASH_MS;
+  if (now - flashedAt_ < duration) return false;
+  flash_ = Flash::NONE;
+  return true;
 }
 
 bool Snake::isCatch(uint8_t key, uint32_t now) const {
@@ -81,6 +121,7 @@ void Snake::catchAt(uint8_t key, ModeContext &context) {
   rippling_ = true;
   caughtKey_ = key;
   caughtAt_ = context.now;
+  misses_ = 0;
   speedUp();
   drawRipple(context);
 }
@@ -133,7 +174,11 @@ bool Snake::occupies(uint8_t key) const {
 }
 
 void Snake::draw(Frame &frame) const {
-  frame.clear();
-  for (uint8_t i = 1; i < LENGTH; i++) frame.keys[keys_[i]] = BODY_COLOR;
+  Color around = OFF;
+  Color body = BODY_COLOR;
+  if (flash_ == Flash::MISS) around = MISS_COLOR;
+  if (flash_ == Flash::RESET) around = body = RESET_COLOR;
+  for (Color &key : frame.keys) key = around;
+  for (uint8_t i = 1; i < LENGTH; i++) frame.keys[keys_[i]] = body;
   frame.keys[keys_[0]] = HEAD_COLOR;
 }

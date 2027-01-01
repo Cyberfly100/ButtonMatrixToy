@@ -13,6 +13,12 @@ class Snake : public Mode {
   // How long the Key the Head has left can still be pressed for a Catch.
   static const uint32_t GRACE_MS = 100;
   static const uint32_t RIPPLE_MS = 1000;
+  static const uint8_t MISS_LIMIT = 3;  // Misses that reset the speed
+  static const uint32_t MISS_FLASH_MS = 150;
+  static const uint8_t MISS_FLASH_BRIGHTNESS = 40;  // of 255
+  static const uint32_t RESET_FLASH_MS = 400;
+  // Dimmer than the Head, so that it can still be found.
+  static const uint8_t RESET_FLASH_BRIGHTNESS = 60;  // of 255
 
   void start(ModeContext &context) override;
   void update(ModeContext &context) override;
@@ -26,6 +32,8 @@ class Snake : public Mode {
   bool isCatch(uint8_t key, uint32_t now) const;
   bool occupies(uint8_t key) const;
   void draw(Frame &frame) const;
+  void miss(ModeContext &context);
+  bool endFlashIfOver(uint32_t now);
   void catchAt(uint8_t key, ModeContext &context);
   void speedUp();
   void drawRipple(ModeContext &context) const;
@@ -38,6 +46,13 @@ class Snake : public Mode {
   // taken one, and when the player saw it do so.
   uint8_t leftKey_ = NO_KEY;
   uint32_t leftAt_ = 0;
+
+  uint8_t misses_ = 0;  // since the last Catch or speed reset
+
+  // MISS lights the Keys around the Snake, RESET all but the Head.
+  enum class Flash : uint8_t { NONE, MISS, RESET };
+  Flash flash_ = Flash::NONE;
+  uint32_t flashedAt_ = 0;
 
   bool rippling_ = false;  // instead of showing the Snake
   uint8_t caughtKey_ = 0;
