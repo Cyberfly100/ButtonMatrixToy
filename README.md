@@ -6,7 +6,7 @@ Sixteen light-up buttons, eight small games, and no screen. You hold it in your 
 
 | Menu | Snake | Pairs | Memory |
 |:---:|:---:|:---:|:---:|
-| ![The Menu, with seven colored keys for the games and four white ones for the brightness](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
+| ![The Menu, with eight colored keys for the games and four white ones for the brightness](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
 
 ## What you can play
 
