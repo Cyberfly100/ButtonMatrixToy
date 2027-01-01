@@ -434,6 +434,16 @@ void test_scores_from_1_light_that_many_keys_and_the_rest_pulse() {
   }
 }
 
+void test_partly_repeated_sequence_does_not_count_towards_the_score() {
+  MemoryToy t(1);
+  for (uint8_t length = 1; length <= 3; length++) t.recall(t.watch(length));
+  const Keys sequence = t.watch(4);
+  for (uint8_t i = 0; i < 2; i++) t.pressCorrectly(sequence[i]);
+  t.tap(otherKey(sequence[2]));
+  t.wait(MISTAKE_DISPLAY_MS);
+  checkPulseFrom(t, 3);
+}
+
 void test_score_of_16_lights_all_keys_in_their_colors() {
   MemoryToy t(1);
   playToScore(t, 16);
@@ -771,6 +781,7 @@ int main() {
   RUN_TEST(test_mistake_later_in_the_sequence_blinks_the_key_that_was_due);
   RUN_TEST(test_score_of_0_shows_only_the_pulse);
   RUN_TEST(test_scores_from_1_light_that_many_keys_and_the_rest_pulse);
+  RUN_TEST(test_partly_repeated_sequence_does_not_count_towards_the_score);
   RUN_TEST(test_score_of_16_lights_all_keys_in_their_colors);
   RUN_TEST(test_scores_from_17_show_how_far_they_are_above_16_in_white);
   RUN_TEST(test_every_key_is_about_equally_likely_to_start_a_run);
