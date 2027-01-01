@@ -18,7 +18,7 @@ const KEYBOARD = new Map([
 // finger. A Key is pressed when its first holder takes it, and released when its
 // last one lets go. `press` and `release` take the number of a Key.
 export class Holds {
-  #keys = new Map();  // by holder
+  #keyByHolder = new Map();
   #press;
   #release;
 
@@ -29,26 +29,26 @@ export class Holds {
 
   // Does nothing if the holder already holds a Key.
   hold(holder, key) {
-    if (this.#keys.has(holder)) return;
+    if (this.#keyByHolder.has(holder)) return;
     const isFirst = !this.#isHeld(key);
-    this.#keys.set(holder, key);
+    this.#keyByHolder.set(holder, key);
     if (isFirst) this.#press(key);
   }
 
   // Does nothing if the holder holds no Key, or no longer does.
   letGo(holder) {
-    if (!this.#keys.has(holder)) return;
-    const key = this.#keys.get(holder);
-    this.#keys.delete(holder);
+    if (!this.#keyByHolder.has(holder)) return;
+    const key = this.#keyByHolder.get(holder);
+    this.#keyByHolder.delete(holder);
     if (!this.#isHeld(key)) this.#release(key);
   }
 
   letGoAll() {
-    for (const holder of [...this.#keys.keys()]) this.letGo(holder);
+    for (const holder of [...this.#keyByHolder.keys()]) this.letGo(holder);
   }
 
   #isHeld(key) {
-    return [...this.#keys.values()].includes(key);
+    return [...this.#keyByHolder.values()].includes(key);
   }
 }
 
