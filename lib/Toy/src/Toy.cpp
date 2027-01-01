@@ -1,6 +1,7 @@
 #include "Toy.h"
 
 #include "Brightness.h"
+#include "KeySet.h"
 #include "Rainbow.h"
 
 // Of each level. The eye sees much smaller differences than these suggest.
@@ -14,9 +15,8 @@ static const uint8_t CURRENT_LEVEL_WHITE = 120;
 static const uint32_t CURRENT_LEVEL_BREATH_MS = 1500;
 static const float CURRENT_LEVEL_BREATH_MINIMUM = 0.1f;
 
-static const uint16_t ALL_CORNERS = 1 << 0 | 1 << 3 | 1 << 12 | 1 << 15;
+static const KeySet ALL_CORNERS = 1 << 0 | 1 << 3 | 1 << 12 | 1 << 15;
 
-static uint16_t keyBit(uint8_t key) { return 1u << key; }
 static bool isCorner(uint8_t key) { return keyBit(key) & ALL_CORNERS; }
 
 Toy::Toy(Mode *const *modes, uint8_t modeCount, uint32_t seed)

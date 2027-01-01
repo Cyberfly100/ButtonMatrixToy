@@ -57,3 +57,7 @@ inline float colorDistance(const ColorLook &first, const ColorLook &second) {
   return 100 * sqrtf(lightness * lightness + a * a + b * b) *
          (1 - SHARED_BLUE_DISCOUNT * sharedBlue);
 }
+
+// Between two colors that follow each other, so that the player notices the
+// change at once.
+static const float CLEAR_CHANGE = 25;

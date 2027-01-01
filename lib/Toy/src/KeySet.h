@@ -1,0 +1,8 @@
+#pragma once
+
+#include <stdint.h>
+
+// Any number of the 16 Keys, with one bit per Key.
+typedef uint16_t KeySet;
+
+inline KeySet keyBit(uint8_t key) { return 1u << key; }

@@ -115,7 +115,8 @@ uint8_t Spot::chooseColors(uint8_t (&colors)[KEY_COUNT], RandomSource &random) {
   // Where the Target lies among the colors, as a fraction of 65536. If that
   // color is too close to the previous Target, others are tried, but for the
   // same place. Drawing from the remaining colors instead would favor the outer
-  // ones, and now and then there are none.
+  // ones, and now and then there are none. At most five choices of colors are
+  // needed with the distances in Spot.h.
   const uint32_t place = random.below(65536);
   uint8_t start = random.below(RAINBOW_COLORS);
   uint8_t count = 0;
@@ -124,7 +125,7 @@ uint8_t Spot::chooseColors(uint8_t (&colors)[KEY_COUNT], RandomSource &random) {
     count = looks.takeFrom(start, distance_, colors, KEY_COUNT);
     drawn = place * count / 65536;
     if (found_ == 0) break;
-    if (looks.distance(target_, colors[drawn]) >= MINIMUM_TARGET_CHANGE) break;
+    if (looks.distance(target_, colors[drawn]) >= CLEAR_CHANGE) break;
     start = (start + NEXT_START) % RAINBOW_COLORS;
   }
   const uint8_t target = colors[drawn];
