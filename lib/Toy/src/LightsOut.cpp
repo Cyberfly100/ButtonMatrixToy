@@ -1,6 +1,6 @@
 #include "LightsOut.h"
 
-#include "ColorDistance.h"
+#include "DifferentColor.h"
 #include "GreenRipple.h"
 #include "Neighbor.h"
 #include "Rainbow.h"
@@ -65,17 +65,6 @@ static KeySet drawSolution(uint8_t length, KeySet previousGrid,
   }
 }
 
-// A random position on the rainbow that is clearly different from another. For
-// any color, that is true of at least 4 in 9 others.
-static uint8_t drawColor(uint8_t previous, RandomSource &random) {
-  const ColorLook previousLook = lookOf(rainbow(previous));
-  while (true) {
-    const uint8_t color = random.below(RAINBOW_COLORS);
-    const ColorLook look = lookOf(rainbow(color));
-    if (colorDistance(previousLook, look) >= MINIMUM_CLEAR_CHANGE) return color;
-  }
-}
-
 void LightsOut::start(ModeContext &context) {
   clock_.begin(Phase::PLAYING, context.now);
   solved_ = 0;
@@ -87,7 +76,8 @@ void LightsOut::start(ModeContext &context) {
 
 void LightsOut::showNewPuzzle(RandomSource &random) {
   const bool isFirst = puzzle_ == 0;
-  color_ = isFirst ? random.below(RAINBOW_COLORS) : drawColor(color_, random);
+  color_ = isFirst ? random.below(RAINBOW_COLORS)
+                   : drawDifferentColor(color_, random);
   length_ = chooseLength(random);
   solution_ = drawSolution(length_, puzzle_, random);
   puzzle_ = gridSolvedBy(solution_);

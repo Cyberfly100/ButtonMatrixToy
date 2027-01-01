@@ -11,16 +11,21 @@ inline float distance(uint8_t a, uint8_t b) {
   return sqrtf(rows * rows + columns * columns);
 }
 
+// How far the Key is that lies farthest from this one.
+inline float farthestDistance(uint8_t from) {
+  float farthest = 0;
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    farthest = fmaxf(farthest, distance(from, key));
+  }
+  return farthest;
+}
+
 // Draws a ring that grows from a Key until it has left the whole grid, while
 // `progress` goes from 0 to 1. The ring is `width` Keys wide. `colorAt` gives
 // its color from 0 at its front to 1 at its back. Other Keys are left as is.
 inline void drawRing(Frame &frame, uint8_t center, float progress, float width,
                      Color (*colorAt)(float behind)) {
-  float farthest = 0;
-  for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    farthest = fmaxf(farthest, distance(center, key));
-  }
-  const float front = progress * (farthest + width);
+  const float front = progress * (farthestDistance(center) + width);
 
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
     const float behind = (front - distance(center, key)) / width;
