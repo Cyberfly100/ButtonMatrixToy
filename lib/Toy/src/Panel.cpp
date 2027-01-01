@@ -5,8 +5,8 @@
 #include "Shuffle.h"
 
 // Tries every color as the first one at most once, beginning at a random one.
-// At a distance of 20, a third of them work, and at most 31 in a row do not, so
-// this takes a few milliseconds on the board. From 16 down all of them work.
+// At a distance of 17, a quarter of them work, and at most 73 in a row do not,
+// so this takes some 20 milliseconds on the board at worst.
 static void chooseColors(float minimumDistance, RandomSource &random,
                          uint8_t (&chosen)[Panel::COLORS]) {
   const RainbowLooks looks;

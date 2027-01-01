@@ -4,7 +4,7 @@
 #include "Rainbow.h"
 
 // How all colors of the rainbow look, to choose some that are far enough apart.
-// Making one takes three cube roots per color, and it fills 3 KB, so make it
+// Making one takes three cube roots per color, and it fills 4 KB, so make it
 // once per choice and do not keep it.
 class RainbowLooks {
  public:
@@ -22,5 +22,5 @@ class RainbowLooks {
                    uint8_t limit) const;
 
  private:
-  Oklab looks_[RAINBOW_COLORS];
+  ColorLook looks_[RAINBOW_COLORS];
 };

@@ -10,7 +10,7 @@ class Memory : public Mode {
  public:
   // Between every two colors, as in ColorDistance.h. Panel.h tells which
   // distances are possible.
-  static constexpr float COLOR_DISTANCE = 20;
+  static constexpr float COLOR_DISTANCE = 17;
 
   // The white of the hidden Keys. Clearly darker than a color, while even all
   // of them together draw only about a quarter of a Panel's current.

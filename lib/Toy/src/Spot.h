@@ -16,7 +16,7 @@ class Spot : public Mode {
   // Between every two colors of a turn, as in ColorDistance.h.
   static constexpr float STARTING_DISTANCE = 25;
   static constexpr float MINIMUM_DISTANCE = 5;
-  static const uint8_t CLOSER_PERCENT = 7;  // off it, per Target found
+  static const uint8_t CLOSER_PERCENT = 12;  // off it, per Target found
   // Between a Target and the previous one. With the distances above, there is
   // always such a Target after trying at most five choices of colors.
   static constexpr float MINIMUM_TARGET_CHANGE = 25;

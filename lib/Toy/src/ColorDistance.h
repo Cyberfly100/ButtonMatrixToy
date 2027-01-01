@@ -12,6 +12,12 @@ struct Oklab {
   float b;  // from blue to yellow
 };
 
+// A color and how it looks.
+struct ColorLook {
+  Oklab oklab;
+  float blue;  // the blue channel, from 0 to 1
+};
+
 // The lights are linear, so the channels are taken as they are, without gamma
 // decoding. This takes three cube roots, so convert each color only once when
 // comparing many, and not on every update.
@@ -30,11 +36,24 @@ inline Oklab oklab(const Color &color) {
           0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s};
 }
 
-// How different two colors look. Neighbors on the rainbow are 0.4 to 1.5 apart,
+inline ColorLook lookOf(const Color &color) {
+  return {oklab(color), color.b / 255.0f};
+}
+
+// How much less different two colors look if both are fully blue. On the lights,
+// blues look far more alike than OKLab says, while it is right about the other
+// colors. Found by trying it on the board.
+static const float SHARED_BLUE_DISCOUNT = 0.5f;
+
+// How different two colors look. Neighbors on the rainbow are 0.4 to 1.0 apart,
 // and its most different colors 67.
-inline float colorDistance(const Oklab &x, const Oklab &y) {
+inline float colorDistance(const ColorLook &first, const ColorLook &second) {
+  const Oklab &x = first.oklab;
+  const Oklab &y = second.oklab;
   const float lightness = x.lightness - y.lightness;
   const float a = x.a - y.a;
   const float b = x.b - y.b;
-  return 100 * sqrtf(lightness * lightness + a * a + b * b);
+  const float sharedBlue = fminf(first.blue, second.blue);
+  return 100 * sqrtf(lightness * lightness + a * a + b * b) *
+         (1 - SHARED_BLUE_DISCOUNT * sharedBlue);
 }

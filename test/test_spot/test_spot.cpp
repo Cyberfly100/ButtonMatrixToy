@@ -262,16 +262,14 @@ static void checkColors(const SpotToy &t, double distance) {
   }
 }
 
-// 25 shortened by 7% for each Target found, down to 5.
+// 25 shortened by 12% for each Target found, down to 5.
 static double distanceAfter(uint8_t found) {
   static const double DISTANCES[] = {
-      25,      23.25,   21.6225, 20.1089, 18.7013, 17.3922, 16.1747, 15.0425,
-      13.9895, 13.0103, 12.0995, 11.2526, 10.4649, 9.7324,  9.0511,  8.4175,
-      7.8283,  7.2803,  6.7707,  6.2967,  5.8560,  5.4460,  5.0648};
-  return found < 23 ? DISTANCES[found] : 5;
+      25, 22, 19.36, 17.0368, 14.9924, 13.1933, 11.6101, 10.2169, 8.9909, 7.912, 6.9625, 6.127, 5.3918};
+  return found < 13 ? DISTANCES[found] : 5;
 }
 
-void test_colors_get_closer_by_7_percent_down_to_5() {
+void test_colors_get_closer_by_12_percent_down_to_5() {
   for (uint32_t seed = 0; seed < 50; seed++) {
     SpotToy t(seed);
     for (uint8_t found = 0; found < 32; found++) {
@@ -611,8 +609,8 @@ void test_the_distance_used_by_these_tests_is_right() {
     closest = fmin(closest, distance);
     farthest = fmax(farthest, distance);
   }
-  TEST_ASSERT_TRUE(fabs(closest - 14.7) < 0.1);
-  TEST_ASSERT_TRUE(fabs(farthest - 24.5) < 0.1);
+  TEST_ASSERT_TRUE(fabs(closest - 13.9) < 0.1);
+  TEST_ASSERT_TRUE(fabs(farthest - 22.7) < 0.1);
 }
 
 int main() {
@@ -621,7 +619,7 @@ int main() {
   RUN_TEST(test_targets_and_positions_are_random);
   RUN_TEST(test_first_target_cannot_be_found_without_having_seen_it);
   RUN_TEST(test_targets_at_the_limit_cannot_be_found_without_having_seen_them);
-  RUN_TEST(test_colors_get_closer_by_7_percent_down_to_5);
+  RUN_TEST(test_colors_get_closer_by_12_percent_down_to_5);
   RUN_TEST(test_neighboring_colors_are_hardly_farther_apart_than_needed);
   RUN_TEST(
       test_half_of_the_colors_show_once_and_the_others_share_the_other_keys);

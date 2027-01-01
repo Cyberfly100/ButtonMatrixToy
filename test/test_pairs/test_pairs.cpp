@@ -41,11 +41,11 @@ void test_colors_are_spread_randomly_over_the_keys() {
   }
 }
 
-void test_first_colors_are_at_least_20_apart() {
+void test_first_colors_are_at_least_17_apart() {
   bool seen[RAINBOW_LENGTH] = {};
   for (uint32_t seed = 0; seed < 1000; seed++) {
     const Look look{PairsToy(seed)};
-    TEST_ASSERT_TRUE_MESSAGE(look.closest() > 20 - 0.001, "too similar");
+    TEST_ASSERT_TRUE_MESSAGE(look.closest() > 17 - 0.001, "too similar");
     for (const Color &color : look.colors) seen[rainbowPosition(color)] = true;
   }
   // Not always the same few colors.
@@ -62,14 +62,14 @@ static void checkBreathing(PairsToy &t, const Look &look, uint8_t selected,
                            uint16_t inPlay = 0xFFFF) {
   double previous = brightness(look.colors[selected], t.key(selected));
   TEST_ASSERT_TRUE_MESSAGE(previous > 0.99, "not bright at first");
-  for (uint16_t elapsed = 1; elapsed <= 4000; elapsed++) {
+  for (uint16_t elapsed = 1; elapsed <= 3000; elapsed++) {
     t.wait(1);
     const double level = brightness(look.colors[selected], t.key(selected));
-    TEST_ASSERT_TRUE_MESSAGE(level > 0.32, "too dark");
+    TEST_ASSERT_TRUE_MESSAGE(level > 0.04, "too dark");
     TEST_ASSERT_TRUE_MESSAGE(fabs(level - previous) < 0.02, "abrupt");
-    if (elapsed % 2000 == 1000) TEST_ASSERT_TRUE(level < 0.35);
-    if (elapsed % 2000 == 0) TEST_ASSERT_TRUE(level > 0.99);
-    if (elapsed % 2000 <= 1000 && elapsed % 2000 > 0) {
+    if (elapsed % 1500 == 750) TEST_ASSERT_TRUE(level < 0.1);
+    if (elapsed % 1500 == 0) TEST_ASSERT_TRUE(level > 0.99);
+    if (elapsed % 1500 <= 750 && elapsed % 1500 > 0) {
       TEST_ASSERT_TRUE_MESSAGE(level <= previous, "gets brighter");
     } else {
       TEST_ASSERT_TRUE_MESSAGE(level >= previous, "gets darker");
@@ -357,15 +357,14 @@ struct Spread {
 };
 
 void test_colors_get_closer_by_7_percent_down_to_7() {
-  // 20 shortened by 7% for each emptied Panel.
+  // 17 shortened by 7% for each emptied Panel.
   static const double DISTANCES[] = {
-      20,      18.6,    17.298,  16.0871, 14.9610, 13.9138, 12.9398, 12.0340,
-      11.1916, 10.4082, 9.6797,  9.0021,  8.3719,  7.7859,  7.2409};
+      17, 15.81, 14.7033, 13.6741, 12.7169, 11.8267, 10.9988, 10.2289, 9.5129, 8.847, 8.2277, 7.6518, 7.1161};
   bool seenAtLimit[RAINBOW_LENGTH] = {};
   for (uint32_t seed = 0; seed < 100; seed++) {
     PairsToy t(seed);
     for (uint8_t emptied = 0; emptied < 20; emptied++) {
-      const double distance = emptied < 15 ? DISTANCES[emptied] : 7;
+      const double distance = emptied < 13 ? DISTANCES[emptied] : 7;
       const Look look(t);
       TEST_ASSERT_TRUE_MESSAGE(look.closest() > distance - 0.001, "too close");
       TEST_ASSERT_TRUE_MESSAGE(look.closest() < distance + 1.6, "too far");
@@ -374,7 +373,7 @@ void test_colors_get_closer_by_7_percent_down_to_7() {
       if (emptied >= 3) {
         TEST_ASSERT_TRUE_MESSAGE(spread.widestStep < 1.5 * distance, "a gap");
       }
-      if (emptied >= 15) {
+      if (emptied >= 13) {
         TEST_ASSERT_LESS_THAN_MESSAGE(RAINBOW_LENGTH / 2, spread.length,
                                       "most of the rainbow");
         for (const Color &color : look.colors) {
@@ -436,7 +435,7 @@ void test_late_updates_do_not_delay_the_next_panel() {
 }
 
 static void checkEasiestPanel(const PairsToy &t) {
-  TEST_ASSERT_TRUE(Look(t).closest() > 20 - 0.001);
+  TEST_ASSERT_TRUE(Look(t).closest() > 17 - 0.001);
 }
 
 // Opens the Menu with the corners and chooses Pairs, which has to start afresh.
@@ -451,7 +450,7 @@ static void checkMenuAndNewPanel(PairsToy &t) {
   checkEasiestPanel(t);  // nothing is selected, flashing or fading
   emptyPanel(t);
   t.wait(RIPPLE_MS + PAUSE_MS);
-  TEST_ASSERT_TRUE(Look(t).closest() > 18.6 - 0.001);
+  TEST_ASSERT_TRUE(Look(t).closest() > 15.81 - 0.001);
 }
 
 void test_corners_open_the_menu_at_any_moment_and_pairs_starts_afresh() {
@@ -512,7 +511,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_panel_appears_at_once_and_stays_visible);
   RUN_TEST(test_colors_are_spread_randomly_over_the_keys);
-  RUN_TEST(test_first_colors_are_at_least_20_apart);
+  RUN_TEST(test_first_colors_are_at_least_17_apart);
   RUN_TEST(test_pressed_key_breathes_and_the_others_do_not);
   RUN_TEST(test_pressing_the_selected_key_again_deselects_it);
   RUN_TEST(test_partners_fade_out_within_300_ms_and_stay_dark);

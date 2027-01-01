@@ -9,13 +9,14 @@
 class Pairs : public Mode {
  public:
   // Between every two colors of a Panel, as in ColorDistance.h.
-  static constexpr float STARTING_DISTANCE = 20;
+  static constexpr float STARTING_DISTANCE = 17;
   static constexpr float MINIMUM_DISTANCE = 7;
   static const uint8_t CLOSER_PERCENT = 7;  // off it, per emptied Panel
 
-  static const uint32_t BREATH_MS = 2000;  // of the selected Key
-  // Of the color's full brightness. Bright enough to still compare the color.
-  static constexpr float BREATH_MINIMUM = 1 / 3.0f;
+  static const uint32_t BREATH_MS = 1500;  // of the selected Key
+  // Of the color's full brightness. Deep enough to stand out, as the eye hardly
+  // notices a drop to a third, but never dark.
+  static constexpr float BREATH_MINIMUM = 0.06f;
   static const uint32_t MATCH_FADE_MS = 300;
   static const uint32_t MISMATCH_FLASH_MS = 150;
   // Outshines the colors, without drawing the current of a fully white Key.

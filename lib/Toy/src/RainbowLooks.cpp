@@ -2,7 +2,7 @@
 
 RainbowLooks::RainbowLooks() {
   for (uint8_t position = 0; position < RAINBOW_COLORS; position++) {
-    looks_[position] = oklab(rainbow(position));
+    looks_[position] = lookOf(rainbow(position));
   }
 }
 

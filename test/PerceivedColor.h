@@ -8,7 +8,7 @@
 #include "HandheldToy.h"
 
 // The straight-line distance in OKLab times 100, with the channels taken as
-// linear light. See https://bottosson.github.io/posts/oklab/.
+// linear light, and up to halved by the blue that both colors share. See https://bottosson.github.io/posts/oklab/.
 inline double perceivedDistance(const Color &a, const Color &b) {
   static const double TO_LMS[3][3] = {
       {0.4122214708, 0.5363325363, 0.0514459929},
@@ -35,7 +35,7 @@ inline double perceivedDistance(const Color &a, const Color &b) {
     for (int j = 0; j < 3; j++) value += row[j] * difference[j];
     sum += value * value;
   }
-  return 100 * sqrt(sum);
+  return 100 * sqrt(sum) * (1 - 0.5 * fmin(rgb[0][2], rgb[1][2]));
 }
 
 // How many different colors the rainbow has.

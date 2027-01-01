@@ -12,7 +12,7 @@ class Panel {
   // Brings all Keys into play with new colors, every two of which are at least
   // this far apart, as in ColorDistance.h. Neighbors on the rainbow are hardly
   // farther apart than needed, so the closer the colors, the less of it they
-  // cover. There is no such choice for every distance above 20, so check before
+  // cover. There is no such choice for every distance above 17, so check before
   // using one.
   void fill(float minimumDistance, RandomSource &random);
 

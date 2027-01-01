@@ -91,11 +91,11 @@ void test_all_keys_glow_the_same_dim_white_at_the_start() {
   }
 }
 
-void test_eight_colors_are_at_least_20_apart_on_every_panel() {
+void test_eight_colors_are_at_least_17_apart_on_every_panel() {
   std::set<std::set<int>> choices;  // of eight colors, as rainbow positions
   for (uint32_t seed = 0; seed < 2000; seed++) {
     const Look look = firstPanel(seed);
-    TEST_ASSERT_TRUE_MESSAGE(look.closest() > 20 - 0.001, "too similar");
+    TEST_ASSERT_TRUE_MESSAGE(look.closest() > 17 - 0.001, "too similar");
     std::set<int> positions;
     for (const Color &color : look.colors) {
       positions.insert(rainbowPosition(color));
@@ -104,7 +104,7 @@ void test_eight_colors_are_at_least_20_apart_on_every_panel() {
   }
   // All that come about by beginning at each of the 255 colors in turn. Never
   // beginning in some part of the rainbow would leave some out.
-  TEST_ASSERT_EQUAL(71, choices.size());
+  TEST_ASSERT_EQUAL(61, choices.size());
 }
 
 void test_first_key_shows_its_color_until_a_second_one_is_pressed() {
@@ -559,7 +559,7 @@ void test_memory_can_be_chosen_from_another_mode() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_all_keys_glow_the_same_dim_white_at_the_start);
-  RUN_TEST(test_eight_colors_are_at_least_20_apart_on_every_panel);
+  RUN_TEST(test_eight_colors_are_at_least_17_apart_on_every_panel);
   RUN_TEST(test_first_key_shows_its_color_until_a_second_one_is_pressed);
   RUN_TEST(test_pressing_the_showing_key_again_does_nothing);
   RUN_TEST(test_partners_fade_out_within_300_ms_and_stay_dark);
