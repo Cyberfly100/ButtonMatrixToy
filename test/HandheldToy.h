@@ -8,15 +8,37 @@
 // The corner Keys by their number in code.
 static const uint8_t CORNERS[] = {0, 3, 12, 15};
 
+// The rainbow color of each Key, taken from the owner's original program.
+static const Color GRADIENT[KEY_COUNT] = {
+    {0, 255, 0},   {45, 210, 0},  {93, 162, 0},  {141, 114, 0},
+    {189, 66, 0},  {237, 18, 0},  {225, 0, 30},  {177, 0, 78},
+    {129, 0, 126}, {81, 0, 174},  {33, 0, 222},  {0, 15, 240},
+    {0, 63, 192},  {0, 111, 144}, {0, 159, 96},  {0, 207, 48},
+};
+
+inline void assertColor(Color expected, Color actual) {
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected.r, actual.r, "red");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected.g, actual.g, "green");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected.b, actual.b, "blue");
+}
+
+// Squared straight-line distance between two Keys as they lie on the grid.
+inline uint8_t distanceSquared(uint8_t a, uint8_t b) {
+  const int8_t rows = a / 4 - b / 4;
+  const int8_t columns = a % 4 - b % 4;
+  return rows * rows + columns * columns;
+}
+
 // A Toy together with its clock and a player's hands. Whoever derives from this
 // fills in the Modes and starts the Toy.
 struct HandheldToy {
   Mode *modes[KEY_COUNT] = {};
+  const uint8_t modeCount;
   Toy toy;
   uint32_t now;
 
   HandheldToy(uint8_t modeCount, uint32_t seed, uint32_t startTime)
-      : toy(modes, modeCount, seed), now(startTime) {}
+      : modeCount(modeCount), toy(modes, modeCount, seed), now(startTime) {}
 
   void press(uint8_t key) { toy.keyPressed(key, now); }
   void release(uint8_t key) { toy.keyReleased(key, now); }
@@ -46,6 +68,13 @@ struct HandheldToy {
     pressCorners();
     settle();
     releaseCorners();
+  }
+  // Whether the Keys of the Modes are lit, and no others.
+  bool showsMenu() const {
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      if ((toy.frame().keys[key] != OFF) != (key < modeCount)) return false;
+    }
+    return true;
   }
 };
 

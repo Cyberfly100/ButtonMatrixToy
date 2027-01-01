@@ -1,6 +1,6 @@
 #include <Fade.h>
-#include <Toy.h>
-#include <unity.h>
+
+#include "../HandheldToy.h"
 
 void setUp() {}
 void tearDown() {}
@@ -14,20 +14,6 @@ struct FadeToy {
   explicit FadeToy(uint32_t now = 0) { toy.start(now); }
 
   Color key(uint8_t index) const { return toy.frame().keys[index]; }
-};
-
-static void assertColor(Color expected, Color actual) {
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected.r, actual.r, "red");
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected.g, actual.g, "green");
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected.b, actual.b, "blue");
-}
-
-// Taken from the owner's original program.
-static const Color GRADIENT[KEY_COUNT] = {
-    {0, 255, 0},   {45, 210, 0},  {93, 162, 0},  {141, 114, 0},
-    {189, 66, 0},  {237, 18, 0},  {225, 0, 30},  {177, 0, 78},
-    {129, 0, 126}, {81, 0, 174},  {33, 0, 222},  {0, 15, 240},
-    {0, 63, 192},  {0, 111, 144}, {0, 159, 96},  {0, 207, 48},
 };
 
 void test_pressed_key_lights_immediately_in_its_rainbow_color() {

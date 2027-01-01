@@ -87,13 +87,6 @@ struct SnakeToy : HandheldToy {
     const ColorCounts counts = countColors();
     return counts.red == 1 && counts.dimRed == 15;
   }
-  // Whether the Keys of the two Modes are lit, and no others.
-  bool showsMenu() const {
-    for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      if ((toy.frame().keys[key] != OFF) != (key < 2)) return false;
-    }
-    return true;
-  }
 
   // The Head, also while a flash lights the Keys around it. Checks that exactly
   // one Key is fully red.
@@ -257,13 +250,6 @@ void test_path_depends_only_on_the_seed() {
     other.wait(600);
   }
   TEST_ASSERT_GREATER_THAN_UINT8(50, differences);
-}
-
-// Squared straight-line distance between two Keys as they lie on the grid.
-static uint8_t distanceSquared(uint8_t a, uint8_t b) {
-  const int8_t rows = a / 4 - b / 4;
-  const int8_t columns = a % 4 - b % 4;
-  return rows * rows + columns * columns;
 }
 
 void test_catch_plays_a_rainbow_ripple_spreading_from_the_head() {

@@ -9,20 +9,6 @@
 void setUp() {}
 void tearDown() {}
 
-// The gradient of Fade, which is taken from the owner's original program.
-static const Color GRADIENT[KEY_COUNT] = {
-    {0, 255, 0},   {45, 210, 0},  {93, 162, 0},  {141, 114, 0},
-    {189, 66, 0},  {237, 18, 0},  {225, 0, 30},  {177, 0, 78},
-    {129, 0, 126}, {81, 0, 174},  {33, 0, 222},  {0, 15, 240},
-    {0, 63, 192},  {0, 111, 144}, {0, 159, 96},  {0, 207, 48},
-};
-
-static void assertColor(Color expected, Color actual) {
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected.r, actual.r, "red");
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected.g, actual.g, "green");
-  TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected.b, actual.b, "blue");
-}
-
 typedef std::vector<uint8_t> Keys;
 
 // The toy as it ships, powered on with Memory as the saved Mode.
@@ -43,13 +29,6 @@ struct MemoryToy : HandheldToy {
   bool isDark() const {
     for (const Color &color : toy.frame().keys) {
       if (color != OFF) return false;
-    }
-    return true;
-  }
-  // Whether the Keys of the three Modes are lit, and no others.
-  bool showsMenu() const {
-    for (uint8_t i = 0; i < KEY_COUNT; i++) {
-      if ((key(i) != OFF) != (i < 3)) return false;
     }
     return true;
   }
@@ -299,13 +278,6 @@ void test_presses_count_before_an_update_has_shown_the_end_of_playback() {
   t.now++;
   t.press(key);
   assertColor(GRADIENT[key], t.key(key));
-}
-
-// How far apart two Keys are, squared.
-static uint8_t distanceSquared(uint8_t a, uint8_t b) {
-  const int rows = a / 4 - b / 4;
-  const int columns = a % 4 - b % 4;
-  return rows * rows + columns * columns;
 }
 
 // Checks that Keys light up in the order of their distance from the center.
