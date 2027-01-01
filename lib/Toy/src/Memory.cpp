@@ -79,66 +79,52 @@ void Memory::recall(uint8_t key, ModeContext &context) {
   phaseStartedAt_ = context.now;
 }
 
-bool Memory::isUntimed() const {
-  return phase_ == Phase::RECALL || phase_ == Phase::WAITING;
-}
-
-uint32_t Memory::phaseDuration() const {
-  switch (phase_) {
-    case Phase::OPENING_PAUSE:
-      return OPENING_PAUSE_MS;
-    case Phase::PLAYBACK:
-      return (length_ - 1) * stepMs_ + litMs();  // without the last gap
-    case Phase::RIPPLE:
-      return RIPPLE_MS;
-    case Phase::COMPLETED_PAUSE:
-      return COMPLETED_PAUSE_MS;
-    case Phase::CELEBRATION:
-      return CELEBRATION_MS;
-    case Phase::MISTAKE:
-      return MISTAKE_FLASH_MS + BLINKS * BLINK_MS;
-    default:
-      return 0;  // not timed
-  }
-}
-
 uint32_t Memory::litMs() const { return stepMs_ * LIT_PERCENT / 100; }
 
 void Memory::endTimedPhases(ModeContext &context) {
-  while (!isUntimed()) {
-    const uint32_t duration = phaseDuration();
-    if (context.now - phaseStartedAt_ < duration) return;
-    // Counted from when the phase was due to end, so that late updates do not
-    // add up.
-    phaseStartedAt_ += duration;
-    startNextPhase(context);
+  while (endPhaseIfOver(context)) {
   }
 }
 
-void Memory::startNextPhase(ModeContext &context) {
+bool Memory::endPhaseIfOver(ModeContext &context) {
+  // Without a default, so that the compiler warns about a missing phase.
   switch (phase_) {
     case Phase::OPENING_PAUSE:
-      phase_ = Phase::PLAYBACK;
-      break;
-    case Phase::PLAYBACK:
-      phase_ = Phase::RECALL;
+      return moveOnAfter(OPENING_PAUSE_MS, Phase::PLAYBACK, context.now);
+    case Phase::PLAYBACK: {
+      const uint32_t duration = (length_ - 1) * stepMs_ + litMs();
+      if (!moveOnAfter(duration, Phase::RECALL, context.now)) return false;
       recalled_ = 0;
-      break;
+      return true;
+    }
     case Phase::RIPPLE:
-      phase_ = Phase::COMPLETED_PAUSE;
-      break;
+      return moveOnAfter(RIPPLE_MS, Phase::COMPLETED_PAUSE, context.now);
     case Phase::COMPLETED_PAUSE:
+      if (!moveOnAfter(COMPLETED_PAUSE_MS, Phase::PLAYBACK, context.now)) {
+        return false;
+      }
       addKey(context.random);
       speedUp();
-      phase_ = Phase::PLAYBACK;
-      break;
+      return true;
     case Phase::CELEBRATION:
+      return moveOnAfter(CELEBRATION_MS, Phase::WAITING, context.now);
     case Phase::MISTAKE:
-      phase_ = Phase::WAITING;
-      break;
-    default:
-      break;  // not timed
+      return moveOnAfter(MISTAKE_FLASH_MS + BLINKS * BLINK_MS, Phase::WAITING,
+                         context.now);
+    case Phase::RECALL:
+    case Phase::WAITING:
+      return false;  // only end by a Key press
   }
+  return false;
+}
+
+bool Memory::moveOnAfter(uint32_t duration, Phase next, uint32_t now) {
+  if (now - phaseStartedAt_ < duration) return false;
+  // Counted from when the phase was due to end, so that late updates do not
+  // add up.
+  phaseStartedAt_ += duration;
+  phase_ = next;
+  return true;
 }
 
 // Adds a random Key, but never the same one three times in a row.

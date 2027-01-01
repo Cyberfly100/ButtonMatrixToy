@@ -53,14 +53,14 @@ class Memory : public Mode {
   };
 
   void startRun(ModeContext &context);
-  // Whether the phase only ends by a Key press.
-  bool isUntimed() const;
-  uint32_t phaseDuration() const;
   // How long a Key is lit in each step of Playback.
   uint32_t litMs() const;
   // Moves on from every phase whose time is over.
   void endTimedPhases(ModeContext &context);
-  void startNextPhase(ModeContext &context);
+  // Moves on from the phase if its time is over, and returns whether it was.
+  bool endPhaseIfOver(ModeContext &context);
+  // Moves on if the phase has lasted this long, and returns whether it has.
+  bool moveOnAfter(uint32_t duration, Phase next, uint32_t now);
   void addKey(RandomSource &random);
   void speedUp();
   void recall(uint8_t key, ModeContext &context);
