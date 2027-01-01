@@ -1,7 +1,6 @@
 #include "Snake.h"
 
-#include "Rainbow.h"
-#include "Ripple.h"
+#include "RainbowRipple.h"
 #include "Speed.h"
 
 static const Color HEAD_COLOR = {255, 0, 0};
@@ -11,17 +10,9 @@ static const Color MISS_COLOR = {Snake::MISS_FLASH_BRIGHTNESS,
                                  Snake::MISS_FLASH_BRIGHTNESS};
 static const Color RESET_COLOR = {Snake::RESET_FLASH_BRIGHTNESS, 0, 0};
 
-// How many Keys wide the ring of the ripple is.
-static const float RIPPLE_WIDTH = 2.5f;
-
 // Directions are numbered clockwise: up, right, down, left.
 static const uint8_t DIRECTIONS = 4;
 static const uint8_t BACK = 2;
-
-// The ring of the ripple holds one whole rainbow.
-static Color rippleColor(float behind) {
-  return rainbow(static_cast<uint8_t>(behind * 255));
-}
 
 static const uint8_t OUTSIDE = KEY_COUNT;  // stands for beyond the edges
 
@@ -74,7 +65,7 @@ bool Snake::layOut(uint8_t head, uint8_t direction) {
 
 void Snake::update(ModeContext &context) {
   if (rippling_) {
-    if (context.now - caughtAt_ < RIPPLE_MS) {
+    if (context.now - caughtAt_ < RAINBOW_RIPPLE_MS) {
       drawRipple(context);
     } else {
       place(context);
@@ -147,10 +138,8 @@ void Snake::speedUp() {
 }
 
 void Snake::drawRipple(ModeContext &context) const {
-  const float progress =
-      static_cast<float>(context.now - caughtAt_) / RIPPLE_MS;
   context.frame.clear();
-  drawRing(context.frame, caughtKey_, progress, RIPPLE_WIDTH, rippleColor);
+  drawRainbowRipple(context.frame, context.now - caughtAt_, caughtKey_);
 }
 
 void Snake::step(RandomSource &random) {

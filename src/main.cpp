@@ -5,6 +5,7 @@
 #include <Arduino.h>
 
 #include <Fade.h>
+#include <Pairs.h>
 #include <Simon.h>
 #include <Snake.h>
 #include <Spot.h>
@@ -20,7 +21,8 @@ static Fade fade;
 static Snake snake;
 static Simon simon;
 static Spot spot;
-static Mode *const MODES[] = {&fade, &snake, &simon, &spot};
+static Pairs pairs;
+static Mode *const MODES[] = {&fade, &snake, &simon, &spot, &pairs};
 static const uint8_t MODE_COUNT = sizeof(MODES) / sizeof(MODES[0]);
 static_assert(sizeof(MODES) / sizeof(MODES[0]) <= KEY_COUNT,
               "The Menu has one Key per Mode, so there can be at most 16");

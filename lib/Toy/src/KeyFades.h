@@ -3,8 +3,8 @@
 #include "Brightness.h"
 #include "Rainbow.h"
 
-// Keys that light up in their own rainbow color when pressed and then fade out,
-// independently of each other.
+// Keys that light up when pressed, by default in their own rainbow color, and
+// then fade out, independently of each other.
 class KeyFades {
  public:
   explicit KeyFades(uint32_t durationMs) : durationMs_(durationMs) {}
@@ -14,8 +14,10 @@ class KeyFades {
   }
 
   // Starts the fade of a Key, also if it is already fading.
-  void press(uint8_t key, uint32_t now) {
+  void press(uint8_t key, uint32_t now) { press(key, now, keyColor(key)); }
+  void press(uint8_t key, uint32_t now, const Color &color) {
     fading_[key] = true;
+    colors_[key] = color;
     pressedAt_[key] = now;
   }
 
@@ -29,11 +31,12 @@ class KeyFades {
       return OFF;
     }
     const float progress = static_cast<float>(elapsed) / durationMs_;
-    return scaled(keyColor(key), fadeOutLevel(progress));
+    return scaled(colors_[key], fadeOutLevel(progress));
   }
 
  private:
   uint32_t durationMs_;
   bool fading_[KEY_COUNT] = {};
+  Color colors_[KEY_COUNT] = {};
   uint32_t pressedAt_[KEY_COUNT] = {};
 };

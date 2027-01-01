@@ -12,7 +12,6 @@ class Snake : public Mode {
   static const uint32_t SPEED_UP_PERCENT = 15;  // off the step, per Catch
   // How long the Key the Head has left can still be pressed for a Catch.
   static const uint32_t GRACE_MS = 100;
-  static const uint32_t RIPPLE_MS = 1000;
   static const uint8_t MISS_LIMIT = 3;  // Misses that reset the speed
   static const uint32_t MISS_FLASH_MS = 150;
   static const uint8_t MISS_FLASH_BRIGHTNESS = 40;  // of 255
