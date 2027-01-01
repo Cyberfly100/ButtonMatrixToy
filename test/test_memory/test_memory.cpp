@@ -67,7 +67,10 @@ struct MemoryToy : HandheldToy {
   // Watches Playback until this many Keys have lit up and gone dark again, and
   // returns them. What is still lit from Recall is not counted.
   Keys watch(uint8_t length) {
-    while (!isDark()) wait(1);
+    for (uint16_t waited = 0; !isDark(); waited++) {
+      TEST_ASSERT_LESS_THAN_UINT16_MESSAGE(2000, waited, "never dark");
+      wait(1);
+    }
     Keys seen;
     while (seen.size() < length) {
       for (uint16_t waited = 0; isDark(); waited++) {
@@ -107,12 +110,112 @@ struct MemoryToy : HandheldToy {
 
 static uint8_t otherKey(uint8_t key) { return (key + 1) % KEY_COUNT; }
 
+// Checks that all Keys are red and nothing else.
+static void checkAllRed(const MemoryToy &t) {
+  for (uint8_t i = 0; i < KEY_COUNT; i++) {
+    TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(0, t.key(i).r, "not red");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, t.key(i).g, "green");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, t.key(i).b, "blue");
+  }
+}
+
+// Checks the two seconds after a Mistake, which has to have been made right
+// now: a red flash, and then the correct Key blinking three times.
+static void checkMistakeDisplay(MemoryToy &t, uint8_t correct) {
+  checkAllRed(t);
+  t.wait(250);
+  checkAllRed(t);
+  t.wait(250);
+  for (uint8_t blink = 0; blink < 3; blink++) {
+    for (uint16_t elapsed = 0; elapsed < 250; elapsed++) {
+      TEST_ASSERT_EQUAL_UINT8(correct, t.litKey());
+      assertColor(GRADIENT[correct], t.key(correct));
+      t.wait(1);
+    }
+    t.waitInTheDark(249);
+    t.wait(1);
+  }
+}
+
 // Checks that a Run starts right now, and returns the only Key of its Sequence.
 static uint8_t checkNewRun(MemoryToy &t) {
   t.waitInTheDark(1000);
+  const uint32_t litAt = t.now;
   const Keys seen = t.watch(1);
+  TEST_ASSERT_UINT32_WITHIN(3, 480, t.now - litAt);  // at the first speed
   t.waitInTheDark(700);  // the gap and Recall, so there is no second Key
   return seen[0];
+}
+
+static const uint32_t MISTAKE_DISPLAY_MS = 2000;
+
+// Plays a Run that ends in a Mistake after this many completed Sequences, and
+// waits until the toy has finished showing it.
+static void playToScore(MemoryToy &t, uint8_t score) {
+  for (uint8_t length = 1; length <= score; length++) {
+    t.recall(t.watch(length));
+  }
+  const uint8_t first = t.watch(score + 1)[0];
+  t.wait(120);
+  t.tap(otherKey(first));
+  t.wait(MISTAKE_DISPLAY_MS);
+}
+
+// Checks that this many Keys are bright white and the others lit in their
+// rainbow colors, and that this stays so.
+static void checkWhiteKeys(MemoryToy &t, uint8_t count) {
+  for (uint16_t i = 0; i < 3000; i++) {
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      const Color color = t.key(key);
+      if (key < count) {
+        TEST_ASSERT_GREATER_OR_EQUAL_UINT8_MESSAGE(100, color.r, "not bright");
+        assertColor({color.r, color.r, color.r}, color);
+      } else {
+        assertColor(GRADIENT[key], color);
+      }
+    }
+    t.wait(1);
+  }
+}
+
+// Completes a whole Run, and returns its last Key.
+static uint8_t playToTheEnd(MemoryToy &t) {
+  for (uint8_t length = 1; length < 32; length++) t.recall(t.watch(length));
+  const Keys sequence = t.watch(32);
+  t.wait(120);
+  for (uint8_t i = 0; i < 31; i++) t.pressCorrectly(sequence[i]);
+  t.tap(sequence[31]);
+  return sequence[31];
+}
+
+// Checks for ten seconds that the Keys from this one on pulse dim white
+// together, and that the ones before are lit in their rainbow colors.
+static void checkPulseFrom(MemoryToy &t, uint8_t firstPulsing) {
+  uint8_t dimmest = 255;
+  uint8_t brightest = 0;
+  uint16_t turns = 0;
+  bool rising = true;
+  uint8_t previous = t.key(KEY_COUNT - 1).r;
+  for (uint16_t elapsed = 0; elapsed < 10000; elapsed++) {
+    const uint8_t level = t.key(KEY_COUNT - 1).r;
+    for (uint8_t i = 0; i < KEY_COUNT; i++) {
+      const Color white = {level, level, level};
+      assertColor(i < firstPulsing ? GRADIENT[i] : white, t.key(i));
+    }
+    TEST_ASSERT_UINT8_WITHIN_MESSAGE(1, previous, level, "an abrupt change");
+    if (level != previous && (level > previous) != rising) {
+      rising = !rising;
+      turns++;
+    }
+    if (level < dimmest) dimmest = level;
+    if (level > brightest) brightest = level;
+    previous = level;
+    t.wait(1);
+  }
+  TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(0, dimmest, "goes dark");
+  TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(64, brightest, "not dim");
+  TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(dimmest + 15, brightest, "no pulse");
+  TEST_ASSERT_GREATER_THAN_UINT16_MESSAGE(4, turns, "no repeated pulse");
 }
 
 void test_first_key_lights_after_a_dark_pause_of_one_second() {
@@ -235,26 +338,54 @@ void test_same_key_comes_twice_in_a_row_but_never_three_times() {
   TEST_ASSERT_UINT16_WITHIN(40, 94, pairs);
 }
 
-void test_mistake_at_the_first_key_starts_a_new_run() {
-  MemoryToy t(1);
-  const uint8_t key = t.watch(1)[0];
-  t.wait(120);
-  t.tap(otherKey(key));
-  checkNewRun(t);
+void test_mistake_at_the_first_key_flashes_red_and_blinks_the_correct_key() {
+  for (uint32_t seed = 0; seed < 50; seed++) {
+    MemoryToy t(seed);
+    const uint8_t key = t.watch(1)[0];
+    t.wait(120);
+    t.tap(otherKey(key));
+    checkMistakeDisplay(t, key);
+  }
 }
 
-void test_mistake_later_in_the_sequence_starts_a_new_run_at_the_first_speed() {
+void test_mistake_later_in_the_sequence_blinks_the_key_that_was_due() {
+  for (uint32_t seed = 0; seed < 50; seed++) {
+    MemoryToy t(seed);
+    for (uint8_t length = 1; length <= 4; length++) t.recall(t.watch(length));
+    const Keys sequence = t.watch(5);
+    t.wait(120);
+    for (uint8_t i = 0; i < 3; i++) t.pressCorrectly(sequence[i]);
+    t.tap(otherKey(sequence[3]));
+    checkMistakeDisplay(t, sequence[3]);
+  }
+}
+
+void test_score_of_0_shows_only_the_pulse() {
   MemoryToy t(1);
-  for (uint8_t length = 1; length <= 4; length++) t.recall(t.watch(length));
-  const Keys sequence = t.watch(5);
-  t.wait(120);
-  for (uint8_t i = 0; i < 3; i++) t.pressCorrectly(sequence[i]);
-  t.tap(otherKey(sequence[3]));
-  const uint32_t startedAt = t.now;
-  t.waitInTheDark(1000);
-  t.watch(1);
-  TEST_ASSERT_UINT32_WITHIN(3, 1480, t.now - startedAt);
-  t.waitInTheDark(700);
+  playToScore(t, 0);
+  checkPulseFrom(t, 0);
+}
+
+void test_scores_from_1_light_that_many_keys_and_the_rest_pulse() {
+  for (uint8_t score : {1, 5, 15}) {
+    MemoryToy t(score);
+    playToScore(t, score);
+    checkPulseFrom(t, score);
+  }
+}
+
+void test_score_of_16_lights_all_keys_in_their_colors() {
+  MemoryToy t(1);
+  playToScore(t, 16);
+  checkWhiteKeys(t, 0);
+}
+
+void test_scores_from_17_show_how_far_they_are_above_16_in_white() {
+  for (uint8_t score : {17, 24, 31}) {
+    MemoryToy t(score);
+    playToScore(t, score);
+    checkWhiteKeys(t, score - 16);
+  }
 }
 
 void test_every_key_is_about_equally_likely_to_start_a_run() {
@@ -265,18 +396,65 @@ void test_every_key_is_about_equally_likely_to_start_a_run() {
     counts[key]++;
     t.wait(120);
     t.tap(otherKey(key));
+    t.wait(MISTAKE_DISPLAY_MS);
+    t.tap(key);
   }
   for (uint16_t count : counts) TEST_ASSERT_UINT16_WITHIN(40, 100, count);
 }
 
-void test_completing_32_keys_starts_a_new_run() {
+void test_completing_32_keys_shows_the_last_press_and_then_the_score() {
   MemoryToy t(1);
-  for (uint8_t length = 1; length < 32; length++) t.recall(t.watch(length));
-  const Keys sequence = t.watch(32);
-  t.wait(120);
-  for (uint8_t i = 0; i < 31; i++) t.pressCorrectly(sequence[i]);
-  t.tap(sequence[31]);
+  const uint8_t last = playToTheEnd(t);
+  assertColor(GRADIENT[last], t.key(last));
+  t.wait(499);
+  TEST_ASSERT_TRUE(t.isDark());
+  t.wait(1);
+  checkWhiteKeys(t, 16);
+}
+
+void test_any_key_starts_a_new_run_while_waiting() {
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    MemoryToy t(1);
+    playToScore(t, 2);
+    t.wait(3600000);
+    t.tap(key);
+    const uint8_t first = checkNewRun(t);
+    t.pressCorrectly(first);  // the first press that counts
+    TEST_ASSERT_EQUAL_UINT8(first, t.watch(2)[0]);
+  }
+}
+
+void test_any_key_starts_a_new_run_after_completing_32_keys() {
+  MemoryToy t(1);
+  playToTheEnd(t);
+  t.wait(500);
+  t.tap(7);
   checkNewRun(t);
+}
+
+void test_score_is_that_of_the_latest_run() {
+  MemoryToy t(1);
+  playToScore(t, 5);
+  t.tap(7);
+  playToScore(t, 1);
+  checkPulseFrom(t, 1);
+}
+
+void test_new_run_has_a_new_sequence() {
+  MemoryToy t(1);
+  uint8_t different = 0;
+  Keys previous;
+  for (uint8_t run = 0; run < 10; run++) {
+    for (uint8_t length = 1; length <= 3; length++) t.recall(t.watch(length));
+    const Keys sequence = t.watch(4);
+    if (sequence != previous) different++;
+    previous = sequence;
+    t.wait(120);
+    t.tap(otherKey(sequence[0]));
+    t.wait(MISTAKE_DISPLAY_MS);
+    t.tap(0);
+  }
+  TEST_ASSERT_EQUAL_UINT8(10, different);
 }
 
 void test_recall_has_no_time_limit() {
@@ -369,6 +547,30 @@ void test_presses_during_pauses_and_playback_are_ignored() {
   TEST_ASSERT_EQUAL_UINT32(3, t.watch(3).size());
 }
 
+void test_presses_during_the_mistake_display_are_ignored() {
+  MemoryToy t(1);
+  MemoryToy untouched(1);
+  for (MemoryToy *toy : {&t, &untouched}) {
+    const uint8_t key = toy->watch(1)[0];
+    toy->wait(120);
+    toy->tap(otherKey(key));
+  }
+  // Not up to its very end, as the last presses take effect after settling.
+  checkPressesIgnored(t, untouched, MISTAKE_DISPLAY_MS - Toy::DEBOUNCE_MS);
+  t.settle();
+  checkPulseFrom(t, 0);
+}
+
+void test_presses_right_after_completing_32_keys_are_ignored() {
+  MemoryToy t(1);
+  MemoryToy untouched(1);
+  playToTheEnd(t);
+  playToTheEnd(untouched);
+  checkPressesIgnored(t, untouched, 500 - Toy::DEBOUNCE_MS);
+  t.settle();
+  checkWhiteKeys(t, 16);
+}
+
 void test_late_updates_do_not_delay_playback() {
   MemoryToy t(1);
   MemoryToy late(1);
@@ -414,6 +616,21 @@ void test_corners_open_the_menu_in_every_phase_and_memory_starts_afresh() {
   t.recall(t.watch(1));  // in the pause after a completed Sequence
   TEST_ASSERT_FALSE(t.isDark());
   checkMenuAndNewRun(t);
+
+  t.openMenu();
+  t.tap(2);
+  const uint8_t key = t.watch(1)[0];
+  t.wait(120);
+  t.tap(otherKey(key));
+  t.wait(600);  // in the Mistake display
+  TEST_ASSERT_EQUAL_UINT8(key, t.litKey());
+  checkMenuAndNewRun(t);
+
+  t.openMenu();
+  t.tap(2);
+  playToScore(t, 2);  // while waiting
+  checkPulseFrom(t, 2);
+  checkMenuAndNewRun(t);
 }
 
 void test_memory_starts_afresh_after_the_menu_is_cancelled() {
@@ -439,15 +656,25 @@ int main() {
   RUN_TEST(test_next_playback_starts_half_a_second_after_the_last_press);
   RUN_TEST(test_playback_speeds_up_by_5_percent_per_key_down_to_250_ms);
   RUN_TEST(test_same_key_comes_twice_in_a_row_but_never_three_times);
-  RUN_TEST(test_mistake_at_the_first_key_starts_a_new_run);
   RUN_TEST(
-      test_mistake_later_in_the_sequence_starts_a_new_run_at_the_first_speed);
+      test_mistake_at_the_first_key_flashes_red_and_blinks_the_correct_key);
+  RUN_TEST(test_mistake_later_in_the_sequence_blinks_the_key_that_was_due);
+  RUN_TEST(test_score_of_0_shows_only_the_pulse);
+  RUN_TEST(test_scores_from_1_light_that_many_keys_and_the_rest_pulse);
+  RUN_TEST(test_score_of_16_lights_all_keys_in_their_colors);
+  RUN_TEST(test_scores_from_17_show_how_far_they_are_above_16_in_white);
   RUN_TEST(test_every_key_is_about_equally_likely_to_start_a_run);
-  RUN_TEST(test_completing_32_keys_starts_a_new_run);
+  RUN_TEST(test_completing_32_keys_shows_the_last_press_and_then_the_score);
+  RUN_TEST(test_any_key_starts_a_new_run_while_waiting);
+  RUN_TEST(test_any_key_starts_a_new_run_after_completing_32_keys);
+  RUN_TEST(test_score_is_that_of_the_latest_run);
+  RUN_TEST(test_new_run_has_a_new_sequence);
   RUN_TEST(test_recall_has_no_time_limit);
   RUN_TEST(test_pressed_key_fades_quickly_without_getting_brighter);
   RUN_TEST(test_next_key_can_be_pressed_while_the_previous_one_fades);
   RUN_TEST(test_presses_during_pauses_and_playback_are_ignored);
+  RUN_TEST(test_presses_during_the_mistake_display_are_ignored);
+  RUN_TEST(test_presses_right_after_completing_32_keys_are_ignored);
   RUN_TEST(test_late_updates_do_not_delay_playback);
   RUN_TEST(test_corners_open_the_menu_in_every_phase_and_memory_starts_afresh);
   RUN_TEST(test_memory_starts_afresh_after_the_menu_is_cancelled);

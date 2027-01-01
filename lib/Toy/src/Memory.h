@@ -15,8 +15,20 @@ class Memory : public Mode {
   static const uint32_t LIT_PERCENT = 80;  // of a step; the rest is the gap
   // How long a Key takes to fade after a correct press.
   static const uint32_t PRESS_FADE_MS = 300;
-  // Between completing a Sequence and the next Playback.
+  // Between completing a Sequence and the next Playback, or the score.
   static const uint32_t COMPLETED_PAUSE_MS = 500;
+  // A Mistake flashes the grid red, and then the correct Key blinks.
+  static const uint32_t MISTAKE_FLASH_MS = 500;
+  static const uint8_t MISTAKE_FLASH_BRIGHTNESS = 150;  // of 255
+  static const uint32_t BLINK_MS = 500;  // lit for the first half
+  static const uint8_t BLINKS = 3;
+  // While waiting, the Keys beyond the score pulse dim white.
+  static const uint32_t PULSE_MS = 2000;
+  static const uint8_t PULSE_MINIMUM_BRIGHTNESS = 5;   // of 255
+  static const uint8_t PULSE_MAXIMUM_BRIGHTNESS = 40;  // of 255
+  // Of the Keys that count a score above 16. Outshines the rainbow colors, but
+  // white at full brightness on every Key would draw about 1 A.
+  static const uint8_t BRIGHT_WHITE = 120;  // of 255
 
   void start(ModeContext &context) override;
   void update(ModeContext &context) override;
@@ -28,9 +40,14 @@ class Memory : public Mode {
     PLAYBACK,
     RECALL,
     COMPLETED_PAUSE,
+    MISTAKE,
+    WAITING,
   };
 
   void startRun(ModeContext &context);
+  // Whether the phase only ends by a Key press.
+  bool isUntimed() const;
+  uint32_t phaseDuration() const;
   // Moves on from every phase whose time is over.
   void endTimedPhases(ModeContext &context);
   void addKey(RandomSource &random);
@@ -39,6 +56,8 @@ class Memory : public Mode {
   void draw(ModeContext &context);
   void drawPlayback(ModeContext &context) const;
   void drawPresses(ModeContext &context);
+  void drawMistake(ModeContext &context) const;
+  void drawScore(ModeContext &context) const;
 
   Phase phase_ = Phase::OPENING_PAUSE;
   uint32_t phaseStartedAt_ = 0;  // when it was due to start
@@ -47,6 +66,7 @@ class Memory : public Mode {
   uint8_t length_ = 0;
   uint8_t recalled_ = 0;  // how many of its Keys have been repeated
   uint32_t stepMs_ = STARTING_STEP_MS;
+  uint8_t score_ = 0;  // the length of the longest Sequence completed
 
   // The Keys fading after a correct press.
   bool fading_[KEY_COUNT] = {};
