@@ -373,14 +373,14 @@ void test_mistake_later_in_the_run_blinks_the_latest_target() {
 void test_score_of_0_shows_only_the_pulse() {
   SpotToy t(1);
   playToScore(t, 0);
-  checkPulseFrom(t, 0);
+  checkScoreScreen(t, 0, 32);
 }
 
 void test_scores_from_1_light_that_many_keys_and_the_rest_pulse() {
   for (uint8_t score : {1, 5, 15}) {
     SpotToy t(score);
     playToScore(t, score);
-    checkPulseFrom(t, score);
+    checkScoreScreen(t, score, 32);
   }
 }
 
@@ -388,7 +388,7 @@ void test_scores_from_16_show_how_far_they_are_above_16_in_white() {
   for (uint8_t score : {16, 17, 24, 31}) {
     SpotToy t(score);
     playToScore(t, score);
-    checkWhiteKeys(t, score - 16);
+    checkScoreScreen(t, score, 32);
   }
 }
 
@@ -397,7 +397,7 @@ void test_finding_32_targets_plays_a_rainbow_and_shows_the_score() {
     SpotToy t(seed);
     checkCelebration(t, playToTheEnd(t));
     t.wait(1);
-    checkWhiteKeys(t, 16);
+    checkScoreScreen(t, 32, 32);
   }
 }
 
@@ -409,7 +409,7 @@ void test_any_key_starts_a_new_run_while_waiting() {
     t.tap(key);
     find(t, checkNewRun(t));
     playToScore(t, 1);
-    checkPulseFrom(t, 2);  // the score of this Run only
+    checkScoreScreen(t, 2, 32);  // the score of this Run only
   }
 }
 
@@ -446,7 +446,7 @@ void test_presses_during_the_mistake_display_are_ignored() {
   for (SpotToy *toy : {&t, &untouched}) toy->tap(otherKey(watch(*toy).key));
   checkPressesIgnored(t, untouched, MISTAKE_DISPLAY_MS - Toy::DEBOUNCE_MS);
   t.settle();
-  checkPulseFrom(t, 0);
+  checkScoreScreen(t, 0, 32);
 }
 
 void test_presses_during_the_celebration_are_ignored() {
@@ -456,7 +456,7 @@ void test_presses_during_the_celebration_are_ignored() {
   playToTheEnd(untouched);
   checkPressesIgnored(t, untouched, CELEBRATION_MS - Toy::DEBOUNCE_MS);
   t.settle();
-  checkWhiteKeys(t, 16);
+  checkScoreScreen(t, 32, 32);
 }
 
 void test_late_updates_do_not_delay_the_choices() {

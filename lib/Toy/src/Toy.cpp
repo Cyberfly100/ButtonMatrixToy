@@ -28,7 +28,9 @@ void Toy::start(uint32_t now, const Settings &saved) {
   const bool levelExists = saved.brightness != NO_BRIGHTNESS &&
                            saved.brightness <= BRIGHTNESS_LEVELS;
   brightness_ = levelExists ? saved.brightness : BRIGHTNESS_LEVELS;
-  saved_ = {static_cast<uint8_t>(currentIndex_ + 1), brightness_};
+  saved_ = saved;
+  saved_.mode = currentIndex_ + 1;
+  saved_.brightness = brightness_;
   saveRequested_ = false;
   reported_ = 0;
   down_ = 0;
@@ -134,11 +136,14 @@ bool Toy::takeSaveRequest(Settings &toSave) {
 void Toy::requestSaveIfChanged() {
   const uint8_t mode = currentIndex_ + 1;
   if (mode == saved_.mode && brightness_ == saved_.brightness) return;
-  saved_ = {mode, brightness_};
+  saved_.mode = mode;
+  saved_.brightness = brightness_;
   saveRequested_ = true;
 }
 
-ModeContext Toy::contextAt(uint32_t now) { return {now, frame_, random_}; }
+ModeContext Toy::contextAt(uint32_t now) {
+  return {now, frame_, random_, bestScore_};
+}
 
 void Toy::startCurrentMode(uint32_t now) {
   menu_ = Menu::CLOSED;
@@ -146,6 +151,7 @@ void Toy::startCurrentMode(uint32_t now) {
   // saving takes time and wears the memory.
   requestSaveIfChanged();
   frame_.clear();
+  bestScore_ = BestScore(saved_.bestScores[currentIndex_]);
   ModeContext context = contextAt(now);
   modes_[currentIndex_]->start(context);
 }

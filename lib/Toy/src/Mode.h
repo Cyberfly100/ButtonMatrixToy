@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "BestScore.h"
 #include "Frame.h"
 #include "RandomSource.h"
 
@@ -11,6 +12,7 @@ struct ModeContext {
   uint32_t now;  // milliseconds; wraps around, so only compare differences
   Frame &frame;
   RandomSource &random;
+  BestScore &bestScore;  // of this Mode, if it keeps a score
 };
 
 // One of the self-contained programs the toy can run. Nothing here may block.

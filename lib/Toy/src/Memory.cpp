@@ -32,7 +32,7 @@ void Memory::keyPressed(uint8_t key, ModeContext &context) {
   if (clock_.phase() == Phase::WAITING) {
     startRun(context);
   } else if (panel_.isInPlay(key)) {  // none is during the ripple
-    choose(key, context.now);
+    choose(key, context);
   }
   draw(context);
 }
@@ -45,25 +45,25 @@ void Memory::endTimedPhase(ModeContext &context) {
   }
 }
 
-void Memory::choose(uint8_t key, uint32_t now) {
+void Memory::choose(uint8_t key, ModeContext &context) {
   if (clock_.phase() == Phase::SECOND_KEY) {
-    if (key != first_) chooseSecond(key, now);
+    if (key != first_) chooseSecond(key, context);
     return;
   }
   // Also cuts a Mismatch short, which hides both of its Keys.
   first_ = key;
-  clock_.begin(Phase::SECOND_KEY, now);
+  clock_.begin(Phase::SECOND_KEY, context.now);
 }
 
-void Memory::chooseSecond(uint8_t key, uint32_t now) {
+void Memory::chooseSecond(uint8_t key, ModeContext &context) {
   if (panel_.arePartners(first_, key)) {
-    match(key, now);
+    match(key, context);
     return;
   }
   if (isAvoidable(key) && score_ > 0) score_--;
   seen_[first_] = seen_[key] = true;
   second_ = key;
-  clock_.begin(Phase::MISMATCH, now);
+  clock_.begin(Phase::MISMATCH, context.now);
 }
 
 bool Memory::isAvoidable(uint8_t second) const {
@@ -74,16 +74,17 @@ bool Memory::isAvoidable(uint8_t second) const {
   return false;
 }
 
-void Memory::match(uint8_t key, uint32_t now) {
+void Memory::match(uint8_t key, ModeContext &context) {
   for (uint8_t matched : {first_, key}) {
     panel_.takeOut(matched);
-    matches_.press(matched, now, panel_.colorOf(matched));
+    matches_.press(matched, context.now, panel_.colorOf(matched));
   }
   if (!panel_.isEmpty()) {
-    clock_.begin(Phase::FIRST_KEY, now);
+    clock_.begin(Phase::FIRST_KEY, context.now);
     return;
   }
-  clock_.begin(Phase::RIPPLE, now);
+  clock_.begin(Phase::RIPPLE, context.now);
+  context.bestScore.report(score_);
   emptiedBy_ = key;
 }
 
@@ -94,7 +95,7 @@ void Memory::draw(ModeContext &context) {
                 "The score would cut the last match short");
   const uint32_t elapsed = clock_.elapsed(context.now);
   if (clock_.phase() == Phase::WAITING) {
-    RunEnd::drawScore(context.frame, elapsed, score_);
+    RunEnd::drawScoreScreen(context, elapsed, score_);
     return;
   }
   for (uint8_t key = 0; key < KEY_COUNT; key++) {

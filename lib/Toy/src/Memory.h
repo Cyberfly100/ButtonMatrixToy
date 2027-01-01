@@ -38,9 +38,9 @@ class Memory : public Mode {
   void startRun(ModeContext &context);
   // Moves on from the phase if its time is over.
   void endTimedPhase(ModeContext &context);
-  void choose(uint8_t key, uint32_t now);
-  void chooseSecond(uint8_t key, uint32_t now);
-  void match(uint8_t key, uint32_t now);
+  void choose(uint8_t key, ModeContext &context);
+  void chooseSecond(uint8_t key, ModeContext &context);
+  void match(uint8_t key, ModeContext &context);
   // Whether a Mismatch of the first Key with this one is an Avoidable Mismatch.
   // Only right as long as the two are not marked as seen for this turn.
   bool isAvoidable(uint8_t second) const;

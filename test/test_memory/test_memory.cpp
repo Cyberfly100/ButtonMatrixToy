@@ -208,14 +208,16 @@ void test_press_before_an_update_has_hidden_a_mismatch_counts_the_same() {
   }
 }
 
-// Reads the score off the waiting light.
-static uint8_t shownScore(const MemoryToy &t) {
+// Reads the score off the score screen, which has to have appeared right now.
+static uint8_t shownScore(MemoryToy &t) {
+  t.wait(500);  // until the Key of the Best Score looks as usual
   uint8_t score = 0;
   while (score < KEY_COUNT && t.key(score) == GRADIENT[score]) score++;
   for (uint8_t key = score; key < KEY_COUNT; key++) {
     const uint8_t level = t.key(key).r;
     assertColor({level, level, level}, t.key(key));
   }
+  t.wait(500);  // until it blinks again
   return score;
 }
 
@@ -239,7 +241,7 @@ void test_emptied_panel_plays_a_rainbow_ripple_from_the_last_key() {
 void test_score_of_16_follows_the_ripple_and_stays() {
   MemoryToy t(1, 0xFFFFFB00u);  // the clock wraps while the score shows
   TEST_ASSERT_EQUAL_UINT8(16, finish(t, firstPanel(1)));
-  checkWhiteKeys(t, 0);
+  checkScoreScreen(t, 16, 16);
 }
 
 void test_presses_during_the_ripple_are_ignored() {
@@ -388,7 +390,7 @@ void test_score_drops_to_0_and_no_further() {
     }
     const uint8_t score = mismatches < 16 ? 16 - mismatches : 0;
     TEST_ASSERT_EQUAL_UINT8(score, finish(t, k.look));
-    checkPulseFrom(t, score);
+    checkScoreScreen(t, score, 16);
 
     // The next Run starts at 16 again.
     t.tap(5);

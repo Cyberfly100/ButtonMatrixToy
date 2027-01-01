@@ -39,11 +39,16 @@ void Spot::keyPressed(uint8_t key, ModeContext &context) {
 void Spot::choose(uint8_t key, ModeContext &context) {
   if (key != targetKey_) {
     clock_.begin(Phase::MISTAKE, context.now);
+    context.bestScore.report(found_);
     return;
   }
   found_++;
-  clock_.begin(found_ == TARGETS ? Phase::CELEBRATION : Phase::RIPPLE,
-               context.now);
+  if (found_ < TARGETS) {
+    clock_.begin(Phase::RIPPLE, context.now);
+    return;
+  }
+  clock_.begin(Phase::CELEBRATION, context.now);
+  context.bestScore.report(found_);
 }
 
 void Spot::bringColorsCloser() {
@@ -163,7 +168,7 @@ void Spot::draw(ModeContext &context) const {
       RunEnd::drawMistake(frame, elapsed, targetKey_, rainbow(target_));
       break;
     case Phase::WAITING:
-      RunEnd::drawScore(frame, elapsed, found_);
+      RunEnd::drawScoreScreen(context, elapsed, found_);
       break;
   }
 }

@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Frame.h"
+#include "Mode.h"
 
 // What a Mode shows once a Run is over: the Mistake or the celebration, and
-// then the score until a Key is pressed. Everything is drawn over the whole
-// frame except for the celebration. `elapsed` is the time in milliseconds since
+// then the score screen until a Key is pressed. Everything is drawn over the
+// whole frame except for the celebration. `elapsed` is the time in milliseconds since
 // that part began; the Mode moves on once its duration is over.
 namespace RunEnd {
 
@@ -28,6 +28,13 @@ static const uint8_t BRIGHT_WHITE = 120;  // of 255
 // Higher scores do not fit on the Keys.
 static const uint8_t HIGHEST_SCORE = 2 * KEY_COUNT;
 
+// A new Best Score counts up Key by Key from a dark grid, and then flashes.
+static const uint32_t COUNT_UP_MS = 1500;
+static const uint32_t COUNT_UP_FLASH_MS = 500;
+static const uint32_t NEW_BEST_SCORE_MS = COUNT_UP_MS + COUNT_UP_FLASH_MS;
+// The Key of the Best Score looks as usual for just as long in between.
+static const uint32_t BEST_SCORE_BLINK_MS = 500;
+
 // `correct` is the Key that blinks, in the given color.
 void drawMistake(Frame &frame, uint32_t elapsed, uint8_t correct,
                  const Color &color);
@@ -36,7 +43,9 @@ void drawMistake(Frame &frame, uint32_t elapsed, uint8_t correct,
 void drawCelebration(Frame &frame, uint32_t elapsed, uint8_t center);
 
 // Up to 16, lights that many Keys in their rainbow colors. From 17 on, all Keys
-// are lit and bright white ones count the part above 16.
-void drawScore(Frame &frame, uint32_t elapsed, uint8_t score);
+// are lit and bright white ones count the part above 16. The Key of the Best
+// Score blinks in the color it would have as the last one of that score, or
+// dark if it has that color already. A new Best Score counts up first.
+void drawScoreScreen(ModeContext &context, uint32_t elapsed, uint8_t score);
 
 }  // namespace RunEnd

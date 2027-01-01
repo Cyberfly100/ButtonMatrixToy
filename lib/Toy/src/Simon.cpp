@@ -42,14 +42,19 @@ void Simon::keyPressed(uint8_t key, ModeContext &context) {
 void Simon::recall(uint8_t key, ModeContext &context) {
   if (key != sequence_[recalled_]) {
     clock_.begin(Phase::MISTAKE, context.now);
+    context.bestScore.report(score_);
     return;
   }
   presses_.press(key, context.now);
   recalled_++;
   if (recalled_ < length_) return;
   score_ = length_;
-  clock_.begin(length_ == LONGEST_SEQUENCE ? Phase::CELEBRATION : Phase::RIPPLE,
-               context.now);
+  if (length_ < LONGEST_SEQUENCE) {
+    clock_.begin(Phase::RIPPLE, context.now);
+    return;
+  }
+  clock_.begin(Phase::CELEBRATION, context.now);
+  context.bestScore.report(score_);
 }
 
 uint32_t Simon::litMs() const { return stepMs_ * LIT_PERCENT / 100; }
@@ -123,7 +128,7 @@ void Simon::draw(ModeContext &context) {
     const uint8_t correct = sequence_[recalled_];
     RunEnd::drawMistake(frame, elapsed, correct, keyColor(correct));
   } else if (clock_.phase() == Phase::WAITING) {
-    RunEnd::drawScore(frame, elapsed, score_);
+    RunEnd::drawScoreScreen(context, elapsed, score_);
   } else {
     const uint8_t last = sequence_[length_ - 1];
     if (clock_.phase() == Phase::RIPPLE) drawGreenRipple(frame, elapsed, last);

@@ -4,10 +4,12 @@
 #include "RunChecks.h"
 #include "ShippedToy.h"
 
-// Powered on with Spot as the saved Mode.
+// Powered on with Spot as the saved Mode. Its Best Score is the highest possible
+// one unless given, so that no Run brings a new one.
 struct SpotToy : ShippedToy {
-  explicit SpotToy(uint32_t seed, uint32_t startTime = 0)
-      : ShippedToy(4, seed, startTime) {}
+  explicit SpotToy(uint32_t seed, uint32_t startTime = 0,
+                   uint8_t bestScore = 32)
+      : ShippedToy(4, seed, startTime, bestScore) {}
 
   // The color that all Keys show, which this checks.
   Color commonColor() const {

@@ -8,10 +8,12 @@
 
 typedef std::vector<uint8_t> Keys;
 
-// Powered on with Simon as the saved Mode.
+// Powered on with Simon as the saved Mode. Its Best Score is the highest possible
+// one unless given, so that no Run brings a new one.
 struct SimonToy : ShippedToy {
-  explicit SimonToy(uint32_t seed, uint32_t startTime = 0)
-      : ShippedToy(3, seed, startTime) {}
+  explicit SimonToy(uint32_t seed, uint32_t startTime = 0,
+                    uint8_t bestScore = 32)
+      : ShippedToy(3, seed, startTime, bestScore) {}
 
   // Watches Playback until this many Keys have lit up and gone dark again, and
   // returns them. What is still lit from Recall is not counted.

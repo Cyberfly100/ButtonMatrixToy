@@ -143,7 +143,7 @@ struct StandInToy : HandheldToy {
       standIns[i].number = i + 1;
       modes[i] = &standIns[i];
     }
-    toy.start(now, {savedMode, savedBrightness});
+    toy.start(now, {savedMode, savedBrightness, {}});
   }
 };
 

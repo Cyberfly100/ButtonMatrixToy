@@ -35,51 +35,77 @@ inline void checkMistakeDisplay(HandheldToy &t, uint8_t correct, Color color) {
   }
 }
 
-// Checks that this many Keys are bright white and the others lit in their
-// rainbow colors, and that this stays so.
-inline void checkWhiteKeys(HandheldToy &t, uint8_t count) {
-  for (uint16_t i = 0; i < 3000; i++) {
-    for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      const Color color = t.key(key);
-      if (key < count) {
-        TEST_ASSERT_GREATER_OR_EQUAL_UINT8_MESSAGE(100, color.r, "not bright");
-        assertColor({color.r, color.r, color.r}, color);
-      } else {
-        assertColor(GRADIENT[key], color);
-      }
-    }
-    t.wait(1);
-  }
+inline void checkBrightWhite(const Color &color) {
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT8_MESSAGE(100, color.r, "not bright");
+  TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(200, color.r, "draws too much current");
+  assertColor({color.r, color.r, color.r}, color);
 }
 
-// Checks for ten seconds that the Keys from this one on pulse dim white
-// together, and that the ones before are lit in their rainbow colors.
-inline void checkPulseFrom(HandheldToy &t, uint8_t firstPulsing) {
+// Follows the dim white light that Keys pulse in. It cannot be seen all the time
+// if the only such Key also blinks.
+struct PulseWatch {
   uint8_t dimmest = 255;
   uint8_t brightest = 0;
   uint16_t turns = 0;
   bool rising = true;
-  uint8_t previous = t.key(KEY_COUNT - 1).r;
-  for (uint16_t elapsed = 0; elapsed < 10000; elapsed++) {
-    const uint8_t level = t.key(KEY_COUNT - 1).r;
-    for (uint8_t i = 0; i < KEY_COUNT; i++) {
-      const Color white = {level, level, level};
-      assertColor(i < firstPulsing ? GRADIENT[i] : white, t.key(i));
-    }
-    TEST_ASSERT_UINT8_WITHIN_MESSAGE(1, previous, level, "an abrupt change");
-    if (level != previous && (level > previous) != rising) {
-      rising = !rising;
-      turns++;
+  uint8_t previous = 0;
+  uint32_t seenAt = 0;  // 0 if never
+
+  void note(uint8_t level, uint32_t at) {
+    if (seenAt != 0 && at - seenAt == 1) {
+      TEST_ASSERT_UINT8_WITHIN_MESSAGE(1, previous, level, "an abrupt change");
+      if (level != previous && (level > previous) != rising) {
+        rising = !rising;
+        turns++;
+      }
     }
     if (level < dimmest) dimmest = level;
     if (level > brightest) brightest = level;
     previous = level;
+    seenAt = at;
+  }
+  void check() const {
+    TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(0, dimmest, "goes dark");
+    TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(64, brightest, "not dim");
+    TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(dimmest + 15, brightest, "no pulse");
+    TEST_ASSERT_GREATER_THAN_UINT16_MESSAGE(4, turns, "no repeated pulse");
+  }
+};
+
+// Checks the score screen for ten seconds, which has to have appeared right
+// now. Up to 16, that many Keys are lit in their rainbow colors and the others
+// pulse dim white together. Above, all are lit, and bright white ones count on.
+// The Key of the Best Score blinks, if there is one.
+inline void checkScoreScreen(HandheldToy &t, uint8_t score, uint8_t best) {
+  const uint8_t bestKey = (best - 1) % KEY_COUNT;
+  PulseWatch pulse;
+  for (uint32_t elapsed = 0; elapsed < 10000; elapsed++) {
+    const bool blinks = best > 0 && elapsed % 1000 < 500;
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      const Color color = t.key(key);
+      if (blinks && key == bestKey) {
+        if (score == best) {
+          assertColor(OFF, color);
+        } else if (best > 16) {
+          checkBrightWhite(color);
+        } else {
+          assertColor(GRADIENT[key], color);
+        }
+      } else if (key + 16 < score) {
+        checkBrightWhite(color);
+      } else if (key < score) {
+        assertColor(GRADIENT[key], color);
+      } else {
+        assertColor({color.r, color.r, color.r}, color);
+        if (pulse.seenAt == elapsed + 1) {
+          TEST_ASSERT_EQUAL_UINT8_MESSAGE(pulse.previous, color.r, "apart");
+        }
+        pulse.note(color.r, elapsed + 1);
+      }
+    }
     t.wait(1);
   }
-  TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(0, dimmest, "goes dark");
-  TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(64, brightest, "not dim");
-  TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(dimmest + 15, brightest, "no pulse");
-  TEST_ASSERT_GREATER_THAN_UINT16_MESSAGE(4, turns, "no repeated pulse");
+  if (score < 16) pulse.check();
 }
 
 // Checks that Keys light up in the order of their distance from the center.

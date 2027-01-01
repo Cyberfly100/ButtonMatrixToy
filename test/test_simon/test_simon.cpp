@@ -184,14 +184,14 @@ void test_mistake_later_in_the_sequence_blinks_the_key_that_was_due() {
 void test_score_of_0_shows_only_the_pulse() {
   SimonToy t(1);
   playToScore(t, 0);
-  checkPulseFrom(t, 0);
+  checkScoreScreen(t, 0, 32);
 }
 
 void test_scores_from_1_light_that_many_keys_and_the_rest_pulse() {
   for (uint8_t score : {1, 5, 15}) {
     SimonToy t(score);
     playToScore(t, score);
-    checkPulseFrom(t, score);
+    checkScoreScreen(t, score, 32);
   }
 }
 
@@ -202,20 +202,20 @@ void test_partly_repeated_sequence_does_not_count_towards_the_score() {
   for (uint8_t i = 0; i < 2; i++) t.pressCorrectly(sequence[i]);
   t.tap(otherKey(sequence[2]));
   t.wait(MISTAKE_DISPLAY_MS);
-  checkPulseFrom(t, 3);
+  checkScoreScreen(t, 3, 32);
 }
 
 void test_score_of_16_lights_all_keys_in_their_colors() {
   SimonToy t(1);
   playToScore(t, 16);
-  checkWhiteKeys(t, 0);
+  checkScoreScreen(t, 16, 32);
 }
 
 void test_scores_from_17_show_how_far_they_are_above_16_in_white() {
   for (uint8_t score : {17, 24, 31}) {
     SimonToy t(score);
     playToScore(t, score);
-    checkWhiteKeys(t, score - 16);
+    checkScoreScreen(t, score, 32);
   }
 }
 
@@ -251,7 +251,7 @@ void test_waiting_light_for_32_follows_the_celebration() {
     TEST_ASSERT_TRUE_MESSAGE(color == OFF || color.r != color.g, "white");
   }
   t.wait(20);
-  checkWhiteKeys(t, 16);
+  checkScoreScreen(t, 32, 32);
 }
 
 void test_any_key_starts_a_new_run_while_waiting() {
@@ -279,7 +279,7 @@ void test_score_is_that_of_the_latest_run() {
   playToScore(t, 5);
   t.tap(7);
   playToScore(t, 1);
-  checkPulseFrom(t, 1);
+  checkScoreScreen(t, 1, 32);
 }
 
 void test_new_run_has_a_new_sequence() {
@@ -381,7 +381,7 @@ void test_presses_during_the_mistake_display_are_ignored() {
   // Not up to its very end, as the last presses take effect after settling.
   checkPressesIgnored(t, untouched, MISTAKE_DISPLAY_MS - Toy::DEBOUNCE_MS);
   t.settle();
-  checkPulseFrom(t, 0);
+  checkScoreScreen(t, 0, 32);
 }
 
 void test_presses_during_the_celebration_are_ignored() {
@@ -391,7 +391,7 @@ void test_presses_during_the_celebration_are_ignored() {
   playToTheEnd(untouched);
   checkPressesIgnored(t, untouched, CELEBRATION_MS - Toy::DEBOUNCE_MS);
   t.settle();
-  checkWhiteKeys(t, 16);
+  checkScoreScreen(t, 32, 32);
 }
 
 void test_late_updates_do_not_delay_playback() {
@@ -465,7 +465,7 @@ void test_corners_open_the_menu_in_every_phase_and_simon_starts_afresh() {
   t.openMenu();
   t.tap(2);
   playToScore(t, 2);  // while waiting
-  checkPulseFrom(t, 2);
+  checkScoreScreen(t, 2, 32);
   checkMenuAndNewRun(t);
 }
 

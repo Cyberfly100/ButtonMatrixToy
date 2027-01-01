@@ -9,8 +9,14 @@
 
 // What the toy remembers through power loss.
 struct Settings {
+  // Enough for every Mode there can be, so that new ones change nothing.
+  static const uint8_t BEST_SCORES = 12;
+
   uint8_t mode;        // the number of the Mode, or Toy::NO_MODE
   uint8_t brightness;  // the level, or Toy::NO_BRIGHTNESS
+  // Of each Mode in order. 0 if it has none, be it yet or because it keeps no
+  // score.
+  uint8_t bestScores[BEST_SCORES];
 };
 
 // The hardware-independent core of the toy: Key events and the current time
@@ -34,6 +40,8 @@ class Toy {
   static const uint8_t NO_BRIGHTNESS = 0;
   // The other Keys of the Menu are for Modes.
   static const uint8_t MODE_LIMIT = KEY_COUNT - BRIGHTNESS_LEVELS;
+  static_assert(MODE_LIMIT == Settings::BEST_SCORES,
+                "Each Mode needs a place for its Best Score");
 
   // `modes` is the ordered list of 1 to MODE_LIMIT Modes and must outlive the Toy. A
   // Mode's position in it determines its number. `seed` determines all
@@ -42,7 +50,8 @@ class Toy {
 
   // Starts directly in the saved Mode and at the saved Brightness, or in Mode 1
   // and at full Brightness if they do not exist.
-  void start(uint32_t now, const Settings &saved = {NO_MODE, NO_BRIGHTNESS});
+  void start(uint32_t now,
+             const Settings &saved = {NO_MODE, NO_BRIGHTNESS, {}});
   void keyPressed(uint8_t key, uint32_t now);
   void keyReleased(uint8_t key, uint32_t now);
   void update(uint32_t now);
@@ -87,8 +96,9 @@ class Toy {
   uint8_t modeCount_;
   uint8_t currentIndex_ = 0;  // one less than the Mode number
   uint8_t brightness_ = BRIGHTNESS_LEVELS;  // the level
-  Settings saved_ = {NO_MODE, NO_BRIGHTNESS};  // or about to be
+  Settings saved_ = {NO_MODE, NO_BRIGHTNESS, {}};  // or about to be
   bool saveRequested_ = false;
+  BestScore bestScore_{0};  // of the current Mode
 
   // One bit per Key. A Key settles for DEBOUNCE_MS after an accepted change.
   KeySet reported_ = 0;  // down according to the latest event
