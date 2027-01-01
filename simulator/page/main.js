@@ -41,7 +41,8 @@ const holds = new Holds({
 });
 listenToPointers(grid, keys, holds);
 listenToKeyboard(holds);
-listenToMenuButton(document.getElementById('menu'), holds);
+listenToMenuButton(
+  document.getElementById('menu'), holds, simulator.settlingMs());
 letGoWhenAway(holds);
 
 function step() {

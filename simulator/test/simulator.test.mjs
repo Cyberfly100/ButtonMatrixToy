@@ -30,7 +30,7 @@ test('a press lights a Key in Fade', () => {
 const CORNERS = [0, 3, 12, 15];
 
 // A Key's contact has to settle before its next change counts at once.
-const SETTLING_MS = 30;
+const SETTLING_MS = simulator.settlingMs();
 
 // Returns when the Menu is open and ready for input.
 function openMenu(now) {

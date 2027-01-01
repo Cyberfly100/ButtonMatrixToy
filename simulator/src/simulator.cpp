@@ -57,6 +57,10 @@ static std::optional<Settings> takeSaveRequest() {
   return toSave;
 }
 
+// How long a Key's contact has to settle before its next change counts at once,
+// in milliseconds.
+static uint32_t settlingMs() { return Toy::DEBOUNCE_MS; }
+
 static uint8_t modeCount() { return ModeList::COUNT; }
 
 // Of the Mode with this number, which must be from 1 to modeCount().
@@ -74,6 +78,7 @@ EMSCRIPTEN_BINDINGS(simulator) {
   function("frame", &frame);
   function("brightness", &brightness);
   function("takeSaveRequest", &takeSaveRequest);
+  function("settlingMs", &settlingMs);
   function("modeCount", &modeCount);
   function("modeName", &modeName);
 }

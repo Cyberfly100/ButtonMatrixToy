@@ -2,8 +2,8 @@
 
 const CORNERS = [0, 3, 12, 15];
 
-// Slightly longer than a Key of the Toy takes to settle.
-const MENU_PRESS_MS = 40;
+// How long the "Menu" button still presses the corners once they have settled.
+const MENU_PRESS_MARGIN_MS = 10;
 
 // The Key of each keyboard key. These codes go by position and are named after
 // the US layout, so `KeyZ` is the bottom left one on every keyboard.
@@ -104,13 +104,14 @@ export function listenToKeyboard(holds) {
 }
 
 // Opens the Menu, or cancels it if it is open, as the corners do on the toy.
-export function listenToMenuButton(button, holds) {
+// `settlingMs` is how long a Key of the Toy takes to settle.
+export function listenToMenuButton(button, holds, settlingMs) {
   button.addEventListener('click', () => {
     // New holders for each click, so that it only ever lets go of its own.
     const holders = CORNERS.map((key) => ({ key }));
     holders.forEach((holder) => holds.hold(holder, holder.key));
     setTimeout(() => holders.forEach((holder) => holds.letGo(holder)),
-      MENU_PRESS_MS);
+      settlingMs + MENU_PRESS_MARGIN_MS);
   });
   // Holding Enter would click again and again.
   button.addEventListener('keydown', (event) => {
