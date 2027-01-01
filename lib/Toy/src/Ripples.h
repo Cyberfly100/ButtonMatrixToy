@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Mode.h"
+#include "RunEnd.h"
 
 // Every press sends out a Wave, and Waves add up where they meet.
 class Ripples : public Mode {
@@ -15,7 +16,7 @@ class Ripples : public Mode {
 
   // The most light that all Keys give together, as the sum of their channels.
   // The brightest score screen, which is 16 Keys in bright white, has as much.
-  static const uint16_t MAXIMUM_LIGHT = 5760;
+  static const uint16_t MAXIMUM_LIGHT = KEY_COUNT * 3 * RunEnd::BRIGHT_WHITE;
 
   // Another press removes the oldest Wave.
   static const uint8_t MAXIMUM_WAVES = 16;
