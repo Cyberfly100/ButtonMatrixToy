@@ -5,6 +5,7 @@
 #include "Brightness.h"
 #include "Rainbow.h"
 #include "Ripple.h"
+#include "Speed.h"
 
 static const Color MISTAKE_COLOR = {Memory::MISTAKE_FLASH_BRIGHTNESS, 0, 0};
 
@@ -153,9 +154,7 @@ void Memory::addKey(RandomSource &random) {
 }
 
 void Memory::speedUp() {
-  // Rounded to the nearest millisecond.
-  stepMs_ = (stepMs_ * (100 - SPEED_UP_PERCENT) + 50) / 100;
-  if (stepMs_ < MINIMUM_STEP_MS) stepMs_ = MINIMUM_STEP_MS;
+  stepMs_ = shortenedStep(stepMs_, SPEED_UP_PERCENT, MINIMUM_STEP_MS);
 }
 
 void Memory::draw(ModeContext &context) {

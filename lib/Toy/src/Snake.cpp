@@ -2,6 +2,7 @@
 
 #include "Rainbow.h"
 #include "Ripple.h"
+#include "Speed.h"
 
 static const Color HEAD_COLOR = {255, 0, 0};
 static const Color BODY_COLOR = {0, 255, 0};
@@ -122,9 +123,7 @@ void Snake::catchAt(uint8_t key, ModeContext &context) {
 }
 
 void Snake::speedUp() {
-  // Rounded to the nearest millisecond.
-  stepMs_ = (stepMs_ * (100 - SPEED_UP_PERCENT) + 50) / 100;
-  if (stepMs_ < MINIMUM_STEP_MS) stepMs_ = MINIMUM_STEP_MS;
+  stepMs_ = shortenedStep(stepMs_, SPEED_UP_PERCENT, MINIMUM_STEP_MS);
 }
 
 void Snake::drawRipple(ModeContext &context) const {
