@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "../HandheldToy.h"
+#include "../RunChecks.h"
 
 void setUp() {}
 void tearDown() {}
@@ -25,24 +26,6 @@ struct SimonToy : HandheldToy {
     toy.start(now, 3);
   }
 
-  Color key(uint8_t index) const { return toy.frame().keys[index]; }
-  bool isDark() const {
-    for (const Color &color : toy.frame().keys) {
-      if (color != OFF) return false;
-    }
-    return true;
-  }
-  // The only Key that is lit, which this checks.
-  uint8_t litKey() const {
-    uint8_t found = KEY_COUNT;
-    for (uint8_t i = 0; i < KEY_COUNT; i++) {
-      if (key(i) == OFF) continue;
-      TEST_ASSERT_EQUAL_UINT8_MESSAGE(KEY_COUNT, found, "a second lit Key");
-      found = i;
-    }
-    TEST_ASSERT_TRUE_MESSAGE(found != KEY_COUNT, "no lit Key");
-    return found;
-  }
   // Watches Playback until this many Keys have lit up and gone dark again, and
   // returns them. What is still lit from Recall is not counted.
   Keys watch(uint8_t length) {
@@ -76,44 +59,9 @@ struct SimonToy : HandheldToy {
   void recall(const Keys &sequence) {
     for (uint8_t correct : sequence) pressCorrectly(correct);
   }
-  // Waits while checking that every Key stays dark.
-  void waitInTheDark(uint32_t duration) {
-    TEST_ASSERT_TRUE_MESSAGE(isDark(), "a lit Key");
-    for (uint32_t i = 0; i < duration; i++) {
-      wait(1);
-      TEST_ASSERT_TRUE_MESSAGE(isDark(), "a lit Key");
-    }
-  }
 };
 
 static uint8_t otherKey(uint8_t key) { return (key + 1) % KEY_COUNT; }
-
-// Checks that all Keys are red and nothing else.
-static void checkAllRed(const SimonToy &t) {
-  for (uint8_t i = 0; i < KEY_COUNT; i++) {
-    TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(0, t.key(i).r, "not red");
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, t.key(i).g, "green");
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, t.key(i).b, "blue");
-  }
-}
-
-// Checks the two seconds after a Mistake, which has to have been made right
-// now: a red flash, and then the correct Key blinking three times.
-static void checkMistakeDisplay(SimonToy &t, uint8_t correct) {
-  checkAllRed(t);
-  t.wait(250);
-  checkAllRed(t);
-  t.wait(250);
-  for (uint8_t blink = 0; blink < 3; blink++) {
-    for (uint16_t elapsed = 0; elapsed < 250; elapsed++) {
-      TEST_ASSERT_EQUAL_UINT8(correct, t.litKey());
-      assertColor(GRADIENT[correct], t.key(correct));
-      t.wait(1);
-    }
-    t.waitInTheDark(249);
-    t.wait(1);
-  }
-}
 
 // Checks that a Run starts right now, and returns the only Key of its Sequence.
 static uint8_t checkNewRun(SimonToy &t) {
@@ -124,8 +72,6 @@ static uint8_t checkNewRun(SimonToy &t) {
   t.waitInTheDark(700);  // in Recall, so there is no second Key
   return seen[0];
 }
-
-static const uint32_t MISTAKE_DISPLAY_MS = 2000;
 
 // Plays a Run that ends in a Mistake after this many completed Sequences, and
 // waits until the toy has finished showing it.
@@ -138,25 +84,6 @@ static void playToScore(SimonToy &t, uint8_t score) {
   t.wait(MISTAKE_DISPLAY_MS);
 }
 
-// Checks that this many Keys are bright white and the others lit in their
-// rainbow colors, and that this stays so.
-static void checkWhiteKeys(SimonToy &t, uint8_t count) {
-  for (uint16_t i = 0; i < 3000; i++) {
-    for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      const Color color = t.key(key);
-      if (key < count) {
-        TEST_ASSERT_GREATER_OR_EQUAL_UINT8_MESSAGE(100, color.r, "not bright");
-        assertColor({color.r, color.r, color.r}, color);
-      } else {
-        assertColor(GRADIENT[key], color);
-      }
-    }
-    t.wait(1);
-  }
-}
-
-static const uint32_t CELEBRATION_MS = 3000;
-
 // Completes a whole Run, and returns its last Key, which is the only one still
 // lit.
 static uint8_t playToTheEnd(SimonToy &t) {
@@ -166,36 +93,6 @@ static uint8_t playToTheEnd(SimonToy &t) {
   t.wait(300);
   t.tap(sequence[31]);
   return sequence[31];
-}
-
-// Checks for ten seconds that the Keys from this one on pulse dim white
-// together, and that the ones before are lit in their rainbow colors.
-static void checkPulseFrom(SimonToy &t, uint8_t firstPulsing) {
-  uint8_t dimmest = 255;
-  uint8_t brightest = 0;
-  uint16_t turns = 0;
-  bool rising = true;
-  uint8_t previous = t.key(KEY_COUNT - 1).r;
-  for (uint16_t elapsed = 0; elapsed < 10000; elapsed++) {
-    const uint8_t level = t.key(KEY_COUNT - 1).r;
-    for (uint8_t i = 0; i < KEY_COUNT; i++) {
-      const Color white = {level, level, level};
-      assertColor(i < firstPulsing ? GRADIENT[i] : white, t.key(i));
-    }
-    TEST_ASSERT_UINT8_WITHIN_MESSAGE(1, previous, level, "an abrupt change");
-    if (level != previous && (level > previous) != rising) {
-      rising = !rising;
-      turns++;
-    }
-    if (level < dimmest) dimmest = level;
-    if (level > brightest) brightest = level;
-    previous = level;
-    t.wait(1);
-  }
-  TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(0, dimmest, "goes dark");
-  TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(64, brightest, "not dim");
-  TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(dimmest + 15, brightest, "no pulse");
-  TEST_ASSERT_GREATER_THAN_UINT16_MESSAGE(4, turns, "no repeated pulse");
 }
 
 void test_first_key_lights_after_a_dark_pause_of_one_second() {
@@ -278,17 +175,6 @@ void test_presses_count_before_an_update_has_shown_the_end_of_playback() {
   t.now++;
   t.press(key);
   assertColor(GRADIENT[key], t.key(key));
-}
-
-// Checks that Keys light up in the order of their distance from the center.
-static void checkSpreading(const uint16_t (&litAt)[KEY_COUNT], uint8_t center) {
-  for (uint8_t a = 0; a < KEY_COUNT; a++) {
-    for (uint8_t b = 0; b < KEY_COUNT; b++) {
-      if (distanceSquared(center, a) < distanceSquared(center, b)) {
-        TEST_ASSERT_LESS_THAN_UINT16(litAt[b], litAt[a]);
-      }
-    }
-  }
 }
 
 void test_completed_sequence_plays_a_green_ripple_from_the_last_key() {
@@ -377,7 +263,7 @@ void test_mistake_at_the_first_key_flashes_red_and_blinks_the_correct_key() {
     SimonToy t(seed);
     const uint8_t key = t.watch(1)[0];
     t.tap(otherKey(key));
-    checkMistakeDisplay(t, key);
+    checkMistakeDisplay(t, key, GRADIENT[key]);
   }
 }
 
@@ -388,7 +274,7 @@ void test_mistake_later_in_the_sequence_blinks_the_key_that_was_due() {
     const Keys sequence = t.watch(5);
     for (uint8_t i = 0; i < 3; i++) t.pressCorrectly(sequence[i]);
     t.tap(otherKey(sequence[3]));
-    checkMistakeDisplay(t, sequence[3]);
+    checkMistakeDisplay(t, sequence[3], GRADIENT[sequence[3]]);
   }
 }
 
@@ -449,31 +335,7 @@ void test_completing_32_keys_plays_a_rainbow_from_the_last_key() {
     const uint8_t last = playToTheEnd(t);
     assertColor(GRADIENT[last], t.key(last));
     TEST_ASSERT_EQUAL_UINT8(last, t.litKey());
-    uint16_t litAt[KEY_COUNT] = {};
-    bool reddish[KEY_COUNT] = {};
-    bool greenish[KEY_COUNT] = {};
-    bool bluish[KEY_COUNT] = {};
-    uint16_t allLit = 0;
-    for (uint16_t elapsed = 1; elapsed < CELEBRATION_MS; elapsed++) {
-      t.wait(1);
-      uint8_t lit = 0;
-      for (uint8_t i = 0; i < KEY_COUNT; i++) {
-        const Color color = t.key(i);
-        if (color == OFF) continue;
-        lit++;
-        if (litAt[i] == 0 && i != last) litAt[i] = elapsed;
-        if (color.r > 150) reddish[i] = true;
-        if (color.g > 150) greenish[i] = true;
-        if (color.b > 150) bluish[i] = true;
-      }
-      if (lit == KEY_COUNT) allLit++;
-    }
-    for (uint8_t i = 0; i < KEY_COUNT; i++) {
-      TEST_ASSERT_TRUE(reddish[i] && greenish[i] && bluish[i]);
-    }
-    // The ripple never lights the whole grid.
-    TEST_ASSERT_GREATER_THAN_UINT16(1000, allLit);
-    checkSpreading(litAt, last);
+    checkCelebration(t, last);
   }
 }
 
@@ -585,26 +447,6 @@ void test_next_key_can_be_pressed_while_the_previous_one_fades() {
     t.settle();
     t.pressCorrectly(sequence[2]);
     TEST_ASSERT_EQUAL_UINT32(4, t.watch(4).size());
-  }
-}
-
-static void assertSameFrame(const SimonToy &expected, const SimonToy &t) {
-  for (uint8_t i = 0; i < KEY_COUNT; i++) {
-    assertColor(expected.key(i), t.key(i));
-  }
-}
-
-// Presses all Keys but one corner, as all four would open the Menu, over and
-// over for some time, and checks that this changes nothing compared to a toy
-// that is left alone.
-static void checkPressesIgnored(SimonToy &t, SimonToy &untouched,
-                                uint32_t duration) {
-  for (uint32_t i = 0; i < duration; i++) {
-    t.tap(i % 15);
-    assertSameFrame(untouched, t);
-    t.wait(1);
-    untouched.wait(1);
-    assertSameFrame(untouched, t);
   }
 }
 

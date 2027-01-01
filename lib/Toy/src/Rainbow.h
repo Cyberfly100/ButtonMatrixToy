@@ -2,6 +2,9 @@
 
 #include "Frame.h"
 
+// How many different colors the rainbow has. Positions from here on repeat it.
+static const uint8_t RAINBOW_COLORS = 255;
+
 // A color on the rainbow: position 0 is green, then red, blue and back to
 // green at 255.
 inline Color rainbow(uint8_t position) {

@@ -58,6 +58,32 @@ struct HandheldToy {
   void releaseCorners() {
     for (uint8_t corner : CORNERS) release(corner);
   }
+  Color key(uint8_t index) const { return toy.frame().keys[index]; }
+  bool isDark() const {
+    for (const Color &color : toy.frame().keys) {
+      if (color != OFF) return false;
+    }
+    return true;
+  }
+  // The only Key that is lit, which this checks.
+  uint8_t litKey() const {
+    uint8_t found = KEY_COUNT;
+    for (uint8_t i = 0; i < KEY_COUNT; i++) {
+      if (key(i) == OFF) continue;
+      TEST_ASSERT_EQUAL_UINT8_MESSAGE(KEY_COUNT, found, "a second lit Key");
+      found = i;
+    }
+    TEST_ASSERT_TRUE_MESSAGE(found != KEY_COUNT, "no lit Key");
+    return found;
+  }
+  // Waits while checking that every Key stays dark.
+  void waitInTheDark(uint32_t duration) {
+    TEST_ASSERT_TRUE_MESSAGE(isDark(), "a lit Key");
+    for (uint32_t i = 0; i < duration; i++) {
+      wait(1);
+      TEST_ASSERT_TRUE_MESSAGE(isDark(), "a lit Key");
+    }
+  }
   // Waits until a Key that was just pressed or released can change again.
   void settle() { wait(Toy::DEBOUNCE_MS); }
   // The Menu takes input from the current time on. The corners themselves still
