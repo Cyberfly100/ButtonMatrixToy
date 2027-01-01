@@ -44,7 +44,7 @@ function openMenu(now) {
 test('the four corners open the Menu, with a lit Key per Mode and per level', () => {
   simulator.start(SEED, NOTHING_SAVED, 1000);
   openMenu(1000);
-  assert.ok(simulator.modeCount() >= 6);
+  assert.ok(simulator.modeCount() >= 7);
   const modeKeys = [...Array(simulator.modeCount()).keys()];
   assert.deepEqual(litKeys(), [...modeKeys, 12, 13, 14, 15]);
 });
@@ -81,13 +81,33 @@ test('starts in the saved Mode and at the saved Brightness', () => {
   assert.equal(simulator.takeSaveRequest(), undefined);
 });
 
+test('a Puzzle of Lights Out is solved by one press, and another follows', () => {
+  simulator.start(SEED, { mode: 7, brightness: 4 }, 1000);
+  simulator.update(1000);
+  const puzzle = litKeys();
+  // Only the middle of these Keys has all the others next to it.
+  const isNextTo = (a, b) =>
+    Math.abs(a % 4 - b % 4) + Math.abs((a >> 2) - (b >> 2)) <= 1;
+  const solution = [...Array(16).keys()].find((key) =>
+    puzzle.length === [...Array(16).keys()].filter((other) =>
+      isNextTo(key, other)).length &&
+    puzzle.every((other) => isNextTo(key, other)));
+  simulator.keyPressed(solution, 1010);
+  simulator.update(2010);  // after the ripple
+  assert.deepEqual(litKeys(), []);
+  simulator.update(2509);
+  assert.deepEqual(litKeys(), []);
+  simulator.update(2510);
+  assert.notDeepEqual(litKeys(), []);
+});
+
 test('every Mode has a name', () => {
   const names = [];
   for (let mode = 1; mode <= simulator.modeCount(); mode++) {
     names.push(simulator.modeName(mode));
   }
-  assert.deepEqual(names.slice(0, 6),
-    ['Fade', 'Snake', 'Simon', 'Spot', 'Pairs', 'Memory']);
+  assert.deepEqual(names.slice(0, 7),
+    ['Fade', 'Snake', 'Simon', 'Spot', 'Pairs', 'Memory', 'Lights Out']);
   assert.ok(names.every((name) => name.length > 0));
 });
 
