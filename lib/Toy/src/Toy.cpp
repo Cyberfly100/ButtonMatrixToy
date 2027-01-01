@@ -31,6 +31,11 @@ void Toy::start(uint32_t now, const Settings &saved) {
   saved_ = saved;
   saved_.mode = currentIndex_ + 1;
   saved_.brightness = brightness_;
+  for (uint8_t i = 0; i < modeCount_; i++) {
+    if (saved_.bestScores[i] > modes_[i]->highestScore()) {
+      saved_.bestScores[i] = 0;
+    }
+  }
   saveRequested_ = false;
   reported_ = 0;
   down_ = 0;
@@ -122,6 +127,9 @@ void Toy::update(uint32_t now) {
   }
   ModeContext context = contextAt(now);
   modes_[currentIndex_]->update(context);
+  // Not before, as saving would interrupt the animation of the Mistake or the
+  // celebration.
+  if (bestScore_.isScreenDue(now)) requestBestScoreSaveIfNew();
 }
 
 float Toy::brightness() const { return BRIGHTNESSES[brightness_ - 1]; }
@@ -141,6 +149,13 @@ void Toy::requestSaveIfChanged() {
   saveRequested_ = true;
 }
 
+void Toy::requestBestScoreSaveIfNew() {
+  uint8_t &saved = saved_.bestScores[currentIndex_];
+  if (bestScore_.value() == saved) return;
+  saved = bestScore_.value();
+  saveRequested_ = true;
+}
+
 ModeContext Toy::contextAt(uint32_t now) {
   return {now, frame_, random_, bestScore_};
 }
@@ -157,6 +172,7 @@ void Toy::startCurrentMode(uint32_t now) {
 }
 
 void Toy::openMenu(uint32_t now) {
+  requestBestScoreSaveIfNew();  // as the Mode will not go on
   menu_ = Menu::AWAITING_RELEASE;
   menuShownSince_ = now;
   drawMenu(now);

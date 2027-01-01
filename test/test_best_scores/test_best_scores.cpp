@@ -202,6 +202,178 @@ void test_later_runs_are_compared_with_the_new_best_score() {
   checkScoreScreen(t, 4, 4);
 }
 
+static void assertNoSaveRequested(HandheldToy &t) {
+  Settings toSave;
+  TEST_ASSERT_FALSE_MESSAGE(t.toy.takeSaveRequest(toSave), "a save request");
+}
+
+// Checks that there is exactly one request, and returns it.
+static Settings takeOnlySaveRequest(HandheldToy &t) {
+  Settings toSave = {};
+  TEST_ASSERT_TRUE_MESSAGE(t.toy.takeSaveRequest(toSave), "no save request");
+  assertNoSaveRequested(t);
+  return toSave;
+}
+
+// Checks that only this Mode has a Best Score.
+static void assertOnlyBestScore(uint8_t mode, uint8_t score,
+                                const Settings &settings) {
+  for (uint8_t i = 0; i < 12; i++) {
+    TEST_ASSERT_EQUAL_UINT8(i == mode - 1 ? score : 0, settings.bestScores[i]);
+  }
+}
+
+template <typename Player>
+void test_new_best_score_is_saved_once_when_the_score_screen_is_due() {
+  for (uint8_t score : {1, static_cast<int>(Player::HIGHEST)}) {
+    ScoredToy<Player> t(score - 1);
+    const uint32_t untilScreen = Player::endRun(t, score);
+    for (uint32_t elapsed = 0; elapsed < untilScreen; elapsed++) {
+      assertNoSaveRequested(t);
+      t.wait(1);
+    }
+    const Settings saved = takeOnlySaveRequest(t);
+    TEST_ASSERT_EQUAL_UINT8(Player::MODE, saved.mode);
+    TEST_ASSERT_EQUAL_UINT8(4, saved.brightness);
+    assertOnlyBestScore(Player::MODE, score, saved);
+    for (uint16_t i = 0; i < 5000; i++) {
+      t.wait(1);
+      assertNoSaveRequested(t);
+    }
+    t.tap(5);
+    t.wait(1000);
+    t.openMenu();
+    t.wait(10000);
+    assertNoSaveRequested(t);
+  }
+}
+
+template <typename Player>
+void test_other_scores_are_not_saved() {
+  for (uint8_t score : {0, 6, 7}) {
+    ScoredToy<Player> t(score == 0 ? 0 : 7);
+    t.wait(Player::endRun(t, score));
+    t.wait(5000);
+    assertNoSaveRequested(t);
+    t.openMenu();
+    t.wait(10000);
+    assertNoSaveRequested(t);
+  }
+}
+
+template <typename Player>
+void test_run_counts_if_the_menu_opens_before_the_score_screen() {
+  for (uint8_t score : {7, static_cast<int>(Player::HIGHEST)}) {
+    ScoredToy<Player> t(5);
+    Player::endRun(t, score);
+    t.wait(300);
+    assertNoSaveRequested(t);
+    t.openMenu();
+    const Settings saved = takeOnlySaveRequest(t);
+    TEST_ASSERT_EQUAL_UINT8(Player::MODE, saved.mode);
+    assertOnlyBestScore(Player::MODE, score, saved);
+    // Choosing something else later saves it along.
+    t.settle();
+    t.tap(13);
+    t.settle();
+    t.tap(1);
+    const Settings later = takeOnlySaveRequest(t);
+    TEST_ASSERT_EQUAL_UINT8(2, later.mode);
+    TEST_ASSERT_EQUAL_UINT8(2, later.brightness);
+    assertOnlyBestScore(Player::MODE, score, later);
+  }
+}
+
+// In each Mode after scoring some points, at a moment when the corners do not
+// make a Mistake.
+static void playUnfinishedRun(SimonToy &t) {
+  for (uint8_t length = 1; length <= 3; length++) t.recall(t.watch(length));
+}
+static void playUnfinishedRun(SpotToy &t) {
+  for (uint8_t i = 0; i < 3; i++) find(t, watch(t));
+}
+static void playUnfinishedRun(MemoryToy &t) {
+  const Look look = firstPanel(1);
+  t.tap(5);
+  t.tap(look.partners[5]);
+}
+
+template <typename Player>
+void test_unfinished_run_does_not_count() {
+  ScoredToy<Player> t(0);
+  playUnfinishedRun(t);
+  t.openMenu();
+  assertNoSaveRequested(t);
+  t.settle();
+  t.tap(1);
+  assertOnlyBestScore(Player::MODE, 0, takeOnlySaveRequest(t));
+}
+
+template <typename Player>
+void test_press_before_an_update_has_shown_the_score_screen_still_saves() {
+  ScoredToy<Player> t(0);
+  const uint32_t untilScreen = Player::endRun(t, 7);
+  t.wait(untilScreen - 1);
+  assertNoSaveRequested(t);
+  t.now++;
+  t.tap(5);
+  t.wait(1);
+  assertOnlyBestScore(Player::MODE, 7, takeOnlySaveRequest(t));
+}
+
+void test_each_mode_has_its_own_best_score() {
+  SpotToy t(1, 0, 20);
+  t.wait(SpotPlayer::endRun(t, 21));
+  assertOnlyBestScore(4, 21, takeOnlySaveRequest(t));
+  t.openMenu();
+  t.settle();
+  t.tap(5);  // Memory
+  assertOnlyBestScore(4, 21, takeOnlySaveRequest(t));
+  playPerfectly(t, 0);
+  Settings saved = takeOnlySaveRequest(t);
+  TEST_ASSERT_EQUAL_UINT8(21, saved.bestScores[3]);
+  TEST_ASSERT_EQUAL_UINT8(16, saved.bestScores[5]);
+  checkNewBestScore(t, 16);
+  checkScoreScreen(t, 16, 16);
+
+  t.openMenu();
+  t.settle();
+  t.tap(3);  // a corner, so it chooses at release
+  t.settle();
+  saved = takeOnlySaveRequest(t);
+  TEST_ASSERT_EQUAL_UINT8(21, saved.bestScores[3]);
+  TEST_ASSERT_EQUAL_UINT8(16, saved.bestScores[5]);
+  t.wait(SpotPlayer::endRun(t, 2));
+  checkScoreScreen(t, 2, 21);
+}
+
+template <typename Player>
+void test_invalid_best_score_counts_as_none() {
+  for (uint8_t invalid : {Player::HIGHEST + 1, 100, 255}) {
+    ScoredToy<Player> t(invalid);
+    t.wait(Player::endRun(t, 0));
+    checkScoreScreen(t, 0, 0);
+    t.openMenu();
+    t.settle();
+    t.tap(1);
+    assertOnlyBestScore(Player::MODE, 0, takeOnlySaveRequest(t));
+  }
+}
+
+// As after going back to firmware with fewer Modes.
+void test_best_scores_of_unknown_modes_are_kept() {
+  StandInToy t(2);
+  Settings saved = {1, 4, {}};
+  saved.bestScores[5] = 12;
+  saved.bestScores[11] = 32;
+  t.toy.start(t.now, saved);
+  t.openMenu();
+  t.tap(1);
+  const Settings later = takeOnlySaveRequest(t);
+  TEST_ASSERT_EQUAL_UINT8(12, later.bestScores[5]);
+  TEST_ASSERT_EQUAL_UINT8(32, later.bestScores[11]);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_IN_EVERY_MODE(test_best_score_blinks_on_the_score_screen);
@@ -212,5 +384,15 @@ int main() {
   RUN_IN_EVERY_MODE(
       test_press_during_the_count_up_starts_a_run_and_keeps_the_best_score);
   RUN_TEST(test_later_runs_are_compared_with_the_new_best_score);
+  RUN_IN_EVERY_MODE(
+      test_new_best_score_is_saved_once_when_the_score_screen_is_due);
+  RUN_IN_EVERY_MODE(test_other_scores_are_not_saved);
+  RUN_IN_EVERY_MODE(test_run_counts_if_the_menu_opens_before_the_score_screen);
+  RUN_IN_EVERY_MODE(test_unfinished_run_does_not_count);
+  RUN_IN_EVERY_MODE(
+      test_press_before_an_update_has_shown_the_score_screen_still_saves);
+  RUN_TEST(test_each_mode_has_its_own_best_score);
+  RUN_IN_EVERY_MODE(test_invalid_best_score_counts_as_none);
+  RUN_TEST(test_best_scores_of_unknown_modes_are_kept);
   return UNITY_END();
 }

@@ -33,7 +33,7 @@ inline Look firstPanel(uint32_t seed) {
 }
 
 // A player who never forgets, and who knows no more than what was shown.
-inline void playPerfectly(MemoryToy &t, uint32_t order) {
+inline void playPerfectly(HandheldToy &t, uint32_t order) {
   Color seen[KEY_COUNT] = {};  // OFF for a Key not seen yet
   uint8_t left[KEY_COUNT];     // the Keys in play, in the order of trying them
   for (uint8_t i = 0; i < KEY_COUNT; i++) left[i] = (i * 5 + order) % KEY_COUNT;

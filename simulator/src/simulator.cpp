@@ -50,6 +50,19 @@ static val frame() {
 
 static float brightness() { return powered->toy.brightness(); }
 
+// The Best Scores are an array in JavaScript. Missing ones are 0.
+static val bestScoresOf(const Settings &settings) {
+  return val::array(settings.bestScores,
+                    settings.bestScores + Settings::BEST_SCORES);
+}
+
+static void setBestScores(Settings &settings, const val &scores) {
+  const unsigned count = scores["length"].as<unsigned>();
+  for (unsigned i = 0; i < Settings::BEST_SCORES; i++) {
+    settings.bestScores[i] = i < count ? scores[i].as<uint8_t>() : 0;
+  }
+}
+
 // Undefined in JavaScript if there is nothing to save.
 static std::optional<Settings> takeSaveRequest() {
   Settings toSave;
@@ -69,7 +82,8 @@ static std::string modeName(uint8_t number) { return ModeList::name(number); }
 EMSCRIPTEN_BINDINGS(simulator) {
   value_object<Settings>("Settings")
       .field("mode", &Settings::mode)
-      .field("brightness", &Settings::brightness);
+      .field("brightness", &Settings::brightness)
+      .field("bestScores", &bestScoresOf, &setBestScores);
   register_optional<Settings>();
   function("start", &start);
   function("keyPressed", &keyPressed);

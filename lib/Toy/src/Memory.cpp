@@ -84,7 +84,7 @@ void Memory::match(uint8_t key, ModeContext &context) {
     return;
   }
   clock_.begin(Phase::RIPPLE, context.now);
-  context.bestScore.report(score_);
+  context.bestScore.report(score_, context.now, RAINBOW_RIPPLE_MS);
   emptiedBy_ = key;
 }
 

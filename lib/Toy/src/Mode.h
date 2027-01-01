@@ -26,6 +26,10 @@ class Mode {
 
   virtual void keyPressed(uint8_t key, ModeContext &context) = 0;
 
+  // 0 if the Mode keeps no score. Otherwise it has to report each finished Run
+  // to the Best Score.
+  virtual uint8_t highestScore() const { return 0; }
+
  protected:
   ~Mode() = default;  // Modes are never deleted through this interface
 };

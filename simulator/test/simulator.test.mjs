@@ -7,7 +7,12 @@ import { test } from 'node:test';
 import createSimulator from '../build/simulator.mjs';
 
 const SEED = 1;
-const NOTHING_SAVED = { mode: 0, brightness: 0 };
+const NO_BEST_SCORES = Array(12).fill(0);
+const NOTHING_SAVED = { mode: 0, brightness: 0, bestScores: [] };
+
+function savedMode(mode, brightness = 4) {
+  return { mode, brightness, bestScores: [] };
+}
 
 const simulator = await createSimulator();
 
@@ -54,7 +59,8 @@ test('choosing another Mode gives one save request', () => {
   const now = openMenu(1000);
   assert.equal(simulator.takeSaveRequest(), undefined);
   simulator.keyPressed(1, now);
-  assert.deepEqual(simulator.takeSaveRequest(), { mode: 2, brightness: 4 });
+  assert.deepEqual(simulator.takeSaveRequest(),
+    { mode: 2, brightness: 4, bestScores: NO_BEST_SCORES });
   simulator.update(now + 10);
   assert.equal(simulator.takeSaveRequest(), undefined);
 });
@@ -69,12 +75,13 @@ test('choosing another Brightness applies at once, and is saved once the Menu ha
   assert.equal(simulator.takeSaveRequest(), undefined);
   simulator.update(now + 10000);  // nothing was pressed for so long
   assert.deepEqual(litKeys(), []);
-  assert.deepEqual(simulator.takeSaveRequest(), { mode: 1, brightness: 2 });
+  assert.deepEqual(simulator.takeSaveRequest(),
+    { mode: 1, brightness: 2, bestScores: NO_BEST_SCORES });
   assert.equal(simulator.takeSaveRequest(), undefined);
 });
 
 test('starts in the saved Mode and at the saved Brightness', () => {
-  simulator.start(SEED, { mode: 5, brightness: 2 }, 1000);
+  simulator.start(SEED, savedMode(5, 2), 1000);
   simulator.update(1000);
   assert.equal(litKeys().length, 16);  // the first Panel of Pairs
   assert.equal(simulator.brightness(), 0.25);
@@ -82,7 +89,7 @@ test('starts in the saved Mode and at the saved Brightness', () => {
 });
 
 test('a Puzzle of Lights Out is solved by one press, and another follows', () => {
-  simulator.start(SEED, { mode: 7, brightness: 4 }, 1000);
+  simulator.start(SEED, savedMode(7), 1000);
   simulator.update(1000);
   const puzzle = litKeys();
   // Only the middle of these Keys has all the others next to it.
@@ -102,7 +109,7 @@ test('a Puzzle of Lights Out is solved by one press, and another follows', () =>
 });
 
 test('a press sends a Wave over the grid in Ripples, which then is dark again', () => {
-  simulator.start(SEED, { mode: 8, brightness: 4 }, 1000);
+  simulator.start(SEED, savedMode(8), 1000);
   simulator.update(1000);
   assert.deepEqual(litKeys(), []);
   simulator.keyPressed(0, 1010);
@@ -115,6 +122,43 @@ test('a press sends a Wave over the grid in Ripples, which then is dark again', 
   assert.ok(litKeys().includes(15));
   simulator.update(1010 + 1400);
   assert.deepEqual(litKeys(), []);
+});
+
+test('a new Best Score is saved with those of other Modes, and then blinks', () => {
+  simulator.start(
+    SEED, { mode: 4, brightness: 4, bestScores: [0, 0, 7, 0, 0, 16] }, 1000);
+  const colorOf = (key) =>
+    [...simulator.frame().subarray(3 * key, 3 * key + 3)].join();
+  // Presses a Key of Spot that shows the Target, or one that does not. Starts
+  // when the Target appears.
+  const choose = (now, right) => {
+    simulator.update(now);
+    const target = colorOf(0);
+    simulator.update(now + 1500);
+    simulator.keyPressed([...Array(16).keys()].find((key) =>
+      (colorOf(key) === target) === right), now + 1500);
+  };
+  choose(2000, true);
+  choose(4500, false);
+  simulator.update(6000 + 1999);
+  assert.equal(simulator.takeSaveRequest(), undefined);
+  simulator.update(6000 + 2000);  // after the Mistake
+  const saved = simulator.takeSaveRequest();
+  assert.deepEqual(saved,
+    { mode: 4, brightness: 4, bestScores: [0, 0, 7, 1, 0, 16, 0, 0, 0, 0, 0, 0] });
+  assert.equal(simulator.takeSaveRequest(), undefined);
+  simulator.update(8000 + 2000);  // after the count-up
+  assert.ok(!litKeys().includes(0));
+  simulator.update(8000 + 2500);
+  assert.ok(litKeys().includes(0));
+
+  simulator.start(SEED, saved, 1000);
+  choose(2000, false);
+  simulator.update(3500 + 2000);
+  assert.ok(litKeys().includes(0));
+  simulator.update(3500 + 2500);
+  assert.notEqual(colorOf(0), '0,255,0');
+  assert.equal(simulator.takeSaveRequest(), undefined);
 });
 
 test('every Mode has a name', () => {
@@ -130,7 +174,7 @@ test('every Mode has a name', () => {
 
 test('the seed determines the randomness', () => {
   const panel = (seed) => {
-    simulator.start(seed, { mode: 5, brightness: 4 }, 1000);
+    simulator.start(seed, savedMode(5), 1000);
     simulator.update(1000);
     return [...simulator.frame()];
   };

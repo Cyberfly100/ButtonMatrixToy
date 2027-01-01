@@ -48,7 +48,7 @@ letGoWhenAway(holds);
 function step() {
   simulator.update(now());
   showLights(keys, simulator.frame(), simulator.brightness());
-  // There is one whenever another Mode was chosen.
+  // There is one whenever another Mode was chosen, among other reasons.
   const toSave = simulator.takeSaveRequest();
   if (toSave) {
     saveSettings(toSave);

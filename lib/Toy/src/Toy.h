@@ -62,7 +62,8 @@ class Toy {
   float brightness() const;
 
   // Returns whether there is something to save, and if so, sets it. That is once
-  // after the Menu has closed with another Mode or Brightness than before.
+  // after the Menu has closed with another Mode or Brightness than before, and
+  // once per new Best Score.
   bool takeSaveRequest(Settings &toSave);
 
  private:
@@ -90,6 +91,7 @@ class Toy {
   // Starts the Mode or sets the Brightness of a Key in the Menu, if it has one.
   void choose(uint8_t key, uint32_t now);
   void requestSaveIfChanged();
+  void requestBestScoreSaveIfNew();
   void closeMenuIfTimedOut(uint32_t now);
 
   Mode *const *modes_;

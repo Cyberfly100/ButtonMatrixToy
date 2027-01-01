@@ -39,7 +39,7 @@ void Spot::keyPressed(uint8_t key, ModeContext &context) {
 void Spot::choose(uint8_t key, ModeContext &context) {
   if (key != targetKey_) {
     clock_.begin(Phase::MISTAKE, context.now);
-    context.bestScore.report(found_);
+    context.bestScore.report(found_, context.now, RunEnd::MISTAKE_MS);
     return;
   }
   found_++;
@@ -48,7 +48,7 @@ void Spot::choose(uint8_t key, ModeContext &context) {
     return;
   }
   clock_.begin(Phase::CELEBRATION, context.now);
-  context.bestScore.report(found_);
+  context.bestScore.report(found_, context.now, RunEnd::CELEBRATION_MS);
 }
 
 void Spot::bringColorsCloser() {

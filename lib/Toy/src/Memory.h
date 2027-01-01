@@ -25,6 +25,7 @@ class Memory : public Mode {
   void start(ModeContext &context) override;
   void update(ModeContext &context) override;
   void keyPressed(uint8_t key, ModeContext &context) override;
+  uint8_t highestScore() const override { return STARTING_SCORE; }
 
  private:
   enum class Phase : uint8_t {

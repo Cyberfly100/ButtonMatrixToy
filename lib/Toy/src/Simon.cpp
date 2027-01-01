@@ -42,7 +42,7 @@ void Simon::keyPressed(uint8_t key, ModeContext &context) {
 void Simon::recall(uint8_t key, ModeContext &context) {
   if (key != sequence_[recalled_]) {
     clock_.begin(Phase::MISTAKE, context.now);
-    context.bestScore.report(score_);
+    context.bestScore.report(score_, context.now, RunEnd::MISTAKE_MS);
     return;
   }
   presses_.press(key, context.now);
@@ -54,7 +54,7 @@ void Simon::recall(uint8_t key, ModeContext &context) {
     return;
   }
   clock_.begin(Phase::CELEBRATION, context.now);
-  context.bestScore.report(score_);
+  context.bestScore.report(score_, context.now, RunEnd::CELEBRATION_MS);
 }
 
 uint32_t Simon::litMs() const { return stepMs_ * LIT_PERCENT / 100; }
