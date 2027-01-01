@@ -6,7 +6,9 @@ void tearDown() {}
 static void assertMenu(uint8_t modeCount, const StandInToy &t) {
   const Frame &frame = t.toy.frame();
   for (uint8_t i = 0; i < KEY_COUNT; i++) {
-    TEST_ASSERT_EQUAL_MESSAGE(i < modeCount, frame.keys[i] != OFF, "Key lit");
+    // The bottom row is for the Brightness.
+    TEST_ASSERT_EQUAL_MESSAGE(i < modeCount || i >= 12, frame.keys[i] != OFF,
+                              "Key lit");
     for (uint8_t j = 0; j < i && i < modeCount; j++) {
       TEST_ASSERT_TRUE_MESSAGE(frame.keys[i] != frame.keys[j], "same color");
     }
@@ -37,7 +39,7 @@ void test_corners_pressed_one_after_another_do_not_open_the_menu() {
 }
 
 void test_menu_lights_one_key_per_mode_in_distinct_colors() {
-  for (uint8_t count = 1; count <= KEY_COUNT; count++) {
+  for (uint8_t count = 1; count <= 12; count++) {
     StandInToy t(count);
     t.openMenu();
     assertMenu(count, t);
@@ -60,7 +62,7 @@ void test_unlit_keys_do_nothing_in_the_menu() {
   StandInToy t(3);
   t.openMenu();
   t.settle();
-  for (uint8_t key = 3; key < KEY_COUNT; key++) {
+  for (uint8_t key = 3; key < 12; key++) {
     t.press(key);
     assertMenu(3, t);
     t.settle();
@@ -95,8 +97,8 @@ void test_menu_ignores_input_until_all_corners_are_released() {
 }
 
 void test_a_lit_corner_key_starts_its_mode_on_release() {
-  const uint8_t modeCounts[] = {1, 4, 13, 16};
-  for (uint8_t i = 0; i < 4; i++) {
+  const uint8_t modeCounts[] = {1, 4};
+  for (uint8_t i = 0; i < 2; i++) {
     StandInToy t(modeCounts[i]);
     t.openMenu();
     t.settle();
@@ -116,7 +118,7 @@ void test_releasing_one_of_several_held_corners_starts_its_mode() {
   t.press(3);
   t.press(12);
   t.settle();
-  t.release(12);  // not lit
+  t.release(12);  // only sets the Brightness
   assertMenu(4, t);
   t.release(3);
   assertPlaying(4, 0, t);

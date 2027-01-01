@@ -102,9 +102,5 @@ Color Pairs::shownColor(uint8_t key, uint32_t now) {
   }
   const Color color = panel_.colorOf(key);
   if (key != selected_) return color;
-  const float progress =
-      static_cast<float>((now - selectedAt_) % BREATH_MS) / BREATH_MS;
-  // From 1 to 0 and back.
-  const float swell = (1 + cosf(progress * 2 * HALF_TURN)) / 2;
-  return scaled(color, BREATH_MINIMUM + swell * (1 - BREATH_MINIMUM));
+  return scaled(color, breath(now - selectedAt_, BREATH_MS, BREATH_MINIMUM));
 }

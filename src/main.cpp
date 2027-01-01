@@ -1,9 +1,10 @@
 // The hardware layer: passes Key events and the time to the Toy, shows its frame
-// on the lights, and keeps the chosen Mode through power loss.
+// on the lights, and keeps the Settings through power loss.
 
 #include <Adafruit_NeoTrellis.h>
 #include <Arduino.h>
 
+#include <Brightness.h>
 #include <Fade.h>
 #include <Memory.h>
 #include <Pairs.h>
@@ -12,9 +13,8 @@
 #include <Spot.h>
 #include <Toy.h>
 
-#include "ModeStorage.h"
+#include "SettingsStorage.h"
 
-static const uint8_t BRIGHTNESS = 255;  // 255 is full
 static const uint8_t INTERRUPT_PIN = 10;
 
 // The ordered list of Modes. To add one, add it here.
@@ -26,8 +26,8 @@ static Pairs pairs;
 static Memory memory;
 static Mode *const MODES[] = {&fade, &snake, &simon, &spot, &pairs, &memory};
 static const uint8_t MODE_COUNT = sizeof(MODES) / sizeof(MODES[0]);
-static_assert(sizeof(MODES) / sizeof(MODES[0]) <= KEY_COUNT,
-              "The Menu has one Key per Mode, so there can be at most 16");
+static_assert(sizeof(MODES) / sizeof(MODES[0]) <= Toy::MODE_LIMIT,
+              "The Menu has no more Keys for Modes");
 
 static Adafruit_NeoTrellis trellis;
 
@@ -54,19 +54,14 @@ static void onKeyEvent(keyEvent event) {
   }
 }
 
-static uint8_t dimmed(uint8_t value) {
-  return static_cast<uint16_t>(value) * BRIGHTNESS / 255;
-}
-
 // Sends only the Keys that changed, as each one takes time on the I2C bus.
-static void showFrame(const Frame &frame, bool everyKey = false) {
+static void showFrame(bool everyKey = false) {
   static Frame shown = {};
   bool changed = false;
   for (uint8_t i = 0; i < KEY_COUNT; i++) {
-    const Color color = frame.keys[i];
+    const Color color = scaled(toy().frame().keys[i], toy().brightness());
     if (!everyKey && color == shown.keys[i]) continue;
-    trellis.pixels.setPixelColor(i, dimmed(color.r), dimmed(color.g),
-                                 dimmed(color.b));
+    trellis.pixels.setPixelColor(i, color.r, color.g, color.b);
     shown.keys[i] = color;
     changed = true;
   }
@@ -92,17 +87,17 @@ void setup() {
     trellis.registerCallback(i, onKeyEvent);
   }
 
-  toy().start(millis(), loadMode());
+  toy().start(millis(), loadSettings());
   // The lights may still show something from before a reset.
-  showFrame(toy().frame(), true);
+  showFrame(true);
 }
 
 void loop() {
   if (digitalRead(INTERRUPT_PIN) == LOW) trellis.read(false);
   toy().update(millis());
-  showFrame(toy().frame());
+  showFrame();
 
   // After the lights, as this can take a fifth of a second.
-  const uint8_t modeToSave = toy().takeSaveRequest();
-  if (modeToSave != Toy::NO_MODE) saveMode(modeToSave);
+  Settings toSave;
+  if (toy().takeSaveRequest(toSave)) saveSettings(toSave);
 }

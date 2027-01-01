@@ -1,6 +1,18 @@
 #include "Toy.h"
 
+#include "Brightness.h"
 #include "Rainbow.h"
+
+// Of each level. The eye sees much smaller differences than these suggest.
+static const float BRIGHTNESSES[Toy::BRIGHTNESS_LEVELS] = {0.1f, 0.25f, 0.5f,
+                                                           1.0f};
+
+// The white of the Keys for the levels in the Menu, of 255. The current one
+// breathes, and outshines the others so that it stands out at any level.
+static const uint8_t LEVEL_WHITES[Toy::BRIGHTNESS_LEVELS] = {10, 20, 35, 60};
+static const uint8_t CURRENT_LEVEL_WHITE = 120;
+static const uint32_t CURRENT_LEVEL_BREATH_MS = 1500;
+static const float CURRENT_LEVEL_BREATH_MINIMUM = 0.1f;
 
 static const uint16_t ALL_CORNERS = 1 << 0 | 1 << 3 | 1 << 12 | 1 << 15;
 
@@ -10,9 +22,14 @@ static bool isCorner(uint8_t key) { return keyBit(key) & ALL_CORNERS; }
 Toy::Toy(Mode *const *modes, uint8_t modeCount, uint32_t seed)
     : modes_(modes), modeCount_(modeCount), random_(seed) {}
 
-void Toy::start(uint32_t now, uint8_t savedMode) {
-  const bool exists = savedMode != NO_MODE && savedMode <= modeCount_;
-  currentIndex_ = exists ? savedMode - 1 : 0;
+void Toy::start(uint32_t now, const Settings &saved) {
+  const bool modeExists = saved.mode != NO_MODE && saved.mode <= modeCount_;
+  currentIndex_ = modeExists ? saved.mode - 1 : 0;
+  const bool levelExists = saved.brightness != NO_BRIGHTNESS &&
+                           saved.brightness <= BRIGHTNESS_LEVELS;
+  brightness_ = levelExists ? saved.brightness : BRIGHTNESS_LEVELS;
+  saved_ = {static_cast<uint8_t>(currentIndex_ + 1), brightness_};
+  saveRequested_ = false;
   reported_ = 0;
   down_ = 0;
   settling_ = 0;
@@ -72,7 +89,7 @@ void Toy::handlePress(uint8_t key, uint32_t now) {
   if (menu_ == Menu::OPEN) {
     // A corner may be the start of a cancel, so it only chooses at release.
     if (!isCorner(key)) {
-      chooseMode(key, now);
+      choose(key, now);
     } else if (allCornersDown) {
       startCurrentMode(now);
     }
@@ -81,60 +98,96 @@ void Toy::handlePress(uint8_t key, uint32_t now) {
 
   ModeContext context = contextAt(now);
   modes_[currentIndex_]->keyPressed(key, context);
-  if (isCorner(key) && allCornersDown) openMenu();
+  if (isCorner(key) && allCornersDown) openMenu(now);
 }
 
 void Toy::handleRelease(uint8_t key, uint32_t now) {
   if (!isCorner(key)) return;
   if (menu_ == Menu::OPEN) {
-    chooseMode(key, now);
+    choose(key, now);
   } else if (menu_ == Menu::AWAITING_RELEASE && !(down_ & ALL_CORNERS)) {
     menu_ = Menu::OPEN;
-    menuOpenSince_ = now;
+    menuWaitingSince_ = now;
   }
 }
 
 void Toy::update(uint32_t now) {
   endSettling(now);
   closeMenuIfTimedOut(now);
-  if (menu_ != Menu::CLOSED) return;
+  if (menu_ != Menu::CLOSED) {
+    drawMenu(now);
+    return;
+  }
   ModeContext context = contextAt(now);
   modes_[currentIndex_]->update(context);
 }
 
-uint8_t Toy::takeSaveRequest() {
-  const uint8_t number = saveRequest_;
-  saveRequest_ = NO_MODE;
-  return number;
+float Toy::brightness() const { return BRIGHTNESSES[brightness_ - 1]; }
+
+bool Toy::takeSaveRequest(Settings &toSave) {
+  if (!saveRequested_) return false;
+  saveRequested_ = false;
+  toSave = saved_;
+  return true;
+}
+
+void Toy::requestSaveIfChanged() {
+  const uint8_t mode = currentIndex_ + 1;
+  if (mode == saved_.mode && brightness_ == saved_.brightness) return;
+  saved_ = {mode, brightness_};
+  saveRequested_ = true;
 }
 
 ModeContext Toy::contextAt(uint32_t now) { return {now, frame_, random_}; }
 
 void Toy::startCurrentMode(uint32_t now) {
   menu_ = Menu::CLOSED;
+  // Not while the Menu is open, as the player may try several levels, and
+  // saving takes time and wears the memory.
+  requestSaveIfChanged();
   frame_.clear();
   ModeContext context = contextAt(now);
   modes_[currentIndex_]->start(context);
 }
 
-void Toy::openMenu() {
+void Toy::openMenu(uint32_t now) {
   menu_ = Menu::AWAITING_RELEASE;
+  menuShownSince_ = now;
+  drawMenu(now);
+}
+
+void Toy::drawMenu(uint32_t now) {
   frame_.clear();
   // Spread over the whole rainbow, so that few Modes get very different colors.
   for (uint8_t i = 0; i < modeCount_; i++) {
     frame_.keys[i] = rainbow(i * 255 / modeCount_);
   }
+  for (uint8_t i = 0; i < BRIGHTNESS_LEVELS; i++) {
+    const uint8_t white = LEVEL_WHITES[i];
+    frame_.keys[MODE_LIMIT + i] = {white, white, white};
+  }
+  const float level = breath(now - menuShownSince_, CURRENT_LEVEL_BREATH_MS,
+                             CURRENT_LEVEL_BREATH_MINIMUM);
+  const Color current = {CURRENT_LEVEL_WHITE, CURRENT_LEVEL_WHITE,
+                         CURRENT_LEVEL_WHITE};
+  frame_.keys[MODE_LIMIT + brightness_ - 1] = scaled(current, level);
 }
 
-void Toy::chooseMode(uint8_t key, uint32_t now) {
+void Toy::choose(uint8_t key, uint32_t now) {
+  if (key >= MODE_LIMIT) {
+    brightness_ = key - MODE_LIMIT + 1;
+    menuShownSince_ = now;  // so that the new level is bright at once
+    menuWaitingSince_ = now;
+    drawMenu(now);
+    return;
+  }
   if (key >= modeCount_) return;
-  if (key != currentIndex_) saveRequest_ = key + 1;
   currentIndex_ = key;
   startCurrentMode(now);
 }
 
 void Toy::closeMenuIfTimedOut(uint32_t now) {
-  if (menu_ == Menu::OPEN && now - menuOpenSince_ >= MENU_TIMEOUT_MS) {
+  if (menu_ == Menu::OPEN && now - menuWaitingSince_ >= MENU_TIMEOUT_MS) {
     startCurrentMode(now);
   }
 }

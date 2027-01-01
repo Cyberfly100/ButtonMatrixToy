@@ -27,6 +27,6 @@ struct ShippedToy : HandheldToy {
     modes[3] = &spot;
     modes[4] = &pairs;
     modes[5] = &memory;
-    toy.start(now, savedMode);
+    toy.start(now, {savedMode, Toy::NO_BRIGHTNESS});
   }
 };

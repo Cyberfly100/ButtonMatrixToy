@@ -9,8 +9,11 @@ One of the self-contained programs the toy can run. Exactly one is chosen at a t
 _Avoid_: Function, program, app, game
 
 **Menu**:
-The state in which the toy shows one lit Key per available Mode and waits for the player to choose one. It is not itself a Mode.
+The state in which the toy shows one lit Key per available Mode and waits for the player to choose one, or to change the Brightness. It is not itself a Mode.
 _Avoid_: Selection mode, mode switch
+
+**Brightness**:
+How strongly all lights shine, in any Mode and in the Menu. The player picks one of four levels in the Menu.
 
 **Key**:
 One of the 16 positions on the grid, consisting of a button and the light beneath it.

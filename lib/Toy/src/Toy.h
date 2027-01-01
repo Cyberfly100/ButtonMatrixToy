@@ -6,11 +6,18 @@
 #include "Mode.h"
 #include "RandomSource.h"
 
+// What the toy remembers through power loss.
+struct Settings {
+  uint8_t mode;        // the number of the Mode, or Toy::NO_MODE
+  uint8_t brightness;  // the level, or Toy::NO_BRIGHTNESS
+};
+
 // The hardware-independent core of the toy: Key events and the current time
-// go in, the colors of the Keys come out.
+// go in, the colors of the Keys and the Brightness come out.
 class Toy {
  public:
-  // How long the Menu waits for a choice once its opening corners are released.
+  // How long the Menu waits once its opening corners are released, and
+  // again after each choice of a Brightness.
   static const uint32_t MENU_TIMEOUT_MS = 10000;
 
   // How long a Key's contact may bounce after it was pressed or released.
@@ -19,23 +26,34 @@ class Toy {
   // Stands for the absence of a Mode number, as those start at 1.
   static const uint8_t NO_MODE = 0;
 
-  // `modes` is the ordered list of 1 to 16 Modes and must outlive the Toy. A
+  // The levels of Brightness, numbered from 1. The bottom row of the Menu has
+  // one Key for each, from left to right.
+  static const uint8_t BRIGHTNESS_LEVELS = 4;
+  // Stands for the absence of a level, and means full Brightness.
+  static const uint8_t NO_BRIGHTNESS = 0;
+  // The other Keys of the Menu are for Modes.
+  static const uint8_t MODE_LIMIT = KEY_COUNT - BRIGHTNESS_LEVELS;
+
+  // `modes` is the ordered list of 1 to MODE_LIMIT Modes and must outlive the Toy. A
   // Mode's position in it determines its number. `seed` determines all
   // randomness.
   Toy(Mode *const *modes, uint8_t modeCount, uint32_t seed);
 
-  // Starts directly in the Mode with the saved number, or in Mode 1 if there is
-  // no such Mode.
-  void start(uint32_t now, uint8_t savedMode = NO_MODE);
+  // Starts directly in the saved Mode and at the saved Brightness, or in Mode 1
+  // and at full Brightness if they do not exist.
+  void start(uint32_t now, const Settings &saved = {NO_MODE, NO_BRIGHTNESS});
   void keyPressed(uint8_t key, uint32_t now);
   void keyReleased(uint8_t key, uint32_t now);
   void update(uint32_t now);
 
+  // At full Brightness; whoever shows it has to dim it.
   const Frame &frame() const { return frame_; }
+  // How much of each channel to show, up to 1.
+  float brightness() const;
 
-  // The number of the Mode to save, once after a different Mode was chosen, and
-  // otherwise NO_MODE.
-  uint8_t takeSaveRequest();
+  // Returns whether there is something to save, and if so, sets it. That is once
+  // after the Menu has closed with another Mode or Brightness than before.
+  bool takeSaveRequest(Settings &toSave);
 
  private:
   enum class Menu {
@@ -57,15 +75,19 @@ class Toy {
   // What the current Mode is given at this time.
   ModeContext contextAt(uint32_t now);
   void startCurrentMode(uint32_t now);
-  void openMenu();
-  // Starts the Mode of a Key chosen in the Menu, if it has one.
-  void chooseMode(uint8_t key, uint32_t now);
+  void openMenu(uint32_t now);
+  void drawMenu(uint32_t now);
+  // Starts the Mode or sets the Brightness of a Key in the Menu, if it has one.
+  void choose(uint8_t key, uint32_t now);
+  void requestSaveIfChanged();
   void closeMenuIfTimedOut(uint32_t now);
 
   Mode *const *modes_;
   uint8_t modeCount_;
   uint8_t currentIndex_ = 0;  // one less than the Mode number
-  uint8_t saveRequest_ = NO_MODE;
+  uint8_t brightness_ = BRIGHTNESS_LEVELS;  // the level
+  Settings saved_ = {NO_MODE, NO_BRIGHTNESS};  // or about to be
+  bool saveRequested_ = false;
 
   // One bit per Key. A Key settles for DEBOUNCE_MS after an accepted change.
   uint16_t reported_ = 0;  // down according to the latest event
@@ -74,7 +96,9 @@ class Toy {
   uint32_t changedAt_[KEY_COUNT] = {};  // when the latest change was accepted
 
   Menu menu_ = Menu::CLOSED;
-  uint32_t menuOpenSince_ = 0;  // when the opening corners were released
+  uint32_t menuShownSince_ = 0;
+  // When the opening corners were released or a Brightness was last chosen.
+  uint32_t menuWaitingSince_ = 0;
   Frame frame_ = {};
   RandomSource random_;
 };

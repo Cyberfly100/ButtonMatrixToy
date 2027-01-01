@@ -100,7 +100,8 @@ struct HandheldToy {
   // Whether the Keys of the Modes are lit, and no others.
   bool showsMenu() const {
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      if ((toy.frame().keys[key] != OFF) != (key < modeCount)) return false;
+      if ((toy.frame().keys[key] != OFF) !=
+          (key < modeCount || key >= Toy::MODE_LIMIT)) return false;
     }
     return true;
   }
@@ -135,13 +136,14 @@ struct StandInToy : HandheldToy {
   StandIn standIns[KEY_COUNT];
 
   explicit StandInToy(uint8_t modeCount, uint32_t startTime = 0,
-                      uint8_t savedMode = Toy::NO_MODE)
+                      uint8_t savedMode = Toy::NO_MODE,
+                      uint8_t savedBrightness = Toy::NO_BRIGHTNESS)
       : HandheldToy(modeCount, 0, startTime) {
     for (uint8_t i = 0; i < KEY_COUNT; i++) {
       standIns[i].number = i + 1;
       modes[i] = &standIns[i];
     }
-    toy.start(now, savedMode);
+    toy.start(now, {savedMode, savedBrightness});
   }
 };
 

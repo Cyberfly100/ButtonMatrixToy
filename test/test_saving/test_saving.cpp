@@ -7,8 +7,9 @@ static const uint8_t MODE_COUNT = 4;
 
 // A toy with four stand-in Modes, powered on with the given saved Mode.
 struct SavingToy : StandInToy {
-  explicit SavingToy(uint8_t savedMode)
-      : StandInToy(MODE_COUNT, 0, savedMode) {}
+  explicit SavingToy(uint8_t savedMode,
+                     uint8_t savedBrightness = Toy::NO_BRIGHTNESS)
+      : StandInToy(MODE_COUNT, 0, savedMode, savedBrightness) {}
 };
 
 void test_toy_starts_directly_in_the_saved_mode() {
@@ -32,11 +33,16 @@ void test_a_saved_mode_that_does_not_exist_starts_mode_1() {
 }
 
 static void assertNoSaveRequested(SavingToy &t) {
-  TEST_ASSERT_EQUAL_UINT8(Toy::NO_MODE, t.toy.takeSaveRequest());
+  Settings toSave;
+  TEST_ASSERT_FALSE(t.toy.takeSaveRequest(toSave));
 }
 
-static void assertOneSaveRequested(uint8_t number, SavingToy &t) {
-  TEST_ASSERT_EQUAL_UINT8(number, t.toy.takeSaveRequest());
+static void assertOneSaveRequested(uint8_t mode, SavingToy &t,
+                                   uint8_t brightness = 4) {
+  Settings toSave;
+  TEST_ASSERT_TRUE(t.toy.takeSaveRequest(toSave));
+  TEST_ASSERT_EQUAL_UINT8(mode, toSave.mode);
+  TEST_ASSERT_EQUAL_UINT8(brightness, toSave.brightness);
   assertNoSaveRequested(t);
 }
 
@@ -90,6 +96,35 @@ void test_menu_timeout_requests_no_save() {
   assertNoSaveRequested(t);
 }
 
+void test_brightness_is_saved_once_when_the_menu_closes() {
+  // By choosing a Mode, by the timeout and by cancelling.
+  for (uint8_t way = 0; way < 3; way++) {
+    SavingToy t(3);
+    t.openMenu();
+    t.settle();
+    t.tap(13);
+    t.wait(500);
+    t.tap(14);
+    t.wait(500);
+    assertNoSaveRequested(t);
+    if (way == 0) t.tap(1);
+    if (way == 1) t.wait(10000);
+    if (way == 2) t.pressCorners();
+    assertOneSaveRequested(way == 0 ? 2 : 3, t, 3);
+  }
+}
+
+void test_returning_to_the_saved_brightness_requests_no_save() {
+  SavingToy t(3, 2);
+  t.openMenu();
+  t.tap(14);
+  t.settle();
+  t.tap(13);
+  t.wait(10000);
+  assertPlaying(3, 0, t);
+  assertNoSaveRequested(t);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_toy_starts_directly_in_the_saved_mode);
@@ -100,5 +135,7 @@ int main() {
   RUN_TEST(test_choosing_the_current_mode_requests_no_save);
   RUN_TEST(test_cancelling_the_menu_requests_no_save);
   RUN_TEST(test_menu_timeout_requests_no_save);
+  RUN_TEST(test_brightness_is_saved_once_when_the_menu_closes);
+  RUN_TEST(test_returning_to_the_saved_brightness_requests_no_save);
   return UNITY_END();
 }

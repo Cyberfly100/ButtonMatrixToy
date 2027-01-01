@@ -14,6 +14,13 @@ inline Color scaled(const Color &color, float level) {
           static_cast<uint8_t>(lroundf(color.b * level))};
 }
 
+// Breathes from 1 down to the minimum and back once per period.
+inline float breath(uint32_t elapsed, uint32_t periodMs, float minimum) {
+  const float progress = static_cast<float>(elapsed % periodMs) / periodMs;
+  const float swell = (1 + cosf(progress * 2 * HALF_TURN)) / 2;
+  return minimum + swell * (1 - minimum);
+}
+
 // How sharply a fade-out drops at first; higher is sharper.
 static const float FADE_OUT_STEEPNESS = 4.0f;
 

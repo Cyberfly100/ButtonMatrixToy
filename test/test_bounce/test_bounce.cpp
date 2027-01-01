@@ -7,7 +7,7 @@ void setUp() {}
 void tearDown() {}
 
 static bool showsMenu(const StandInToy &t) {
-  return t.toy.frame().keys[KEY_COUNT - 1] == OFF;  // Modes light every Key
+  return t.toy.frame().keys[Toy::MODE_LIMIT - 1] == OFF;  // Modes light every Key
 }
 
 void test_corner_bouncing_when_let_go_after_opening_the_menu_chooses_nothing() {
@@ -26,7 +26,9 @@ void test_corner_bouncing_when_let_go_after_opening_the_menu_chooses_nothing() {
     t.release(last);
     t.wait(1000);
     TEST_ASSERT_TRUE(showsMenu(t));
-    TEST_ASSERT_EQUAL_UINT8(Toy::NO_MODE, t.toy.takeSaveRequest());
+    Settings toSave;
+    TEST_ASSERT_FALSE(t.toy.takeSaveRequest(toSave));
+    TEST_ASSERT_EQUAL_FLOAT(1, t.toy.brightness());
 
     t.press(1);  // and the Menu does take input
     assertPlaying(2, 0, t);
@@ -151,17 +153,17 @@ void test_put_off_release_comes_before_a_later_key_event() {
 }
 
 void test_put_off_changes_are_acted_on_in_the_order_they_became_due() {
-  StandInToy t(16);
+  StandInToy t(4);
   t.openMenu();
   t.settle();
-  t.press(15);
+  t.press(3);
   t.now += 10;
   t.press(0);
   t.now += 5;
   t.release(0);
-  t.release(15);
+  t.release(3);
   t.wait(100);
-  assertPlaying(16, 0, t);  // not Mode 1, although its Key comes first
+  assertPlaying(4, 0, t);  // not Mode 1, although its Key comes first
 }
 
 void test_put_off_choice_counts_from_when_it_was_due_at_the_timeout() {
