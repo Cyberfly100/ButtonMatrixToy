@@ -28,7 +28,7 @@ The highest score of any finished Run in a Mode. Each Mode that keeps a score ha
 _Avoid_: High score, record
 
 **Mistake**:
-A wrong press that ends a Run.
+What ends a Run before it is completed, usually a wrong press.
 _Avoid_: Miss, Mismatch, fail, error
 
 **Panel**:
@@ -132,3 +132,20 @@ The Mode in which every press sends out a Wave, and Waves mix where they meet. T
 **Wave**:
 A ring of one color that spreads over the grid from a pressed Key.
 _Avoid_: Ripple, which is the effect other Modes play when the player got something right
+
+## Whack
+
+**Whack**:
+The Mode in which the player presses Moles before they go dark, and avoids Traps.
+
+**Mole**:
+A green Key the player has to press before it goes dark. Each one pressed in time counts towards the score.
+_Avoid_: Target, which belongs to Spot
+
+**Trap**:
+A red Key the player must not press. Left alone, it goes dark without consequences.
+_Avoid_: Bomb, decoy
+
+**Escape**:
+A Mole going dark before it was pressed.
+_Avoid_: Miss, which belongs to Snake
