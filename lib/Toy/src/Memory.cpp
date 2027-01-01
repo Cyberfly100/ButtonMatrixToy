@@ -47,7 +47,7 @@ void Memory::startRun(ModeContext &context) {
   addKey(context.random);
   stepMs_ = STARTING_STEP_MS;
   score_ = 0;
-  for (bool &fading : fading_) fading = false;
+  presses_.clear();
 }
 
 void Memory::update(ModeContext &context) {
@@ -71,8 +71,7 @@ void Memory::recall(uint8_t key, ModeContext &context) {
     phaseStartedAt_ = context.now;
     return;
   }
-  fading_[key] = true;
-  pressedAt_[key] = context.now;
+  presses_.press(key, context.now);
   recalled_++;
   if (recalled_ < length_) return;
   score_ = length_;
@@ -202,15 +201,8 @@ void Memory::drawPresses(ModeContext &context) {
   static_assert(PRESS_FADE_MS <= CELEBRATION_MS,
                 "The score would cut the last press short");
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    if (!fading_[key]) continue;
-    const uint32_t elapsed = context.now - pressedAt_[key];
-    if (elapsed >= PRESS_FADE_MS) {
-      fading_[key] = false;
-      continue;
-    }
-    const float progress = static_cast<float>(elapsed) / PRESS_FADE_MS;
-    const Color color = scaled(keyColor(key), fadeOutLevel(progress));
-    context.frame.keys[key] = combined(context.frame.keys[key], color);
+    Color &color = context.frame.keys[key];
+    color = combined(color, presses_.colorOf(key, context.now));
   }
 }
 

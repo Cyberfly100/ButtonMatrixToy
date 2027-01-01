@@ -1,5 +1,6 @@
 #pragma once
 
+#include "KeyFades.h"
 #include "Mode.h"
 
 // The toy plays back a growing Sequence of Keys, and the player repeats it from
@@ -80,7 +81,5 @@ class Memory : public Mode {
   uint32_t stepMs_ = STARTING_STEP_MS;
   uint8_t score_ = 0;  // the length of the longest Sequence completed
 
-  // The Keys fading after a correct press.
-  bool fading_[KEY_COUNT] = {};
-  uint32_t pressedAt_[KEY_COUNT] = {};
+  KeyFades presses_{PRESS_FADE_MS};  // the correct ones
 };
