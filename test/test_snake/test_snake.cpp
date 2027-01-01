@@ -1,74 +1,103 @@
 #include <Fade.h>
 #include <Snake.h>
-#include <Toy.h>
-#include <unity.h>
 
 #include <initializer_list>
+
+#include "../HandheldToy.h"
 
 void setUp() {}
 void tearDown() {}
 
 static const Color RED = {255, 0, 0};
 static const Color GREEN = {0, 255, 0};
-static const uint8_t CORNERS[] = {0, 3, 12, 15};
 
 // The toy as it ships, with Snake just chosen in the Menu.
-struct SnakeToy {
+struct SnakeToy : HandheldToy {
   Fade fade;
   Snake snake;
-  Mode *modes[2] = {&fade, &snake};
-  Toy toy;
-  uint32_t now;
 
   explicit SnakeToy(uint32_t seed, uint32_t startTime = 0)
-      : toy(modes, 2, seed), now(startTime) {
+      : HandheldToy(2, seed, startTime) {
+    modes[0] = &fade;
+    modes[1] = &snake;
     toy.start(now);
     chooseSnake();
   }
 
-  void openMenu() {
-    for (uint8_t corner : CORNERS) toy.keyPressed(corner, now);
-    for (uint8_t corner : CORNERS) toy.keyReleased(corner, now);
-  }
   void chooseSnake() {
     openMenu();
-    toy.keyPressed(1, now);
-    toy.keyReleased(1, now);
-  }
-  void wait(uint32_t duration) {
-    now += duration;
-    toy.update(now);
-  }
-  void press(uint8_t key) {
-    toy.keyPressed(key, now);
-    toy.keyReleased(key, now);
+    tap(1);
   }
   // Waits for the next step and returns how long it took.
   uint16_t measureStep() {
-    const uint8_t before = brightestRed();
+    const uint8_t before = fullyRedKey();
     for (uint16_t waited = 1; waited <= 1000; waited++) {
       wait(1);
-      if (brightestRed() != before) return waited;
+      if (fullyRedKey() != before) return waited;
     }
     TEST_FAIL_MESSAGE("the Snake does not move");
     return 0;
   }
+  // Catches the Snake, and waits for the next one.
+  void catchSnake() {
+    tap(fullyRedKey());
+    wait(1000);
+  }
+  // Presses a Key that is not part of the Snake.
+  void miss() {
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      const Color color = toy.frame().keys[key];
+      if (color == RED || color == GREEN) continue;
+      tap(key);
+      return;
+    }
+  }
+
   bool isBody(uint8_t key) const { return toy.frame().keys[key] == GREEN; }
+
+  // How many Keys show each of the colors that matter in Snake.
+  struct ColorCounts {
+    uint8_t red, green, dark, dimWhite, dimRed;
+  };
+  ColorCounts countColors() const {
+    ColorCounts counts = {};
+    for (const Color &color : toy.frame().keys) {
+      const bool dim = color.r > 0 && color.r < 128;
+      if (color == RED) counts.red++;
+      if (color == GREEN) counts.green++;
+      if (color == OFF) counts.dark++;
+      if (dim && color.g == color.r && color.b == color.r) counts.dimWhite++;
+      if (dim && color.g == 0 && color.b == 0) counts.dimRed++;
+    }
+    return counts;
+  }
 
   // Whether nothing but a Snake is lit; the ripple looks different.
   bool showsSnake() const {
-    uint8_t heads = 0, bodies = 0, dark = 0;
-    for (const Color &color : toy.frame().keys) {
-      if (color == RED) heads++;
-      if (color == GREEN) bodies++;
-      if (color == OFF) dark++;
+    const ColorCounts counts = countColors();
+    return counts.red == 1 && counts.green == 2 && counts.dark == 13;
+  }
+  // Whether a Snake is shown with every other Key dim white.
+  bool flashesWhite() const {
+    const ColorCounts counts = countColors();
+    return counts.red == 1 && counts.green == 2 && counts.dimWhite == 13;
+  }
+  // Whether the whole grid is red, with the Head the brightest.
+  bool flashesRed() const {
+    const ColorCounts counts = countColors();
+    return counts.red == 1 && counts.dimRed == 15;
+  }
+  // Whether the Keys of the two Modes are lit, and no others.
+  bool showsMenu() const {
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      if ((toy.frame().keys[key] != OFF) != (key < 2)) return false;
     }
-    return heads == 1 && bodies == 2 && dark == 13;
+    return true;
   }
 
   // The Head, also while a flash lights the Keys around it. Checks that exactly
   // one Key is fully red.
-  uint8_t brightestRed() const {
+  uint8_t fullyRedKey() const {
     uint8_t found = KEY_COUNT;
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
       if (toy.frame().keys[key] != RED) continue;
@@ -78,67 +107,13 @@ struct SnakeToy {
     TEST_ASSERT_TRUE_MESSAGE(found != KEY_COUNT, "no Head");
     return found;
   }
-
-  // Whether a Snake is shown with every other Key dim white.
-  bool flashesWhite() const {
-    uint8_t heads = 0, bodies = 0, white = 0;
-    for (const Color &color : toy.frame().keys) {
-      if (color == RED) heads++;
-      if (color == GREEN) bodies++;
-      if (color.r > 0 && color.r < 128 && color.g == color.r &&
-          color.b == color.r) {
-        white++;
-      }
-    }
-    return heads == 1 && bodies == 2 && white == 13;
-  }
-
-  // Whether the whole grid is red, with the Head the brightest.
-  bool flashesRed() const {
-    uint8_t heads = 0, dimmer = 0;
-    for (const Color &color : toy.frame().keys) {
-      if (color == RED) heads++;
-      if (color.r > 0 && color.r < 128 && color.g == 0 && color.b == 0) {
-        dimmer++;
-      }
-    }
-    return heads == 1 && dimmer == 15;
-  }
-
-  // Catches the Snake, and waits for the next one.
-  void catchSnake() {
-    press(brightestRed());
-    wait(1000);
-  }
-
-  // Presses a Key that is not part of the Snake.
-  void miss() {
-    for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      const Color color = toy.frame().keys[key];
-      if (color == RED || color == GREEN) continue;
-      press(key);
-      return;
-    }
-  }
-
-  // Checks that exactly one red and two green Keys are lit, and returns the
-  // red one.
+  // The Head, while nothing but the Snake is lit, which this checks.
   uint8_t head() const {
-    uint8_t head = KEY_COUNT;
-    uint8_t heads = 0, bodies = 0, dark = 0;
-    for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      const Color color = toy.frame().keys[key];
-      if (color == RED) {
-        head = key;
-        heads++;
-      }
-      if (color == GREEN) bodies++;
-      if (color == OFF) dark++;
-    }
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, heads, "red Keys");
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(2, bodies, "green Keys");
-    TEST_ASSERT_EQUAL_UINT8_MESSAGE(13, dark, "dark Keys");
-    return head;
+    const ColorCounts counts = countColors();
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, counts.red, "red Keys");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(2, counts.green, "green Keys");
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(13, counts.dark, "dark Keys");
+    return fullyRedKey();
   }
 };
 
@@ -291,7 +266,7 @@ void test_catch_plays_a_rainbow_ripple_spreading_from_the_head() {
     SnakeToy t(seed, 0xFFFFFE00u);  // the clock wraps during the ripple
     const uint8_t head = t.head();
     caught[head] = true;
-    t.press(head);
+    t.tap(head);
     uint16_t litAt[KEY_COUNT];
     bool lit[KEY_COUNT] = {};
     bool reddish = false, greenish = false, bluish = false;
@@ -326,7 +301,7 @@ void test_new_snake_starts_at_a_random_place_after_the_ripple() {
   bool seen[KEY_COUNT][4] = {};
   for (uint32_t seed = 0; seed < 1000; seed++) {
     SnakeToy t(seed);
-    t.press(t.head());
+    t.tap(t.head());
     t.wait(999);
     TEST_ASSERT_FALSE(t.showsSnake());
     t.wait(1);
@@ -350,15 +325,13 @@ void test_each_catch_shortens_the_step_by_15_percent_down_to_100_ms() {
     const uint16_t second = t.measureStep();
     TEST_ASSERT_UINT16_WITHIN(1, stepTime, second);
     if (stepTime == 100) TEST_ASSERT_EQUAL_UINT16(100, second);
-    t.press(t.head());
-    t.wait(1000);
+    t.catchSnake();
   }
 }
 
 void test_starting_snake_again_restores_the_starting_speed() {
   SnakeToy t(1);
-  t.press(t.head());
-  t.wait(1000);
+  t.catchSnake();
   t.chooseSnake();
   TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
 }
@@ -369,7 +342,7 @@ void test_key_the_head_left_less_than_100_ms_ago_still_counts() {
     const uint8_t left = t.head();
     t.wait(600);
     if (late > 0) t.wait(late);
-    t.press(left);
+    t.tap(left);
     TEST_ASSERT_FALSE(t.showsSnake());
     TEST_ASSERT_TRUE_MESSAGE(t.toy.frame().keys[left] != OFF,
                              "the ripple starts at the pressed Key");
@@ -380,9 +353,9 @@ void test_key_the_head_left_less_than_100_ms_ago_still_counts() {
     t.wait(600);
     t.wait(late);
     const uint8_t head = t.head();
-    t.press(left);
+    t.tap(left);
     TEST_ASSERT_TRUE(t.flashesWhite());
-    TEST_ASSERT_EQUAL_UINT8(head, t.brightestRed());
+    TEST_ASSERT_EQUAL_UINT8(head, t.fullyRedKey());
   }
 }
 
@@ -391,7 +364,7 @@ void test_grace_period_runs_from_when_the_move_was_shown() {
   const uint8_t left = t.head();
   t.wait(650);  // the step was due 50 ms earlier
   t.wait(99);
-  t.press(left);
+  t.tap(left);
   TEST_ASSERT_FALSE(t.showsSnake());
 }
 
@@ -400,7 +373,7 @@ void test_head_still_shown_when_its_step_is_due_can_be_caught() {
   const uint8_t shown = t.head();
   t.wait(599);
   t.now += 20;  // no update in between
-  t.press(shown);
+  t.tap(shown);
   TEST_ASSERT_FALSE(t.showsSnake());
 }
 
@@ -408,12 +381,11 @@ void test_grace_period_at_the_fastest_speed_covers_only_the_latest_key() {
   for (uint8_t stepsAgo = 1; stepsAgo <= 2; stepsAgo++) {
     SnakeToy t(1);
     for (uint8_t i = 0; i < 12; i++) {
-      t.press(t.head());
-      t.wait(1000);
+      t.catchSnake();
     }
     const uint8_t left = t.head();
     for (uint8_t i = 0; i < stepsAgo; i++) t.wait(100);
-    t.press(left);
+    t.tap(left);
     TEST_ASSERT_EQUAL(stepsAgo == 2, t.flashesWhite());
   }
 }
@@ -423,9 +395,9 @@ void test_other_keys_are_not_caught() {
     SnakeToy t(1);  // no step yet, so the Head has not left any Key
     const uint8_t head = t.head();
     if (key == head) continue;
-    t.press(key);
+    t.tap(key);
     TEST_ASSERT_TRUE(t.flashesWhite());
-    TEST_ASSERT_EQUAL_UINT8(head, t.brightestRed());
+    TEST_ASSERT_EQUAL_UINT8(head, t.fullyRedKey());
     TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
   }
 }
@@ -435,13 +407,12 @@ void test_new_snake_has_not_just_left_a_key() {
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
       SnakeToy t(seed);
       t.wait(600);
-      t.press(t.head());
-      t.wait(1000);
+      t.catchSnake();
       const uint8_t head = t.head();
       if (key == head) continue;
-      t.press(key);
+      t.tap(key);
       TEST_ASSERT_TRUE(t.flashesWhite());
-      TEST_ASSERT_EQUAL_UINT8(head, t.brightestRed());
+      TEST_ASSERT_EQUAL_UINT8(head, t.fullyRedKey());
     }
   }
 }
@@ -449,10 +420,10 @@ void test_new_snake_has_not_just_left_a_key() {
 void test_presses_during_the_ripple_are_ignored() {
   SnakeToy t(1);
   SnakeToy untouched(1);
-  t.press(t.head());
-  untouched.press(untouched.head());
+  t.tap(t.head());
+  untouched.tap(untouched.head());
   for (uint16_t elapsed = 0; elapsed < 1000; elapsed += 50) {
-    for (uint8_t key = 0; key < KEY_COUNT; key++) t.press(key);
+    for (uint8_t key = 0; key < KEY_COUNT; key++) t.tap(key);
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
       TEST_ASSERT_TRUE(t.toy.frame().keys[key] ==
                        untouched.toy.frame().keys[key]);
@@ -466,19 +437,14 @@ void test_presses_during_the_ripple_are_ignored() {
 
 void test_corners_open_the_menu_during_the_ripple() {
   SnakeToy t(1);
-  t.press(t.head());
+  t.tap(t.head());
   t.wait(300);
   t.openMenu();
-  const Frame menu = t.toy.frame();
-  TEST_ASSERT_TRUE(menu.keys[0] != OFF);
-  TEST_ASSERT_TRUE(menu.keys[1] != OFF);
-  for (uint8_t key = 2; key < KEY_COUNT; key++) {
-    TEST_ASSERT_TRUE(menu.keys[key] == OFF);
-  }
+  TEST_ASSERT_TRUE(t.showsMenu());
   t.wait(2000);
-  TEST_ASSERT_TRUE(menu.keys[0] == t.toy.frame().keys[0]);
+  TEST_ASSERT_TRUE(t.showsMenu());
 
-  t.press(1);
+  t.tap(1);
   startingDirection(t);
   TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
 }
@@ -487,15 +453,10 @@ void test_menu_opens_from_snake_and_a_new_snake_starts_afterwards() {
   SnakeToy t(1);
   t.wait(500);
   t.openMenu();
-  const Frame menu = t.toy.frame();
-  TEST_ASSERT_TRUE(menu.keys[0] != OFF);
-  TEST_ASSERT_TRUE(menu.keys[1] != OFF);
-  for (uint8_t key = 2; key < KEY_COUNT; key++) {
-    TEST_ASSERT_TRUE(menu.keys[key] == OFF);
-  }
+  TEST_ASSERT_TRUE(t.showsMenu());
 
   t.wait(5000);
-  t.toy.keyPressed(1, t.now);
+  t.press(1);
   startingDirection(t);
   const uint8_t start = t.head();
   t.wait(599);
@@ -526,7 +487,7 @@ void test_press_on_either_body_key_is_a_miss() {
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
       if (t.isBody(key)) body[count++] = key;
     }
-    t.press(body[which]);
+    t.tap(body[which]);
     TEST_ASSERT_TRUE(t.flashesWhite());
   }
 }
@@ -538,8 +499,8 @@ void test_snake_keeps_moving_during_a_flash_and_can_be_caught() {
   t.miss();
   t.wait(1);
   TEST_ASSERT_TRUE(t.flashesWhite());
-  direction(before, t.brightestRed());  // fails unless it is a neighbor
-  t.press(t.brightestRed());
+  direction(before, t.fullyRedKey());  // fails unless it is a neighbor
+  t.tap(t.fullyRedKey());
   TEST_ASSERT_FALSE(t.flashesWhite());
   // Nothing of the flash is left in the ripple, which starts at one Key.
   uint8_t lit = 0;
@@ -557,7 +518,7 @@ void test_third_miss_flashes_the_whole_grid_red() {
   TEST_ASSERT_TRUE(t.flashesWhite());
   t.miss();
   TEST_ASSERT_TRUE(t.flashesRed());
-  TEST_ASSERT_EQUAL_UINT8(head, t.brightestRed());
+  TEST_ASSERT_EQUAL_UINT8(head, t.fullyRedKey());
   t.wait(Snake::RESET_FLASH_MS - 1);
   TEST_ASSERT_TRUE(t.flashesRed());
   t.wait(1);
@@ -572,13 +533,13 @@ void test_third_miss_restores_the_starting_speed_without_a_jump() {
   TEST_ASSERT_UINT16_WITHIN(1, 313, t.measureStep());
   t.miss();
   TEST_ASSERT_UINT16_WITHIN(1, 313, t.measureStep());
-  const uint8_t head = t.brightestRed();
+  const uint8_t head = t.fullyRedKey();
   t.wait(200);
   t.miss();
   TEST_ASSERT_TRUE(t.flashesRed());
   // The step in progress is lengthened too: 600 ms since the latest one.
   TEST_ASSERT_EQUAL_UINT16(400, t.measureStep());
-  direction(head, t.brightestRed());  // fails unless it is a neighbor
+  direction(head, t.fullyRedKey());  // fails unless it is a neighbor
   TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
 }
 
@@ -598,7 +559,7 @@ void test_speed_reset_clears_the_count() {
 void test_snake_can_be_caught_during_the_red_flash() {
   SnakeToy t(1);
   for (uint8_t i = 0; i < 3; i++) t.miss();
-  t.press(t.brightestRed());
+  t.tap(t.fullyRedKey());
   TEST_ASSERT_FALSE(t.flashesRed());
   t.wait(1000);
   TEST_ASSERT_TRUE(t.showsSnake());
@@ -638,10 +599,10 @@ void test_catch_clears_the_misses() {
 
 void test_presses_during_the_ripple_are_not_misses() {
   SnakeToy t(1);
-  t.press(t.head());
+  t.tap(t.head());
   t.wait(500);
-  t.press(5);
-  t.press(6);
+  t.tap(5);
+  t.tap(6);
   t.wait(500);
   checkNoMissesCounted(t);
 }

@@ -11,7 +11,7 @@ Toy::Toy(Mode *const *modes, uint8_t modeCount, uint32_t seed)
 
 void Toy::start(uint32_t now, uint8_t savedMode) {
   const bool exists = savedMode != NO_MODE && savedMode <= modeCount_;
-  current_ = exists ? savedMode - 1 : 0;
+  currentIndex_ = exists ? savedMode - 1 : 0;
   cornersDown_ = 0;
   startCurrentMode(now);
 }
@@ -31,8 +31,8 @@ void Toy::keyPressed(uint8_t key, uint32_t now) {
     return;
   }
 
-  ModeContext context = {now, frame_, random_};
-  modes_[current_]->keyPressed(key, context);
+  ModeContext context = contextAt(now);
+  modes_[currentIndex_]->keyPressed(key, context);
   if (cornerBit(key) && cornersDown_ == ALL_CORNERS) openMenu();
 }
 
@@ -51,8 +51,8 @@ void Toy::keyReleased(uint8_t key, uint32_t now) {
 void Toy::update(uint32_t now) {
   closeMenuIfTimedOut(now);
   if (menu_ != Menu::CLOSED) return;
-  ModeContext context = {now, frame_, random_};
-  modes_[current_]->update(context);
+  ModeContext context = contextAt(now);
+  modes_[currentIndex_]->update(context);
 }
 
 uint8_t Toy::takeSaveRequest() {
@@ -61,11 +61,13 @@ uint8_t Toy::takeSaveRequest() {
   return number;
 }
 
+ModeContext Toy::contextAt(uint32_t now) { return {now, frame_, random_}; }
+
 void Toy::startCurrentMode(uint32_t now) {
   menu_ = Menu::CLOSED;
   frame_.clear();
-  ModeContext context = {now, frame_, random_};
-  modes_[current_]->start(context);
+  ModeContext context = contextAt(now);
+  modes_[currentIndex_]->start(context);
 }
 
 void Toy::openMenu() {
@@ -79,8 +81,8 @@ void Toy::openMenu() {
 
 void Toy::chooseMode(uint8_t key, uint32_t now) {
   if (key >= modeCount_) return;
-  if (key != current_) saveRequest_ = key + 1;
-  current_ = key;
+  if (key != currentIndex_) saveRequest_ = key + 1;
+  currentIndex_ = key;
   startCurrentMode(now);
 }
 

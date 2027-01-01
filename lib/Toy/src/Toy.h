@@ -41,6 +41,8 @@ class Toy {
     OPEN,
   };
 
+  // What the current Mode is given at this time.
+  ModeContext contextAt(uint32_t now);
   void startCurrentMode(uint32_t now);
   void openMenu();
   // Starts the Mode of a Key chosen in the Menu, if it has one.
@@ -49,7 +51,7 @@ class Toy {
 
   Mode *const *modes_;
   uint8_t modeCount_;
-  uint8_t current_ = 0;
+  uint8_t currentIndex_ = 0;  // one less than the Mode number
   uint8_t saveRequest_ = NO_MODE;
   uint16_t cornersDown_ = 0;  // one bit per Key, only ever set for corners
   Menu menu_ = Menu::CLOSED;
