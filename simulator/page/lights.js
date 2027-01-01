@@ -6,7 +6,7 @@ const SURFACE = 0.008;
 // How much weaker the glow of a dim light is than that of a full one. The eye
 // sees dim lights on the toy far better than the same light on a screen, so this
 // is well below 1, which would be in proportion.
-const GLOW_EXPONENT = 0.45;
+const GLOW_EXPONENT = 0.4;
 
 // From linear light to what a screen takes, both from 0 to 1.
 function toSrgb(linear) {
