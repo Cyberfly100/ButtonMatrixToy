@@ -2,7 +2,9 @@
 // time, and shows its lights.
 
 import { now } from './clock.js';
-import { listenToMenuButton, listenToPointers } from './input.js';
+import {
+  Holds, letGoWhenAway, listenToKeyboard, listenToMenuButton, listenToPointers,
+} from './input.js';
 import { showLights } from './lights.js';
 import createSimulator from './simulator.mjs';
 
@@ -24,12 +26,14 @@ const simulator = await createSimulator();
 
 simulator.start(chooseSeed(), NOTHING_SAVED, now());
 
-const keyEvents = {
+const holds = new Holds({
   press: (key) => simulator.keyPressed(key, now()),
   release: (key) => simulator.keyReleased(key, now()),
-};
-listenToPointers(grid, keys, keyEvents);
-listenToMenuButton(document.getElementById('menu'), keyEvents);
+});
+listenToPointers(grid, keys, holds);
+listenToKeyboard(holds);
+listenToMenuButton(document.getElementById('menu'), holds);
+letGoWhenAway(holds);
 
 function step() {
   simulator.update(now());

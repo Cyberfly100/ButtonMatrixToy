@@ -1,45 +1,120 @@
-// Turns what the player does on the page into Key events. `press` and `release`
-// take the number of a Key. Releasing a Key that is not down does no harm.
+// Turns what the player does on the page into Key events.
 
 const CORNERS = [0, 3, 12, 15];
 
 // Slightly longer than a Key of the Toy takes to settle.
 const MENU_PRESS_MS = 40;
 
-// Each pointer holds the Key it went down on until it is lifted, wherever that
-// happens.
-export function listenToPointers(grid, keys, { press, release }) {
-  const heldKeys = new Map();  // by pointer
+// The Key of each keyboard key. These codes go by position and are named after
+// the US layout, so `KeyZ` is the bottom left one on every keyboard.
+const KEYBOARD = new Map([
+  'Digit1', 'Digit2', 'Digit3', 'Digit4',
+  'KeyQ', 'KeyW', 'KeyE', 'KeyR',
+  'KeyA', 'KeyS', 'KeyD', 'KeyF',
+  'KeyZ', 'KeyX', 'KeyC', 'KeyV',
+].map((code, key) => [code, key]));
 
-  const letGo = ({ pointerId }) => {
-    if (!heldKeys.has(pointerId)) return;
-    release(heldKeys.get(pointerId));
-    heldKeys.delete(pointerId);
-  };
+// Who holds which Key. A holder is anything that can hold one Key, such as a
+// finger. A Key is pressed when its first holder takes it, and released when its
+// last one lets go. `press` and `release` take the number of a Key.
+export class Holds {
+  #keys = new Map();  // by holder
+  #press;
+  #release;
+
+  constructor({ press, release }) {
+    this.#press = press;
+    this.#release = release;
+  }
+
+  // Does nothing if the holder already holds a Key.
+  hold(holder, key) {
+    if (this.#keys.has(holder)) return;
+    const isFirst = !this.#isHeld(key);
+    this.#keys.set(holder, key);
+    if (isFirst) this.#press(key);
+  }
+
+  // Does nothing if the holder holds no Key, or no longer does.
+  letGo(holder) {
+    if (!this.#keys.has(holder)) return;
+    const key = this.#keys.get(holder);
+    this.#keys.delete(holder);
+    if (!this.#isHeld(key)) this.#release(key);
+  }
+
+  letGoAll() {
+    for (const holder of [...this.#keys.keys()]) this.letGo(holder);
+  }
+
+  #isHeld(key) {
+    return [...this.#keys.values()].includes(key);
+  }
+}
+
+// For mouse and touch. Each pointer holds the Key it went down on until it is
+// lifted, wherever that happens.
+export function listenToPointers(grid, keys, holds) {
+  const holder = ({ pointerId }) => `pointer ${pointerId}`;
+  const letGo = (event) => holds.letGo(holder(event));
 
   grid.addEventListener('pointerdown', (event) => {
     const key = keys.indexOf(event.target);
     if (key < 0 || event.button !== 0) return;
     // Sends the later events here too, even from outside the page.
     grid.setPointerCapture(event.pointerId);
-    heldKeys.set(event.pointerId, key);
-    press(key);
+    holds.hold(holder(event), key);
   });
   grid.addEventListener('pointerup', letGo);
   grid.addEventListener('pointercancel', letGo);
-  grid.addEventListener('lostpointercapture', letGo);
+  grid.addEventListener('lostpointercapture', (event) => {
+    // A finger is first captured by the Key it touches, which then loses it to
+    // the grid.
+    if (event.target === grid) letGo(event);
+  });
   // If another mouse button is still down, there is no pointerup.
   grid.addEventListener('pointermove', (event) => {
     if (!(event.buttons & 1)) letGo(event);
   });
   // It would take the pointer away while it holds a Key.
   grid.addEventListener('contextmenu', (event) => event.preventDefault());
+  // Style alone does not keep every phone from zooming or selecting text near
+  // the grid.
+  grid.addEventListener('touchstart', (event) => event.preventDefault(),
+    { passive: false });
+}
+
+export function listenToKeyboard(holds) {
+  addEventListener('keydown', (event) => {
+    // macOS does not report keys that are lifted while Meta is down.
+    if (event.metaKey) KEYBOARD.forEach((_, code) => holds.letGo(code));
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (!KEYBOARD.has(event.code)) return;
+    event.preventDefault();  // some browsers search the page for typed text
+    if (!event.repeat) holds.hold(event.code, KEYBOARD.get(event.code));
+  });
+  addEventListener('keyup', (event) => holds.letGo(event.code));
 }
 
 // Opens the Menu, or cancels it if it is open, as the corners do on the toy.
-export function listenToMenuButton(button, { press, release }) {
+export function listenToMenuButton(button, holds) {
   button.addEventListener('click', () => {
-    CORNERS.forEach(press);
-    setTimeout(() => CORNERS.forEach(release), MENU_PRESS_MS);
+    // New holders for each click, so that it only ever lets go of its own.
+    const holders = CORNERS.map((key) => ({ key }));
+    holders.forEach((holder) => holds.hold(holder, holder.key));
+    setTimeout(() => holders.forEach((holder) => holds.letGo(holder)),
+      MENU_PRESS_MS);
+  });
+  // Holding Enter would click again and again.
+  button.addEventListener('keydown', (event) => {
+    if (event.repeat) event.preventDefault();
+  });
+}
+
+// The page does not hear about anything lifted while the player is elsewhere.
+export function letGoWhenAway(holds) {
+  addEventListener('blur', () => holds.letGoAll());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) holds.letGoAll();
   });
 }

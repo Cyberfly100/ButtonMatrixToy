@@ -10,7 +10,8 @@ body {
 
 main {
   box-sizing: border-box;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;  /* without what a phone's browser covers */
   padding: 1.5rem;
   display: flex;
   flex-direction: column;
@@ -21,15 +22,21 @@ main {
 
 #grid {
   box-sizing: border-box;
-  width: min(100%, 28rem);
+  /* As large as fits beside the rest, which keeps its size. */
+  flex: 0 1 min(100vw - 3rem, 28rem);
+  min-height: 8rem;
   aspect-ratio: 1;
-  padding: 5%;
+  padding: 1.25rem;
   display: grid;
   grid-template: repeat(4, 1fr) / repeat(4, 1fr);
   gap: 5%;
   border-radius: 8%;
   background: #050506;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
 }
 
 /* lights.js sets the colors of a Key's surface and of the glow around it. */
@@ -43,6 +50,14 @@ main {
   cursor: pointer;
 }
 
+#controls {
+  max-width: 28rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
 #menu {
   padding: 0.6rem 2rem;
   border: 1px solid #3c3c42;
@@ -50,9 +65,41 @@ main {
   background: #1a1a1e;
   color: #d8d8dc;
   font: inherit;
+  touch-action: manipulation;  /* no zoom when it is tapped twice */
   cursor: pointer;
 }
 
 #menu:hover {
   background: #26262b;
+}
+
+#hint {
+  margin: 0;
+  color: #94949c;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+kbd {
+  font-family: ui-monospace, monospace;
+  color: #d8d8dc;
+}
+
+/* A phone on its side: the rest goes beside the grid. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  main {
+    flex-direction: row;
+    padding: 1rem;
+  }
+
+  #grid {
+    flex-basis: min(100dvh - 2rem, 28rem);
+    min-width: 8rem;
+    min-height: 0;
+  }
+
+  #controls {
+    flex: 0 1 18rem;
+  }
 }
