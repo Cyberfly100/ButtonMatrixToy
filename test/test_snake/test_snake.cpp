@@ -3,6 +3,8 @@
 #include <Toy.h>
 #include <unity.h>
 
+#include <initializer_list>
+
 void setUp() {}
 void tearDown() {}
 
@@ -37,7 +39,32 @@ struct SnakeToy {
     now += duration;
     toy.update(now);
   }
+  void press(uint8_t key) {
+    toy.keyPressed(key, now);
+    toy.keyReleased(key, now);
+  }
+  // Waits for the next step and returns how long it took.
+  uint16_t measureStep() {
+    const uint8_t before = head();
+    for (uint16_t waited = 1; waited <= 1000; waited++) {
+      wait(1);
+      if (head() != before) return waited;
+    }
+    TEST_FAIL_MESSAGE("the Snake does not move");
+    return 0;
+  }
   bool isBody(uint8_t key) const { return toy.frame().keys[key] == GREEN; }
+
+  // Whether nothing but a Snake is lit; the ripple looks different.
+  bool showsSnake() const {
+    uint8_t heads = 0, bodies = 0, dark = 0;
+    for (const Color &color : toy.frame().keys) {
+      if (color == RED) heads++;
+      if (color == GREEN) bodies++;
+      if (color == OFF) dark++;
+    }
+    return heads == 1 && bodies == 2 && dark == 13;
+  }
 
   // Checks that exactly one red and two green Keys are lit, and returns the
   // red one.
@@ -196,18 +223,203 @@ void test_path_depends_only_on_the_seed() {
   TEST_ASSERT_GREATER_THAN_UINT8(50, differences);
 }
 
-void test_key_presses_do_not_affect_the_snake() {
+// Squared straight-line distance between two Keys as they lie on the grid.
+static uint8_t distanceSquared(uint8_t a, uint8_t b) {
+  const int8_t rows = a / 4 - b / 4;
+  const int8_t columns = a % 4 - b % 4;
+  return rows * rows + columns * columns;
+}
+
+void test_catch_plays_a_rainbow_ripple_spreading_from_the_head() {
+  bool caught[KEY_COUNT] = {};
+  for (uint32_t seed = 0; seed < 200; seed++) {
+    SnakeToy t(seed, 0xFFFFFE00u);  // the clock wraps during the ripple
+    const uint8_t head = t.head();
+    caught[head] = true;
+    t.press(head);
+    uint16_t litAt[KEY_COUNT];
+    bool lit[KEY_COUNT] = {};
+    bool reddish = false, greenish = false, bluish = false;
+    for (uint16_t elapsed = 0; elapsed < 1000; elapsed++) {
+      for (uint8_t key = 0; key < KEY_COUNT; key++) {
+        const Color color = t.toy.frame().keys[key];
+        if (color == OFF) continue;
+        if (!lit[key]) litAt[key] = elapsed;
+        lit[key] = true;
+        if (color.r > 150) reddish = true;
+        if (color.g > 150) greenish = true;
+        if (color.b > 150) bluish = true;
+      }
+      if (elapsed < 999) t.wait(1);
+    }
+    TEST_ASSERT_TRUE(reddish && greenish && bluish);
+    TEST_ASSERT_TRUE(lit[head]);
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(0, litAt[head], "the Head lights first");
+    for (uint8_t a = 0; a < KEY_COUNT; a++) {
+      TEST_ASSERT_TRUE_MESSAGE(lit[a], "the ripple reaches every Key");
+      for (uint8_t b = 0; b < KEY_COUNT; b++) {
+        if (distanceSquared(head, a) < distanceSquared(head, b)) {
+          TEST_ASSERT_LESS_THAN_UINT16(litAt[b], litAt[a]);
+        }
+      }
+    }
+  }
+  for (bool key : caught) TEST_ASSERT_TRUE(key);
+}
+
+void test_new_snake_starts_at_a_random_place_after_the_ripple() {
+  bool seen[KEY_COUNT][4] = {};
+  for (uint32_t seed = 0; seed < 1000; seed++) {
+    SnakeToy t(seed);
+    t.press(t.head());
+    t.wait(999);
+    TEST_ASSERT_FALSE(t.showsSnake());
+    t.wait(1);
+    const uint8_t facing = startingDirection(t);
+    seen[t.head()][facing] = true;
+  }
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    for (uint8_t i = 0; i < 4; i++) {
+      TEST_ASSERT_TRUE_MESSAGE(seen[key][i], "a start that never happens");
+    }
+  }
+}
+
+void test_each_catch_shortens_the_step_by_15_percent_down_to_100_ms() {
+  // 600 ms times 0.85 for each Catch, rounded down.
+  const uint16_t expected[] = {600, 510, 433, 368, 313, 266, 226, 192,
+                               163, 138, 118, 100, 100, 100, 100};
+  SnakeToy t(1);
+  for (uint16_t stepTime : expected) {
+    TEST_ASSERT_UINT16_WITHIN(1, stepTime, t.measureStep());
+    const uint16_t second = t.measureStep();
+    TEST_ASSERT_UINT16_WITHIN(1, stepTime, second);
+    if (stepTime == 100) TEST_ASSERT_EQUAL_UINT16(100, second);
+    t.press(t.head());
+    t.wait(1000);
+  }
+}
+
+void test_starting_snake_again_restores_the_starting_speed() {
+  SnakeToy t(1);
+  t.press(t.head());
+  t.wait(1000);
+  t.chooseSnake();
+  TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
+}
+
+void test_key_the_head_left_less_than_100_ms_ago_still_counts() {
+  for (uint16_t late : {0, 1, 99}) {
+    SnakeToy t(1);
+    const uint8_t left = t.head();
+    t.wait(600);
+    if (late > 0) t.wait(late);
+    t.press(left);
+    TEST_ASSERT_FALSE(t.showsSnake());
+    TEST_ASSERT_TRUE_MESSAGE(t.toy.frame().keys[left] != OFF,
+                             "the ripple starts at the pressed Key");
+  }
+  for (uint16_t late : {100, 101, 500}) {
+    SnakeToy t(1);
+    const uint8_t left = t.head();
+    t.wait(600);
+    t.wait(late);
+    t.press(left);
+    TEST_ASSERT_TRUE(t.showsSnake());
+  }
+}
+
+void test_grace_period_runs_from_when_the_move_was_shown() {
+  SnakeToy t(1);
+  const uint8_t left = t.head();
+  t.wait(650);  // the step was due 50 ms earlier
+  t.wait(99);
+  t.press(left);
+  TEST_ASSERT_FALSE(t.showsSnake());
+}
+
+void test_head_still_shown_when_its_step_is_due_can_be_caught() {
+  SnakeToy t(1);
+  const uint8_t shown = t.head();
+  t.wait(599);
+  t.now += 20;  // no update in between
+  t.press(shown);
+  TEST_ASSERT_FALSE(t.showsSnake());
+}
+
+void test_grace_period_at_the_fastest_speed_covers_only_the_latest_key() {
+  for (uint8_t stepsAgo = 1; stepsAgo <= 2; stepsAgo++) {
+    SnakeToy t(1);
+    for (uint8_t i = 0; i < 12; i++) {
+      t.press(t.head());
+      t.wait(1000);
+    }
+    const uint8_t left = t.head();
+    for (uint8_t i = 0; i < stepsAgo; i++) t.wait(100);
+    t.press(left);
+    TEST_ASSERT_EQUAL(stepsAgo == 2, t.showsSnake());
+  }
+}
+
+void test_other_keys_are_not_caught() {
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    SnakeToy t(1);  // no step yet, so the Head has not left any Key
+    if (key == t.head()) continue;
+    t.press(key);
+    TEST_ASSERT_TRUE(t.showsSnake());
+    TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
+  }
+}
+
+void test_new_snake_has_not_just_left_a_key() {
+  for (uint32_t seed = 0; seed < 100; seed++) {
+    SnakeToy t(seed);
+    t.wait(600);
+    t.press(t.head());
+    t.wait(1000);
+    const uint8_t head = t.head();
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      if (key != head) t.press(key);
+      TEST_ASSERT_TRUE(t.showsSnake());
+    }
+  }
+}
+
+void test_presses_during_the_ripple_are_ignored() {
   SnakeToy t(1);
   SnakeToy untouched(1);
-  for (uint8_t step = 0; step < 50; step++) {
+  t.press(t.head());
+  untouched.press(untouched.head());
+  for (uint16_t elapsed = 0; elapsed < 1000; elapsed += 50) {
+    for (uint8_t key = 0; key < KEY_COUNT; key++) t.press(key);
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      t.toy.keyPressed(key, t.now);
-      t.toy.keyReleased(key, t.now);
+      TEST_ASSERT_TRUE(t.toy.frame().keys[key] ==
+                       untouched.toy.frame().keys[key]);
     }
-    TEST_ASSERT_EQUAL_UINT8(untouched.head(), t.head());
-    t.wait(600);
-    untouched.wait(600);
+    t.wait(50);
+    untouched.wait(50);
   }
+  TEST_ASSERT_EQUAL_UINT8(untouched.head(), t.head());
+  TEST_ASSERT_UINT16_WITHIN(1, 510, t.measureStep());
+}
+
+void test_corners_open_the_menu_during_the_ripple() {
+  SnakeToy t(1);
+  t.press(t.head());
+  t.wait(300);
+  t.openMenu();
+  const Frame menu = t.toy.frame();
+  TEST_ASSERT_TRUE(menu.keys[0] != OFF);
+  TEST_ASSERT_TRUE(menu.keys[1] != OFF);
+  for (uint8_t key = 2; key < KEY_COUNT; key++) {
+    TEST_ASSERT_TRUE(menu.keys[key] == OFF);
+  }
+  t.wait(2000);
+  TEST_ASSERT_TRUE(menu.keys[0] == t.toy.frame().keys[0]);
+
+  t.press(1);
+  startingDirection(t);
+  TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
 }
 
 void test_menu_opens_from_snake_and_a_new_snake_starts_afterwards() {
@@ -241,7 +453,18 @@ int main() {
   RUN_TEST(test_snake_goes_straight_on_left_or_right_equally_often_and_never_back);
   RUN_TEST(test_snake_leaves_every_edge_and_reenters_at_the_opposite_one);
   RUN_TEST(test_path_depends_only_on_the_seed);
-  RUN_TEST(test_key_presses_do_not_affect_the_snake);
+  RUN_TEST(test_catch_plays_a_rainbow_ripple_spreading_from_the_head);
+  RUN_TEST(test_new_snake_starts_at_a_random_place_after_the_ripple);
+  RUN_TEST(test_each_catch_shortens_the_step_by_15_percent_down_to_100_ms);
+  RUN_TEST(test_starting_snake_again_restores_the_starting_speed);
+  RUN_TEST(test_key_the_head_left_less_than_100_ms_ago_still_counts);
+  RUN_TEST(test_grace_period_runs_from_when_the_move_was_shown);
+  RUN_TEST(test_head_still_shown_when_its_step_is_due_can_be_caught);
+  RUN_TEST(test_grace_period_at_the_fastest_speed_covers_only_the_latest_key);
+  RUN_TEST(test_other_keys_are_not_caught);
+  RUN_TEST(test_new_snake_has_not_just_left_a_key);
+  RUN_TEST(test_presses_during_the_ripple_are_ignored);
+  RUN_TEST(test_corners_open_the_menu_during_the_ripple);
   RUN_TEST(test_menu_opens_from_snake_and_a_new_snake_starts_afterwards);
   return UNITY_END();
 }
