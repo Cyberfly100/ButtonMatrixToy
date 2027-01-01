@@ -2,10 +2,9 @@
 // checks of what those Modes show in the same way.
 #pragma once
 
-#include <algorithm>
-
 #include "HandheldToy.h"
 #include "PerceivedColor.h"
+#include "RainbowRippleCheck.h"
 #include "RunChecks.h"
 
 // What the player knows about a Panel having seen all its colors. Checks that
@@ -54,20 +53,6 @@ inline uint8_t wrongKey(const Look &look, uint8_t key, uint8_t number = 0) {
   }
 }
 
-inline uint8_t strength(const Color &color) {
-  return std::max(color.r, std::max(color.g, color.b));
-}
-
-// Checks that a Key shows this color, but maybe darker. Returns how bright it
-// is, from 0 to 1.
-inline double brightness(const Color &full, const Color &shown) {
-  const double level = static_cast<double>(strength(shown)) / strength(full);
-  TEST_ASSERT_TRUE_MESSAGE(fabs(full.r * level - shown.r) <= 1, "red");
-  TEST_ASSERT_TRUE_MESSAGE(fabs(full.g * level - shown.g) <= 1, "green");
-  TEST_ASSERT_TRUE_MESSAGE(fabs(full.b * level - shown.b) <= 1, "blue");
-  return level;
-}
-
 // Checks that two Partners, matched right now, go dark within 300 ms.
 inline void checkFadingOut(HandheldToy &t, const Look &look, uint8_t key) {
   double previous[2] = {1, 1};
@@ -84,8 +69,6 @@ inline void checkFadingOut(HandheldToy &t, const Look &look, uint8_t key) {
   assertColor(OFF, t.key(key));
   assertColor(OFF, t.key(look.partners[key]));
 }
-
-static const uint32_t RIPPLE_MS = 1000;
 
 // Empties a Panel, and returns the last Key pressed if it was full. Each number
 // gives a different order. Lets each two Keys settle, as tapping all corners at
@@ -105,35 +88,8 @@ inline uint8_t emptyPanel(HandheldToy &t, const Look &look, uint8_t order = 0) {
   return last;
 }
 
-// Whether a Key shows a rainbow color at full strength, as only a Key that is
-// neither fading nor dark does.
-inline bool isFullyLit(const Color &color) {
-  return color.r + color.g + color.b == 255;
-}
-
 // Checks the rainbow ripple up to its last moment, for a Panel that was emptied
 // right now by pressing this Key last.
 inline void checkEmptiedRipple(HandheldToy &t, const Look &look, uint8_t last) {
-  uint16_t litAt[KEY_COUNT] = {};
-  RainbowWatch seen;
-  for (uint16_t elapsed = 1; elapsed < RIPPLE_MS; elapsed++) {
-    t.wait(1);
-    for (uint8_t i = 0; i < KEY_COUNT; i++) {
-      const Color color = t.key(i);
-      if (!isFullyLit(color)) {
-        // What the ripple does not cover fades out, as after every match.
-        if (elapsed < 300 && litAt[i] == 0) {
-          brightness(look.colors[i], color);
-        } else {
-          assertColor(OFF, color);
-        }
-        continue;
-      }
-      rainbowPosition(color);
-      if (litAt[i] == 0) litAt[i] = elapsed;
-      seen.note(i, color);
-    }
-  }
-  seen.checkEveryKey();
-  checkSpreading(litAt, last);
+  checkRainbowRipple(t, last, look.colors, 300);
 }

@@ -9,9 +9,10 @@ void tearDown() {}
 
 void test_modes_keep_their_numbers_and_names() {
   const char *const expected[] = {"Fade", "Snake", "Simon",
-                                  "Spot", "Pairs", "Memory"};
-  TEST_ASSERT_GREATER_OR_EQUAL_UINT8(6, ModeList::COUNT);
-  for (uint8_t i = 0; i < 6; i++) {
+                                  "Spot", "Pairs", "Memory",
+                                  "Lights Out"};
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT8(7, ModeList::COUNT);
+  for (uint8_t i = 0; i < 7; i++) {
     TEST_ASSERT_EQUAL_STRING(expected[i], ModeList::name(i + 1));
   }
 }

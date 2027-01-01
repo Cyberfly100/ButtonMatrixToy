@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "Fade.h"
+#include "LightsOut.h"
 #include "Memory.h"
 #include "Mode.h"
 #include "Pairs.h"
@@ -19,7 +20,8 @@
   ENTRY(Simon, "Simon")   \
   ENTRY(Spot, "Spot")     \
   ENTRY(Pairs, "Pairs")   \
-  ENTRY(Memory, "Memory")
+  ENTRY(Memory, "Memory") \
+  ENTRY(LightsOut, "Lights Out")
 
 // One toy's own instances of all Modes in the list. Must outlive the Toy.
 class ModeList {
