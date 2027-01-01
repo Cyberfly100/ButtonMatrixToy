@@ -57,13 +57,18 @@ export class Holds {
 export function listenToPointers(grid, keys, holds) {
   const holder = ({ pointerId }) => `pointer ${pointerId}`;
   const letGo = (event) => holds.letGo(holder(event));
-
-  grid.addEventListener('pointerdown', (event) => {
-    const key = keys.indexOf(event.target);
-    if (key < 0 || event.button !== 0) return;
+  const press = (event) => {
+    // While the grid has captured the pointer, it is the target everywhere.
+    const key = keys.indexOf(
+      document.elementFromPoint(event.clientX, event.clientY));
+    if (key < 0) return;
     // Sends the later events here too, even from outside the page.
     grid.setPointerCapture(event.pointerId);
     holds.hold(holder(event), key);
+  };
+
+  grid.addEventListener('pointerdown', (event) => {
+    if (event.button === 0) press(event);
   });
   grid.addEventListener('pointerup', letGo);
   grid.addEventListener('pointercancel', letGo);
@@ -72,9 +77,11 @@ export function listenToPointers(grid, keys, holds) {
     // the grid.
     if (event.target === grid) letGo(event);
   });
-  // If another mouse button is still down, there is no pointerup.
+  // While another mouse button is down, the left one only causes a pointermove.
+  // Its `button` is 0 then, but -1 if the pointer really just moved.
   grid.addEventListener('pointermove', (event) => {
     if (!(event.buttons & 1)) letGo(event);
+    else if (event.button === 0) press(event);
   });
   // It would take the pointer away while it holds a Key.
   grid.addEventListener('contextmenu', (event) => event.preventDefault());
