@@ -6,8 +6,8 @@
 
 // The straight-line distance between two Keys, not going over the edges.
 inline float distance(uint8_t a, uint8_t b) {
-  const int rows = a / SIDE - b / SIDE;
-  const int columns = a % SIDE - b % SIDE;
+  const int rows = a / KEYS_PER_SIDE - b / KEYS_PER_SIDE;
+  const int columns = a % KEYS_PER_SIDE - b % KEYS_PER_SIDE;
   return sqrtf(rows * rows + columns * columns);
 }
 

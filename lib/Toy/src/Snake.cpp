@@ -25,11 +25,13 @@ static Color rippleColor(float behind) {
 
 // The next Key in a direction, re-entering at the opposite edge.
 static uint8_t neighbor(uint8_t key, uint8_t direction) {
-  static const uint8_t ROW_STEP[DIRECTIONS] = {SIDE - 1, 0, 1, 0};
-  static const uint8_t COLUMN_STEP[DIRECTIONS] = {0, 1, 0, SIDE - 1};
-  const uint8_t row = (key / SIDE + ROW_STEP[direction]) % SIDE;
-  const uint8_t column = (key % SIDE + COLUMN_STEP[direction]) % SIDE;
-  return row * SIDE + column;
+  static const uint8_t ROW_STEP[DIRECTIONS] = {KEYS_PER_SIDE - 1, 0, 1, 0};
+  static const uint8_t COLUMN_STEP[DIRECTIONS] = {0, 1, 0, KEYS_PER_SIDE - 1};
+  const uint8_t row =
+      (key / KEYS_PER_SIDE + ROW_STEP[direction]) % KEYS_PER_SIDE;
+  const uint8_t column =
+      (key % KEYS_PER_SIDE + COLUMN_STEP[direction]) % KEYS_PER_SIDE;
+  return row * KEYS_PER_SIDE + column;
 }
 
 void Snake::start(ModeContext &context) {

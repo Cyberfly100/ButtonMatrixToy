@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 static const uint8_t KEY_COUNT = 16;
-static const uint8_t SIDE = 4;  // Keys per row and per column
+static const uint8_t KEYS_PER_SIDE = 4;
 
 struct Color {
   uint8_t r;
