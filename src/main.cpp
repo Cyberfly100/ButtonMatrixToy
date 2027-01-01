@@ -14,6 +14,8 @@ static const uint8_t INTERRUPT_PIN = 10;
 static Fade fade;
 static Mode *const MODES[] = {&fade};
 static const uint8_t MODE_COUNT = sizeof(MODES) / sizeof(MODES[0]);
+static_assert(sizeof(MODES) / sizeof(MODES[0]) <= KEY_COUNT,
+              "The Menu has one Key per Mode, so there can be at most 16");
 
 static Adafruit_NeoTrellis trellis;
 
