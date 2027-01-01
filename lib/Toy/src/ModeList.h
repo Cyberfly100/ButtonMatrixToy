@@ -7,6 +7,7 @@
 #include "Memory.h"
 #include "Mode.h"
 #include "Pairs.h"
+#include "Ripples.h"
 #include "Simon.h"
 #include "Snake.h"
 #include "Spot.h"
@@ -14,14 +15,15 @@
 
 // The ordered list of Modes, each with its name for display. To add one, include
 // its header and add it at the end, so that the others keep their numbers.
-#define MODE_LIST(ENTRY)  \
-  ENTRY(Fade, "Fade")     \
-  ENTRY(Snake, "Snake")   \
-  ENTRY(Simon, "Simon")   \
-  ENTRY(Spot, "Spot")     \
-  ENTRY(Pairs, "Pairs")   \
-  ENTRY(Memory, "Memory") \
-  ENTRY(LightsOut, "Lights Out")
+#define MODE_LIST(ENTRY)         \
+  ENTRY(Fade, "Fade")            \
+  ENTRY(Snake, "Snake")          \
+  ENTRY(Simon, "Simon")          \
+  ENTRY(Spot, "Spot")            \
+  ENTRY(Pairs, "Pairs")          \
+  ENTRY(Memory, "Memory")        \
+  ENTRY(LightsOut, "Lights Out") \
+  ENTRY(Ripples, "Ripples")
 
 // One toy's own instances of all Modes in the list. Must outlive the Toy.
 class ModeList {
