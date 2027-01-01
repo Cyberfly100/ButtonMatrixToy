@@ -93,9 +93,8 @@ struct MemoryToy : HandheldToy {
     settle();  // the press, and then the release
     settle();
   }
-  // Waits for the gap at the end of Playback to be over, and then repeats it.
+  // Repeats a Sequence of which Playback has just ended.
   void recall(const Keys &sequence) {
-    wait(120);
     for (uint8_t correct : sequence) pressCorrectly(correct);
   }
   // Waits while checking that every Key stays dark.
@@ -143,7 +142,7 @@ static uint8_t checkNewRun(MemoryToy &t) {
   const uint32_t litAt = t.now;
   const Keys seen = t.watch(1);
   TEST_ASSERT_UINT32_WITHIN(3, 480, t.now - litAt);  // at the first speed
-  t.waitInTheDark(700);  // the gap and Recall, so there is no second Key
+  t.waitInTheDark(700);  // in Recall, so there is no second Key
   return seen[0];
 }
 
@@ -156,7 +155,6 @@ static void playToScore(MemoryToy &t, uint8_t score) {
     t.recall(t.watch(length));
   }
   const uint8_t first = t.watch(score + 1)[0];
-  t.wait(120);
   t.tap(otherKey(first));
   t.wait(MISTAKE_DISPLAY_MS);
 }
@@ -185,7 +183,6 @@ static const uint32_t CELEBRATION_MS = 3000;
 static uint8_t playToTheEnd(MemoryToy &t) {
   for (uint8_t length = 1; length < 32; length++) t.recall(t.watch(length));
   const Keys sequence = t.watch(32);
-  t.wait(120);
   for (uint8_t i = 0; i < 31; i++) t.pressCorrectly(sequence[i]);
   t.wait(300);
   t.tap(sequence[31]);
@@ -255,7 +252,7 @@ void test_key_fades_in_and_out_in_its_color_for_80_percent_of_the_step() {
       previous = sum;
     }
     again.wait(1);
-    again.waitInTheDark(1000);  // the gap, and then Recall
+    again.waitInTheDark(1000);  // in Recall
   }
 }
 
@@ -275,18 +272,30 @@ void test_sequence_keeps_its_keys_and_grows_by_one_up_to_32() {
   }
 }
 
-void test_presses_count_as_soon_as_the_last_step_is_over() {
+// Goes through every speed, including the fastest.
+void test_presses_count_as_soon_as_the_last_key_is_dark_but_not_before() {
   MemoryToy t(1);
-  const uint8_t key = t.watch(1)[0];
-  t.wait(1600 - t.now);
-  t.press(key);
-  assertColor(GRADIENT[key], t.key(key));
+  MemoryToy ahead(1);  // shows when the last Key goes dark
+  for (uint8_t length = 1; length <= 32; length++) {
+    const Keys sequence = ahead.watch(length);
+    t.wait(ahead.now - t.now - 1);
+    TEST_ASSERT_EQUAL_UINT8(sequence.back(), t.litKey());
+    t.tap(otherKey(sequence[0]));
+    TEST_ASSERT_EQUAL_UINT8(sequence.back(), t.litKey());
+    t.wait(1);
+    TEST_ASSERT_TRUE(t.isDark());
+    for (uint8_t correct : sequence) {
+      t.pressCorrectly(correct);
+      ahead.pressCorrectly(correct);
+    }
+  }
 }
 
 void test_presses_count_before_an_update_has_shown_the_end_of_playback() {
+  const uint8_t key = MemoryToy(1).watch(1)[0];
   MemoryToy t(1);
-  const uint8_t key = t.watch(1)[0];
-  t.wait(1599 - t.now);
+  t.wait(1479);
+  TEST_ASSERT_EQUAL_UINT8(key, t.litKey());
   t.now++;
   t.press(key);
   assertColor(GRADIENT[key], t.key(key));
@@ -316,7 +325,6 @@ void test_completed_sequence_plays_a_green_ripple_from_the_last_key() {
     MemoryToy t(seed, 0xFFFFF900u);  // the clock wraps during the ripple
     const uint8_t last = t.watch(1)[0];
     completed[last] = true;
-    t.wait(120);
     t.tap(last);
     assertColor(GRADIENT[last], t.key(last));
     TEST_ASSERT_EQUAL_UINT8(last, t.litKey());
@@ -344,7 +352,6 @@ void test_completed_sequence_plays_a_green_ripple_from_the_last_key() {
 void test_next_playback_starts_half_a_second_after_the_ripple() {
   MemoryToy t(1);
   const uint8_t key = t.watch(1)[0];
-  t.wait(120);
   t.tap(key);
   t.wait(480);
   TEST_ASSERT_FALSE(t.isDark());
@@ -397,7 +404,6 @@ void test_mistake_at_the_first_key_flashes_red_and_blinks_the_correct_key() {
   for (uint32_t seed = 0; seed < 50; seed++) {
     MemoryToy t(seed);
     const uint8_t key = t.watch(1)[0];
-    t.wait(120);
     t.tap(otherKey(key));
     checkMistakeDisplay(t, key);
   }
@@ -408,7 +414,6 @@ void test_mistake_later_in_the_sequence_blinks_the_key_that_was_due() {
     MemoryToy t(seed);
     for (uint8_t length = 1; length <= 4; length++) t.recall(t.watch(length));
     const Keys sequence = t.watch(5);
-    t.wait(120);
     for (uint8_t i = 0; i < 3; i++) t.pressCorrectly(sequence[i]);
     t.tap(otherKey(sequence[3]));
     checkMistakeDisplay(t, sequence[3]);
@@ -449,7 +454,6 @@ void test_every_key_is_about_equally_likely_to_start_a_run() {
   for (uint16_t run = 0; run < 1600; run++) {
     const uint8_t key = t.watch(1)[0];
     counts[key]++;
-    t.wait(120);
     t.tap(otherKey(key));
     t.wait(MISTAKE_DISPLAY_MS);
     t.tap(key);
@@ -540,7 +544,6 @@ void test_new_run_has_a_new_sequence() {
     const Keys sequence = t.watch(4);
     if (sequence != previous) different++;
     previous = sequence;
-    t.wait(120);
     t.tap(otherKey(sequence[0]));
     t.wait(MISTAKE_DISPLAY_MS);
     t.tap(0);
@@ -563,7 +566,6 @@ void test_pressed_key_fades_quickly_without_getting_brighter() {
   MemoryToy t(1);
   t.recall(t.watch(1));
   const uint8_t key = t.watch(2)[0];
-  t.wait(120);
   t.tap(key);
   uint16_t previous = 255;
   for (uint16_t elapsed = 1; elapsed < 300; elapsed++) {
@@ -583,7 +585,6 @@ void test_next_key_can_be_pressed_while_the_previous_one_fades() {
     MemoryToy t(seed);
     for (uint8_t length = 1; length <= 2; length++) t.recall(t.watch(length));
     const Keys sequence = t.watch(3);
-    t.wait(120);
     t.tap(sequence[0]);
     t.wait(100);
     const Color faded = t.key(sequence[0]);
@@ -628,14 +629,15 @@ static void checkPressesIgnored(MemoryToy &t, MemoryToy &untouched,
 void test_presses_during_pauses_ripple_and_playback_are_ignored() {
   MemoryToy t(1);
   MemoryToy untouched(1);
-  checkPressesIgnored(t, untouched, 1000 + 599);
+  checkPressesIgnored(t, untouched, 1000 + 479);
   MemoryToy other(1);
   const Keys first = other.watch(1);
   for (MemoryToy *toy : {&t, &untouched}) {
     toy->wait(100);
     toy->tap(first[0]);
   }
-  checkPressesIgnored(t, untouched, 500 + 500 + 2 * 570 - 1);
+  checkPressesIgnored(t, untouched, 500 + 500 + 570 + 456 - 1);
+  t.settle();
 
   other.recall(first);
   t.recall(other.watch(2));
@@ -647,7 +649,6 @@ void test_presses_during_the_mistake_display_are_ignored() {
   MemoryToy untouched(1);
   for (MemoryToy *toy : {&t, &untouched}) {
     const uint8_t key = toy->watch(1)[0];
-    toy->wait(120);
     toy->tap(otherKey(key));
   }
   // Not up to its very end, as the last presses take effect after settling.
@@ -702,7 +703,6 @@ void test_corners_open_the_menu_in_every_phase_and_memory_starts_afresh() {
   t.tap(2);
   t.recall(t.watch(1));
   const Keys sequence = t.watch(2);
-  t.wait(120);
   t.pressCorrectly(sequence[0]);  // in the middle of Recall
   checkMenuAndNewRun(t);
 
@@ -730,7 +730,6 @@ void test_corners_open_the_menu_in_every_phase_and_memory_starts_afresh() {
   t.openMenu();
   t.tap(2);
   const uint8_t key = t.watch(1)[0];
-  t.wait(120);
   t.tap(otherKey(key));
   t.wait(600);  // in the Mistake display
   TEST_ASSERT_EQUAL_UINT8(key, t.litKey());
@@ -761,7 +760,7 @@ int main() {
   RUN_TEST(test_first_key_lights_after_a_dark_pause_of_one_second);
   RUN_TEST(test_key_fades_in_and_out_in_its_color_for_80_percent_of_the_step);
   RUN_TEST(test_sequence_keeps_its_keys_and_grows_by_one_up_to_32);
-  RUN_TEST(test_presses_count_as_soon_as_the_last_step_is_over);
+  RUN_TEST(test_presses_count_as_soon_as_the_last_key_is_dark_but_not_before);
   RUN_TEST(test_presses_count_before_an_update_has_shown_the_end_of_playback);
   RUN_TEST(test_completed_sequence_plays_a_green_ripple_from_the_last_key);
   RUN_TEST(test_next_playback_starts_half_a_second_after_the_ripple);

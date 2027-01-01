@@ -8,7 +8,8 @@ class Memory : public Mode {
  public:
   static const uint8_t LONGEST_SEQUENCE = 32;
   static const uint32_t OPENING_PAUSE_MS = 1000;
-  // A step is the time Playback takes per Key, including the dark gap.
+  // A step is the time Playback takes per Key, including the dark gap. Recall
+  // begins without waiting for the gap of the last one.
   static const uint32_t STARTING_STEP_MS = 600;
   static const uint32_t MINIMUM_STEP_MS = 250;
   static const uint32_t SPEED_UP_PERCENT = 5;  // off the step, per added Key
@@ -54,6 +55,8 @@ class Memory : public Mode {
   // Whether the phase only ends by a Key press.
   bool isUntimed() const;
   uint32_t phaseDuration() const;
+  // How long a Key is lit in each step of Playback.
+  uint32_t litMs() const;
   // Moves on from every phase whose time is over.
   void endTimedPhases(ModeContext &context);
   void startNextPhase(ModeContext &context);

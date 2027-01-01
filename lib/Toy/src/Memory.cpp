@@ -88,7 +88,7 @@ uint32_t Memory::phaseDuration() const {
     case Phase::OPENING_PAUSE:
       return OPENING_PAUSE_MS;
     case Phase::PLAYBACK:
-      return length_ * stepMs_;
+      return (length_ - 1) * stepMs_ + litMs();  // without the last gap
     case Phase::RIPPLE:
       return RIPPLE_MS;
     case Phase::COMPLETED_PAUSE:
@@ -101,6 +101,8 @@ uint32_t Memory::phaseDuration() const {
       return 0;  // not timed
   }
 }
+
+uint32_t Memory::litMs() const { return stepMs_ * LIT_PERCENT / 100; }
 
 void Memory::endTimedPhases(ModeContext &context) {
   while (!isUntimed()) {
@@ -173,9 +175,9 @@ void Memory::draw(ModeContext &context) {
 
 void Memory::drawPlayback(ModeContext &context) const {
   const uint32_t elapsed = context.now - phaseStartedAt_;
-  const float litMs = stepMs_ * LIT_PERCENT / 100.0f;
-  const float progress = (elapsed % stepMs_) / litMs;
-  if (progress >= 1) return;
+  const uint32_t stepElapsed = elapsed % stepMs_;
+  if (stepElapsed >= litMs()) return;
+  const float progress = static_cast<float>(stepElapsed) / litMs();
   const uint8_t key = sequence_[elapsed / stepMs_];
   context.frame.keys[key] = scaled(keyColor(key), sinf(progress * HALF_TURN));
 }
