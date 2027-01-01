@@ -9,7 +9,9 @@ static uint16_t cornerBit(uint8_t key) { return (1u << key) & ALL_CORNERS; }
 Toy::Toy(Mode *const *modes, uint8_t modeCount, uint32_t seed)
     : modes_(modes), modeCount_(modeCount), random_(seed) {}
 
-void Toy::start(uint32_t now) {
+void Toy::start(uint32_t now, uint8_t savedMode) {
+  const bool exists = savedMode != NO_MODE && savedMode <= modeCount_;
+  current_ = exists ? savedMode - 1 : 0;
   cornersDown_ = 0;
   startCurrentMode(now);
 }
@@ -53,6 +55,12 @@ void Toy::update(uint32_t now) {
   modes_[current_]->update(context);
 }
 
+uint8_t Toy::takeSaveRequest() {
+  const uint8_t number = saveRequest_;
+  saveRequest_ = NO_MODE;
+  return number;
+}
+
 void Toy::startCurrentMode(uint32_t now) {
   menu_ = Menu::CLOSED;
   frame_.clear();
@@ -71,6 +79,7 @@ void Toy::openMenu() {
 
 void Toy::chooseMode(uint8_t key, uint32_t now) {
   if (key >= modeCount_) return;
+  if (key != current_) saveRequest_ = key + 1;
   current_ = key;
   startCurrentMode(now);
 }

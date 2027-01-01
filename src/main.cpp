@@ -1,11 +1,13 @@
-// The hardware layer: passes Key events and the time to the Toy, and shows its
-// frame on the lights.
+// The hardware layer: passes Key events and the time to the Toy, shows its frame
+// on the lights, and keeps the chosen Mode through power loss.
 
 #include <Adafruit_NeoTrellis.h>
 #include <Arduino.h>
 
 #include <Fade.h>
 #include <Toy.h>
+
+#include "ModeStorage.h"
 
 static const uint8_t BRIGHTNESS = 255;  // 255 is full
 static const uint8_t INTERRUPT_PIN = 10;
@@ -80,7 +82,7 @@ void setup() {
     trellis.registerCallback(i, onKeyEvent);
   }
 
-  toy().start(millis());
+  toy().start(millis(), loadMode());
   // The lights may still show something from before a reset.
   showFrame(toy().frame(), true);
 }
@@ -89,4 +91,8 @@ void loop() {
   if (digitalRead(INTERRUPT_PIN) == LOW) trellis.read(false);
   toy().update(millis());
   showFrame(toy().frame());
+
+  // After the lights, as this can take a fifth of a second.
+  const uint8_t modeToSave = toy().takeSaveRequest();
+  if (modeToSave != Toy::NO_MODE) saveMode(modeToSave);
 }
