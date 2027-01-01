@@ -284,6 +284,45 @@ void test_run_counts_if_the_menu_opens_before_the_score_screen() {
   }
 }
 
+// The fourth corner opens the Menu and is itself the Mistake, as the others
+// were pressed while the Mode ignored it.
+static void holdAllCornersBut(uint8_t corner, HandheldToy &t) {
+  for (uint8_t other : CORNERS) {
+    if (other != corner) t.press(other);
+  }
+}
+
+static void checkMenuOpenedWithScore3(uint8_t mode, HandheldToy &t) {
+  TEST_ASSERT_TRUE(t.showsMenu());
+  assertOnlyBestScore(mode, 3, takeOnlySaveRequest(t));
+}
+
+void test_run_counts_if_the_press_that_opens_the_menu_ends_it() {
+  uint8_t checked = 0;
+  for (uint8_t corner : CORNERS) {
+    SimonToy simon(1, 0, 0);
+    for (uint8_t length = 1; length <= 3; length++) {
+      simon.recall(simon.watch(length));
+    }
+    holdAllCornersBut(corner, simon);
+    if (simon.watch(4)[0] != corner) {
+      simon.press(corner);
+      checkMenuOpenedWithScore3(3, simon);
+      checked++;
+    }
+
+    SpotToy spot(1, 0, 0);
+    for (uint8_t i = 0; i < 3; i++) find(spot, watch(spot));
+    holdAllCornersBut(corner, spot);
+    if (watch(spot).key != corner) {
+      spot.press(corner);
+      checkMenuOpenedWithScore3(4, spot);
+      checked++;
+    }
+  }
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT8(6, checked);
+}
+
 // In each Mode after scoring some points, at a moment when the corners do not
 // make a Mistake.
 static void playUnfinishedRun(SimonToy &t) {
@@ -388,6 +427,7 @@ int main() {
       test_new_best_score_is_saved_once_when_the_score_screen_is_due);
   RUN_IN_EVERY_MODE(test_other_scores_are_not_saved);
   RUN_IN_EVERY_MODE(test_run_counts_if_the_menu_opens_before_the_score_screen);
+  RUN_TEST(test_run_counts_if_the_press_that_opens_the_menu_ends_it);
   RUN_IN_EVERY_MODE(test_unfinished_run_does_not_count);
   RUN_IN_EVERY_MODE(
       test_press_before_an_update_has_shown_the_score_screen_still_saves);
