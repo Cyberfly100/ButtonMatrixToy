@@ -1,0 +1,58 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #0b0b0d;
+}
+
+main {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+#grid {
+  box-sizing: border-box;
+  width: min(100%, 28rem);
+  aspect-ratio: 1;
+  padding: 5%;
+  display: grid;
+  grid-template: repeat(4, 1fr) / repeat(4, 1fr);
+  gap: 5%;
+  border-radius: 8%;
+  background: #050506;
+  user-select: none;
+}
+
+/* lights.js sets the colors of a Key's surface and of the glow around it. */
+.key {
+  border: 1px solid #3c3c42;
+  border-radius: 18%;
+  background:
+    radial-gradient(circle, var(--glow, transparent), transparent 75%),
+    var(--surface, transparent);
+  box-shadow: 0 0 1.5rem var(--glow, transparent);
+  cursor: pointer;
+}
+
+#menu {
+  padding: 0.6rem 2rem;
+  border: 1px solid #3c3c42;
+  border-radius: 0.6rem;
+  background: #1a1a1e;
+  color: #d8d8dc;
+  font: inherit;
+  cursor: pointer;
+}
+
+#menu:hover {
+  background: #26262b;
+}
