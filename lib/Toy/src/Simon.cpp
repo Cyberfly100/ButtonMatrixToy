@@ -1,4 +1,4 @@
-#include "Memory.h"
+#include "Simon.h"
 
 #include <math.h>
 
@@ -7,7 +7,7 @@
 #include "Ripple.h"
 #include "Speed.h"
 
-static const Color MISTAKE_COLOR = {Memory::MISTAKE_FLASH_BRIGHTNESS, 0, 0};
+static const Color MISTAKE_COLOR = {Simon::MISTAKE_FLASH_BRIGHTNESS, 0, 0};
 
 // How many Keys wide the ring of the ripple is.
 static const float RIPPLE_WIDTH = 2.5f;
@@ -38,9 +38,9 @@ static Color combined(const Color &a, const Color &b) {
   return {a.r > b.r ? a.r : b.r, a.g > b.g ? a.g : b.g, a.b > b.b ? a.b : b.b};
 }
 
-void Memory::start(ModeContext &context) { startRun(context); }
+void Simon::start(ModeContext &context) { startRun(context); }
 
-void Memory::startRun(ModeContext &context) {
+void Simon::startRun(ModeContext &context) {
   phase_ = Phase::OPENING_PAUSE;
   phaseStartedAt_ = context.now;
   length_ = 0;
@@ -50,12 +50,12 @@ void Memory::startRun(ModeContext &context) {
   presses_.clear();
 }
 
-void Memory::update(ModeContext &context) {
+void Simon::update(ModeContext &context) {
   endTimedPhases(context);
   draw(context);
 }
 
-void Memory::keyPressed(uint8_t key, ModeContext &context) {
+void Simon::keyPressed(uint8_t key, ModeContext &context) {
   endTimedPhases(context);
   if (phase_ == Phase::RECALL) {
     recall(key, context);
@@ -65,7 +65,7 @@ void Memory::keyPressed(uint8_t key, ModeContext &context) {
   draw(context);
 }
 
-void Memory::recall(uint8_t key, ModeContext &context) {
+void Simon::recall(uint8_t key, ModeContext &context) {
   if (key != sequence_[recalled_]) {
     phase_ = Phase::MISTAKE;
     phaseStartedAt_ = context.now;
@@ -79,14 +79,14 @@ void Memory::recall(uint8_t key, ModeContext &context) {
   phaseStartedAt_ = context.now;
 }
 
-uint32_t Memory::litMs() const { return stepMs_ * LIT_PERCENT / 100; }
+uint32_t Simon::litMs() const { return stepMs_ * LIT_PERCENT / 100; }
 
-void Memory::endTimedPhases(ModeContext &context) {
+void Simon::endTimedPhases(ModeContext &context) {
   while (endPhaseIfOver(context)) {
   }
 }
 
-bool Memory::endPhaseIfOver(ModeContext &context) {
+bool Simon::endPhaseIfOver(ModeContext &context) {
   // Without a default, so that the compiler warns about a missing phase.
   switch (phase_) {
     case Phase::OPENING_PAUSE:
@@ -118,7 +118,7 @@ bool Memory::endPhaseIfOver(ModeContext &context) {
   return false;
 }
 
-bool Memory::moveOnAfter(uint32_t duration, Phase next, uint32_t now) {
+bool Simon::moveOnAfter(uint32_t duration, Phase next, uint32_t now) {
   if (now - phaseStartedAt_ < duration) return false;
   // Counted from when the phase was due to end, so that late updates do not
   // add up.
@@ -128,7 +128,7 @@ bool Memory::moveOnAfter(uint32_t duration, Phase next, uint32_t now) {
 }
 
 // Adds a random Key, but never the same one three times in a row.
-void Memory::addKey(RandomSource &random) {
+void Simon::addKey(RandomSource &random) {
   const bool repeated =
       length_ >= 2 && sequence_[length_ - 1] == sequence_[length_ - 2];
   uint8_t key = random.below(repeated ? KEY_COUNT - 1 : KEY_COUNT);
@@ -138,11 +138,11 @@ void Memory::addKey(RandomSource &random) {
   length_++;
 }
 
-void Memory::speedUp() {
+void Simon::speedUp() {
   stepMs_ = shortenedStep(stepMs_, SPEED_UP_PERCENT, MINIMUM_STEP_MS);
 }
 
-void Memory::draw(ModeContext &context) {
+void Simon::draw(ModeContext &context) {
   context.frame.clear();
   if (phase_ == Phase::PLAYBACK) {
     drawPlayback(context);
@@ -157,7 +157,7 @@ void Memory::draw(ModeContext &context) {
   }
 }
 
-void Memory::drawPlayback(ModeContext &context) const {
+void Simon::drawPlayback(ModeContext &context) const {
   const uint32_t elapsed = context.now - phaseStartedAt_;
   const uint32_t stepElapsed = elapsed % stepMs_;
   if (stepElapsed >= litMs()) return;
@@ -166,14 +166,14 @@ void Memory::drawPlayback(ModeContext &context) const {
   context.frame.keys[key] = scaled(keyColor(key), sinf(progress * HALF_TURN));
 }
 
-void Memory::drawRipple(ModeContext &context) const {
+void Simon::drawRipple(ModeContext &context) const {
   const float progress =
       static_cast<float>(context.now - phaseStartedAt_) / RIPPLE_MS;
   drawRing(context.frame, sequence_[length_ - 1], progress, RIPPLE_WIDTH,
            rippleColor);
 }
 
-void Memory::drawCelebration(ModeContext &context) const {
+void Simon::drawCelebration(ModeContext &context) const {
   const float progress =
       static_cast<float>(context.now - phaseStartedAt_) / CELEBRATION_MS;
   drawRing(context.frame, sequence_[length_ - 1], progress, CELEBRATION_WIDTH,
@@ -181,7 +181,7 @@ void Memory::drawCelebration(ModeContext &context) const {
 }
 
 // Adds the fading Keys to what is already drawn.
-void Memory::drawPresses(ModeContext &context) {
+void Simon::drawPresses(ModeContext &context) {
   static_assert(PRESS_FADE_MS <= RIPPLE_MS + COMPLETED_PAUSE_MS,
                 "Playback would cut the last press short");
   static_assert(PRESS_FADE_MS <= CELEBRATION_MS,
@@ -192,7 +192,7 @@ void Memory::drawPresses(ModeContext &context) {
   }
 }
 
-void Memory::drawMistake(ModeContext &context) const {
+void Simon::drawMistake(ModeContext &context) const {
   const uint32_t elapsed = context.now - phaseStartedAt_;
   if (elapsed < MISTAKE_FLASH_MS) {
     // Dark at its end, so that the correct Key stands out from it.
@@ -205,7 +205,7 @@ void Memory::drawMistake(ModeContext &context) const {
   }
 }
 
-void Memory::drawScore(ModeContext &context) const {
+void Simon::drawScore(ModeContext &context) const {
   static_assert(LONGEST_SEQUENCE <= 2 * KEY_COUNT,
                 "The score would not fit on the Keys");
   if (score_ > KEY_COUNT) {

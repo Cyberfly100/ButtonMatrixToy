@@ -3,9 +3,8 @@
 #include "KeyFades.h"
 #include "Mode.h"
 
-// The toy plays back a growing Sequence of Keys, and the player repeats it from
-// memory.
-class Memory : public Mode {
+// The toy plays back a growing Sequence of Keys, and the player repeats it.
+class Simon : public Mode {
  public:
   static const uint8_t LONGEST_SEQUENCE = 32;
   static const uint32_t OPENING_PAUSE_MS = 1000;

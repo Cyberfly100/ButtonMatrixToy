@@ -5,7 +5,7 @@
 #include <Arduino.h>
 
 #include <Fade.h>
-#include <Memory.h>
+#include <Simon.h>
 #include <Snake.h>
 #include <Toy.h>
 
@@ -17,8 +17,8 @@ static const uint8_t INTERRUPT_PIN = 10;
 // The ordered list of Modes. To add one, add it here.
 static Fade fade;
 static Snake snake;
-static Memory memory;
-static Mode *const MODES[] = {&fade, &snake, &memory};
+static Simon simon;
+static Mode *const MODES[] = {&fade, &snake, &simon};
 static const uint8_t MODE_COUNT = sizeof(MODES) / sizeof(MODES[0]);
 static_assert(sizeof(MODES) / sizeof(MODES[0]) <= KEY_COUNT,
               "The Menu has one Key per Mode, so there can be at most 16");
