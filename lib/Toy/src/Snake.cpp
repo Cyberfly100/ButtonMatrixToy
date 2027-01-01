@@ -20,16 +20,25 @@ static const uint8_t SIDE = 4;  // Keys per row and per column
 static const uint8_t DIRECTIONS = 4;
 static const uint8_t BACK = 2;
 
-// The next Key in a direction, re-entering at the opposite edge.
+static const uint8_t OUTSIDE = KEY_COUNT;  // stands for beyond the edges
+
+// The next Key in a direction, or OUTSIDE.
 static uint8_t neighbor(uint8_t key, uint8_t direction) {
-  static const uint8_t ROW_STEP[DIRECTIONS] = {SIDE - 1, 0, 1, 0};
-  static const uint8_t COLUMN_STEP[DIRECTIONS] = {0, 1, 0, SIDE - 1};
-  const uint8_t row = (key / SIDE + ROW_STEP[direction]) % SIDE;
-  const uint8_t column = (key % SIDE + COLUMN_STEP[direction]) % SIDE;
-  return row * SIDE + column;
+  const uint8_t row = key / SIDE;
+  const uint8_t column = key % SIDE;
+  switch (direction) {
+    case 0:
+      return row > 0 ? key - SIDE : OUTSIDE;
+    case 1:
+      return column < SIDE - 1 ? key + 1 : OUTSIDE;
+    case 2:
+      return row < SIDE - 1 ? key + SIDE : OUTSIDE;
+    default:
+      return column > 0 ? key - 1 : OUTSIDE;
+  }
 }
 
-// The straight-line distance between two Keys, not going over the edges.
+// The straight-line distance between two Keys.
 static float distance(uint8_t a, uint8_t b) {
   const int rows = a / SIDE - b / SIDE;
   const int columns = a % SIDE - b % SIDE;
@@ -47,13 +56,24 @@ void Snake::place(ModeContext &context) {
   rippling_ = false;
   flash_ = Flash::NONE;
   leftKey_ = NO_KEY;
-  const uint8_t direction = context.random.below(DIRECTIONS);
-  keys_[0] = context.random.below(KEY_COUNT);
-  for (uint8_t i = 1; i < LENGTH; i++) {
-    keys_[i] = neighbor(keys_[i - 1], (direction + BACK) % DIRECTIONS);
-  }
+  // Half of all places have room for the Body, so this takes two tries or so.
+  uint8_t head, direction;
+  do {
+    head = context.random.below(KEY_COUNT);
+    direction = context.random.below(DIRECTIONS);
+  } while (!layOut(head, direction));
   steppedAt_ = context.now;
   draw(context.frame);
+}
+
+// Puts the Body in a straight line behind the Head. Returns whether it fits.
+bool Snake::layOut(uint8_t head, uint8_t direction) {
+  keys_[0] = head;
+  for (uint8_t i = 1; i < LENGTH; i++) {
+    keys_[i] = neighbor(keys_[i - 1], (direction + BACK) % DIRECTIONS);
+    if (keys_[i] == OUTSIDE) return false;
+  }
+  return true;
 }
 
 void Snake::update(ModeContext &context) {
@@ -151,17 +171,18 @@ void Snake::drawRipple(ModeContext &context) const {
 }
 
 void Snake::step(RandomSource &random) {
-  // Longer Snakes could start on top of themselves or get stuck.
-  static_assert(LENGTH >= 2 && LENGTH <= 4, "The Snake has 2 to 4 Keys");
+  // Longer Snakes could get stuck in a corner.
+  static_assert(LENGTH >= 2 && LENGTH <= 3, "The Snake has 2 or 3 Keys");
 
   uint8_t free[DIRECTIONS];
   uint8_t freeCount = 0;
   for (uint8_t direction = 0; direction < DIRECTIONS; direction++) {
     // Never back, which is always occupied by the Body.
-    if (!occupies(neighbor(keys_[0], direction))) free[freeCount++] = direction;
+    const uint8_t key = neighbor(keys_[0], direction);
+    if (key != OUTSIDE && !occupies(key)) free[freeCount++] = key;
   }
 
-  const uint8_t next = neighbor(keys_[0], free[random.below(freeCount)]);
+  const uint8_t next = free[random.below(freeCount)];
   for (uint8_t i = LENGTH - 1; i > 0; i--) keys_[i] = keys_[i - 1];
   keys_[0] = next;
 }
