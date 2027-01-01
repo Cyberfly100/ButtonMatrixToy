@@ -149,3 +149,28 @@ _Avoid_: Bomb, decoy
 **Escape**:
 A Mole going dark before it was pressed.
 _Avoid_: Miss, which belongs to Snake
+
+## Duel
+
+**Duel**:
+The Mode in which two players, each with one half of the grid, compete to react first.
+
+**Contest**:
+A whole game of Duel, from both players being ready until one of them has enough points.
+_Avoid_: Run, which is a single player's attempt; match, round
+
+**Bout**:
+One race within a Contest to press first after the Signal. It brings one player a point, or ends in a tie.
+_Avoid_: Round, turn, match
+
+**Signal**:
+The whole grid turning green, which tells both players to press.
+_Avoid_: Target, which belongs to Spot
+
+**Fake**:
+The whole grid briefly showing another color before the Signal, to provoke a False Start.
+_Avoid_: Trap, which belongs to Whack
+
+**False Start**:
+A press before the Signal. It gives the point to the other player.
+_Avoid_: Mistake, which ends a Run
