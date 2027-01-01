@@ -35,3 +35,29 @@ _Avoid_: Hit, win, success
 **Miss**:
 A press of any Key the Head does not currently occupy.
 _Avoid_: Fail, error
+
+## Memory
+
+**Memory**:
+The Mode in which the player repeats an ever-longer Sequence from memory.
+_Avoid_: Simon, memory game
+
+**Sequence**:
+The ordered list of Keys the player must repeat. It grows by one Key at its end each time it is repeated correctly, and the same Key may occur more than once.
+_Avoid_: Pattern, order
+
+**Playback**:
+The toy showing the whole Sequence, one Key at a time.
+_Avoid_: Demo, preview
+
+**Recall**:
+The player's turn to press the Keys of the Sequence in order.
+_Avoid_: Input phase, answer
+
+**Mistake**:
+A press during Recall of any Key other than the next one in the Sequence. It ends the Run.
+_Avoid_: Miss, fail, error
+
+**Run**:
+One attempt at Memory, from a Sequence of one Key until a Mistake or the longest possible Sequence is completed.
+_Avoid_: Game, round, try
