@@ -4,10 +4,38 @@
 
 #include "Brightness.h"
 #include "Rainbow.h"
+#include "Ripple.h"
 
 static const Color MISTAKE_COLOR = {Memory::MISTAKE_FLASH_BRIGHTNESS, 0, 0};
 
+// How many Keys wide the ring of the ripple is.
+static const float RIPPLE_WIDTH = 2.5f;
+
+// The celebration is a ring wide enough to fill the grid for a while, holding
+// several rainbows. Even then it draws no more than a full grid in rainbow
+// colors, as each of them is only as bright as a single full channel.
+static const float CELEBRATION_WIDTH = 10.0f;
+static const uint8_t CELEBRATION_RAINBOWS = 4;
+// How sharply the ring of the celebration starts and ends; higher is sharper.
+static const float CELEBRATION_EDGE = 4.0f;
+
 static const float HALF_TURN = 3.14159265f;  // in radians
+
+// The ring of the ripple is brightest in its middle.
+static Color rippleColor(float behind) {
+  return scaled({0, 255, 0}, sinf(behind * HALF_TURN));
+}
+
+static Color celebrationColor(float behind) {
+  const uint16_t position = behind * CELEBRATION_RAINBOWS * 255;
+  const float level = fminf(1, CELEBRATION_EDGE * sinf(behind * HALF_TURN));
+  return scaled(rainbow(position % 255), level);
+}
+
+// Both colors at once, without getting brighter than the brighter one.
+static Color combined(const Color &a, const Color &b) {
+  return {a.r > b.r ? a.r : b.r, a.g > b.g ? a.g : b.g, a.b > b.b ? a.b : b.b};
+}
 
 void Memory::start(ModeContext &context) { startRun(context); }
 
@@ -47,7 +75,7 @@ void Memory::recall(uint8_t key, ModeContext &context) {
   recalled_++;
   if (recalled_ < length_) return;
   score_ = length_;
-  phase_ = Phase::COMPLETED_PAUSE;
+  phase_ = length_ == LONGEST_SEQUENCE ? Phase::CELEBRATION : Phase::RIPPLE;
   phaseStartedAt_ = context.now;
 }
 
@@ -61,8 +89,12 @@ uint32_t Memory::phaseDuration() const {
       return OPENING_PAUSE_MS;
     case Phase::PLAYBACK:
       return length_ * stepMs_;
+    case Phase::RIPPLE:
+      return RIPPLE_MS;
     case Phase::COMPLETED_PAUSE:
       return COMPLETED_PAUSE_MS;
+    case Phase::CELEBRATION:
+      return CELEBRATION_MS;
     case Phase::MISTAKE:
       return MISTAKE_FLASH_MS + BLINKS * BLINK_MS;
     default:
@@ -77,18 +109,33 @@ void Memory::endTimedPhases(ModeContext &context) {
     // Counted from when the phase was due to end, so that late updates do not
     // add up.
     phaseStartedAt_ += duration;
-    if (phase_ == Phase::PLAYBACK) {
+    startNextPhase(context);
+  }
+}
+
+void Memory::startNextPhase(ModeContext &context) {
+  switch (phase_) {
+    case Phase::OPENING_PAUSE:
+      phase_ = Phase::PLAYBACK;
+      break;
+    case Phase::PLAYBACK:
       phase_ = Phase::RECALL;
       recalled_ = 0;
-    } else if (phase_ == Phase::MISTAKE || score_ == LONGEST_SEQUENCE) {
-      phase_ = Phase::WAITING;
-    } else {
-      if (phase_ == Phase::COMPLETED_PAUSE) {
-        addKey(context.random);
-        speedUp();
-      }
+      break;
+    case Phase::RIPPLE:
+      phase_ = Phase::COMPLETED_PAUSE;
+      break;
+    case Phase::COMPLETED_PAUSE:
+      addKey(context.random);
+      speedUp();
       phase_ = Phase::PLAYBACK;
-    }
+      break;
+    case Phase::CELEBRATION:
+    case Phase::MISTAKE:
+      phase_ = Phase::WAITING;
+      break;
+    default:
+      break;  // not timed
   }
 }
 
@@ -118,6 +165,8 @@ void Memory::draw(ModeContext &context) {
   } else if (phase_ == Phase::WAITING) {
     drawScore(context);
   } else {
+    if (phase_ == Phase::RIPPLE) drawRipple(context);
+    if (phase_ == Phase::CELEBRATION) drawCelebration(context);
     drawPresses(context);
   }
 }
@@ -131,9 +180,26 @@ void Memory::drawPlayback(ModeContext &context) const {
   context.frame.keys[key] = scaled(keyColor(key), sinf(progress * HALF_TURN));
 }
 
+void Memory::drawRipple(ModeContext &context) const {
+  const float progress =
+      static_cast<float>(context.now - phaseStartedAt_) / RIPPLE_MS;
+  drawRing(context.frame, sequence_[length_ - 1], progress, RIPPLE_WIDTH,
+           rippleColor);
+}
+
+void Memory::drawCelebration(ModeContext &context) const {
+  const float progress =
+      static_cast<float>(context.now - phaseStartedAt_) / CELEBRATION_MS;
+  drawRing(context.frame, sequence_[length_ - 1], progress, CELEBRATION_WIDTH,
+           celebrationColor);
+}
+
+// Adds the fading Keys to what is already drawn.
 void Memory::drawPresses(ModeContext &context) {
-  static_assert(PRESS_FADE_MS <= COMPLETED_PAUSE_MS,
+  static_assert(PRESS_FADE_MS <= RIPPLE_MS + COMPLETED_PAUSE_MS,
                 "Playback would cut the last press short");
+  static_assert(PRESS_FADE_MS <= CELEBRATION_MS,
+                "The score would cut the last press short");
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
     if (!fading_[key]) continue;
     const uint32_t elapsed = context.now - pressedAt_[key];
@@ -142,7 +208,8 @@ void Memory::drawPresses(ModeContext &context) {
       continue;
     }
     const float progress = static_cast<float>(elapsed) / PRESS_FADE_MS;
-    context.frame.keys[key] = scaled(keyColor(key), fadeOutLevel(progress));
+    const Color color = scaled(keyColor(key), fadeOutLevel(progress));
+    context.frame.keys[key] = combined(context.frame.keys[key], color);
   }
 }
 

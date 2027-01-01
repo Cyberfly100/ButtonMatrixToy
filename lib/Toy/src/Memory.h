@@ -15,7 +15,11 @@ class Memory : public Mode {
   static const uint32_t LIT_PERCENT = 80;  // of a step; the rest is the gap
   // How long a Key takes to fade after a correct press.
   static const uint32_t PRESS_FADE_MS = 300;
-  // Between completing a Sequence and the next Playback, or the score.
+  // Plays when a Sequence is completed.
+  static const uint32_t RIPPLE_MS = 500;
+  // Plays instead when the longest Sequence is completed.
+  static const uint32_t CELEBRATION_MS = 3000;
+  // Between the ripple and the next Playback.
   static const uint32_t COMPLETED_PAUSE_MS = 500;
   // A Mistake flashes the grid red, and then the correct Key blinks.
   static const uint32_t MISTAKE_FLASH_MS = 500;
@@ -39,7 +43,9 @@ class Memory : public Mode {
     OPENING_PAUSE,
     PLAYBACK,
     RECALL,
+    RIPPLE,
     COMPLETED_PAUSE,
+    CELEBRATION,
     MISTAKE,
     WAITING,
   };
@@ -50,11 +56,14 @@ class Memory : public Mode {
   uint32_t phaseDuration() const;
   // Moves on from every phase whose time is over.
   void endTimedPhases(ModeContext &context);
+  void startNextPhase(ModeContext &context);
   void addKey(RandomSource &random);
   void speedUp();
   void recall(uint8_t key, ModeContext &context);
   void draw(ModeContext &context);
   void drawPlayback(ModeContext &context) const;
+  void drawRipple(ModeContext &context) const;
+  void drawCelebration(ModeContext &context) const;
   void drawPresses(ModeContext &context);
   void drawMistake(ModeContext &context) const;
   void drawScore(ModeContext &context) const;

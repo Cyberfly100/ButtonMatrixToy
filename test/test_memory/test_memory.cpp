@@ -178,12 +178,16 @@ static void checkWhiteKeys(MemoryToy &t, uint8_t count) {
   }
 }
 
-// Completes a whole Run, and returns its last Key.
+static const uint32_t CELEBRATION_MS = 3000;
+
+// Completes a whole Run, and returns its last Key, which is the only one still
+// lit.
 static uint8_t playToTheEnd(MemoryToy &t) {
   for (uint8_t length = 1; length < 32; length++) t.recall(t.watch(length));
   const Keys sequence = t.watch(32);
   t.wait(120);
   for (uint8_t i = 0; i < 31; i++) t.pressCorrectly(sequence[i]);
+  t.wait(300);
   t.tap(sequence[31]);
   return sequence[31];
 }
@@ -288,13 +292,64 @@ void test_presses_count_before_an_update_has_shown_the_end_of_playback() {
   assertColor(GRADIENT[key], t.key(key));
 }
 
-void test_next_playback_starts_half_a_second_after_the_last_press() {
+// How far apart two Keys are, squared.
+static uint8_t distanceSquared(uint8_t a, uint8_t b) {
+  const int rows = a / 4 - b / 4;
+  const int columns = a % 4 - b % 4;
+  return rows * rows + columns * columns;
+}
+
+// Checks that Keys light up in the order of their distance from the center.
+static void checkSpreading(const uint16_t (&litAt)[KEY_COUNT], uint8_t center) {
+  for (uint8_t a = 0; a < KEY_COUNT; a++) {
+    for (uint8_t b = 0; b < KEY_COUNT; b++) {
+      if (distanceSquared(center, a) < distanceSquared(center, b)) {
+        TEST_ASSERT_LESS_THAN_UINT16(litAt[b], litAt[a]);
+      }
+    }
+  }
+}
+
+void test_completed_sequence_plays_a_green_ripple_from_the_last_key() {
+  bool completed[KEY_COUNT] = {};
+  for (uint32_t seed = 0; seed < 200; seed++) {
+    MemoryToy t(seed, 0xFFFFF900u);  // the clock wraps during the ripple
+    const uint8_t last = t.watch(1)[0];
+    completed[last] = true;
+    t.wait(120);
+    t.tap(last);
+    assertColor(GRADIENT[last], t.key(last));
+    TEST_ASSERT_EQUAL_UINT8(last, t.litKey());
+    uint16_t litAt[KEY_COUNT] = {};
+    uint8_t brightest[KEY_COUNT] = {};
+    for (uint16_t elapsed = 1; elapsed < 500; elapsed++) {
+      t.wait(1);
+      for (uint8_t i = 0; i < KEY_COUNT; i++) {
+        const Color color = t.key(i);
+        if (color == OFF) continue;
+        // The last Key also still fades in its own color.
+        if (i != last || elapsed >= 300) assertColor({0, color.g, 0}, color);
+        if (litAt[i] == 0 && i != last) litAt[i] = elapsed;
+        if (color.g > brightest[i]) brightest[i] = color.g;
+      }
+    }
+    for (uint8_t green : brightest) {
+      TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(200, green, "not reached");
+    }
+    checkSpreading(litAt, last);
+  }
+  for (bool key : completed) TEST_ASSERT_TRUE(key);
+}
+
+void test_next_playback_starts_half_a_second_after_the_ripple() {
   MemoryToy t(1);
   const uint8_t key = t.watch(1)[0];
   t.wait(120);
   t.tap(key);
-  t.wait(400);
-  t.waitInTheDark(100);
+  t.wait(480);
+  TEST_ASSERT_FALSE(t.isDark());
+  t.wait(20);
+  t.waitInTheDark(500);
   t.wait(10);
   TEST_ASSERT_EQUAL_UINT8(key, t.litKey());
 }
@@ -402,13 +457,49 @@ void test_every_key_is_about_equally_likely_to_start_a_run() {
   for (uint16_t count : counts) TEST_ASSERT_UINT16_WITHIN(40, 100, count);
 }
 
-void test_completing_32_keys_shows_the_last_press_and_then_the_score() {
+void test_completing_32_keys_plays_a_rainbow_from_the_last_key() {
+  for (uint32_t seed = 0; seed < 20; seed++) {
+    MemoryToy t(seed);
+    const uint8_t last = playToTheEnd(t);
+    assertColor(GRADIENT[last], t.key(last));
+    TEST_ASSERT_EQUAL_UINT8(last, t.litKey());
+    uint16_t litAt[KEY_COUNT] = {};
+    bool reddish[KEY_COUNT] = {};
+    bool greenish[KEY_COUNT] = {};
+    bool bluish[KEY_COUNT] = {};
+    uint16_t allLit = 0;
+    for (uint16_t elapsed = 1; elapsed < CELEBRATION_MS; elapsed++) {
+      t.wait(1);
+      uint8_t lit = 0;
+      for (uint8_t i = 0; i < KEY_COUNT; i++) {
+        const Color color = t.key(i);
+        if (color == OFF) continue;
+        lit++;
+        if (litAt[i] == 0 && i != last) litAt[i] = elapsed;
+        if (color.r > 150) reddish[i] = true;
+        if (color.g > 150) greenish[i] = true;
+        if (color.b > 150) bluish[i] = true;
+      }
+      if (lit == KEY_COUNT) allLit++;
+    }
+    for (uint8_t i = 0; i < KEY_COUNT; i++) {
+      TEST_ASSERT_TRUE(reddish[i] && greenish[i] && bluish[i]);
+    }
+    // The ripple never lights the whole grid.
+    TEST_ASSERT_GREATER_THAN_UINT16(1000, allLit);
+    checkSpreading(litAt, last);
+  }
+}
+
+void test_waiting_light_for_32_follows_the_celebration() {
   MemoryToy t(1);
-  const uint8_t last = playToTheEnd(t);
-  assertColor(GRADIENT[last], t.key(last));
-  t.wait(499);
-  TEST_ASSERT_TRUE(t.isDark());
-  t.wait(1);
+  playToTheEnd(t);
+  t.wait(CELEBRATION_MS - 20);
+  for (uint8_t i = 0; i < KEY_COUNT; i++) {
+    const Color color = t.key(i);
+    TEST_ASSERT_TRUE_MESSAGE(color == OFF || color.r != color.g, "white");
+  }
+  t.wait(20);
   checkWhiteKeys(t, 16);
 }
 
@@ -427,7 +518,7 @@ void test_any_key_starts_a_new_run_while_waiting() {
 void test_any_key_starts_a_new_run_after_completing_32_keys() {
   MemoryToy t(1);
   playToTheEnd(t);
-  t.wait(500);
+  t.wait(CELEBRATION_MS);
   t.tap(7);
   checkNewRun(t);
 }
@@ -470,7 +561,8 @@ void test_recall_has_no_time_limit() {
 
 void test_pressed_key_fades_quickly_without_getting_brighter() {
   MemoryToy t(1);
-  const uint8_t key = t.watch(1)[0];
+  t.recall(t.watch(1));
+  const uint8_t key = t.watch(2)[0];
   t.wait(120);
   t.tap(key);
   uint16_t previous = 255;
@@ -489,8 +581,8 @@ void test_pressed_key_fades_quickly_without_getting_brighter() {
 void test_next_key_can_be_pressed_while_the_previous_one_fades() {
   for (uint32_t seed = 0; seed < 50; seed++) {
     MemoryToy t(seed);
-    t.recall(t.watch(1));
-    const Keys sequence = t.watch(2);
+    for (uint8_t length = 1; length <= 2; length++) t.recall(t.watch(length));
+    const Keys sequence = t.watch(3);
     t.wait(120);
     t.tap(sequence[0]);
     t.wait(100);
@@ -506,7 +598,10 @@ void test_next_key_can_be_pressed_while_the_previous_one_fades() {
       assertColor(OFF, t.key(sequence[0]));
       TEST_ASSERT_EQUAL_UINT8(sequence[1], t.litKey());
     }
-    TEST_ASSERT_EQUAL_UINT32(3, t.watch(3).size());
+    t.settle();
+    t.settle();
+    t.pressCorrectly(sequence[2]);
+    TEST_ASSERT_EQUAL_UINT32(4, t.watch(4).size());
   }
 }
 
@@ -530,7 +625,7 @@ static void checkPressesIgnored(MemoryToy &t, MemoryToy &untouched,
   }
 }
 
-void test_presses_during_pauses_and_playback_are_ignored() {
+void test_presses_during_pauses_ripple_and_playback_are_ignored() {
   MemoryToy t(1);
   MemoryToy untouched(1);
   checkPressesIgnored(t, untouched, 1000 + 599);
@@ -540,7 +635,7 @@ void test_presses_during_pauses_and_playback_are_ignored() {
     toy->wait(100);
     toy->tap(first[0]);
   }
-  checkPressesIgnored(t, untouched, 500 + 2 * 570 - 1);
+  checkPressesIgnored(t, untouched, 500 + 500 + 2 * 570 - 1);
 
   other.recall(first);
   t.recall(other.watch(2));
@@ -561,12 +656,12 @@ void test_presses_during_the_mistake_display_are_ignored() {
   checkPulseFrom(t, 0);
 }
 
-void test_presses_right_after_completing_32_keys_are_ignored() {
+void test_presses_during_the_celebration_are_ignored() {
   MemoryToy t(1);
   MemoryToy untouched(1);
   playToTheEnd(t);
   playToTheEnd(untouched);
-  checkPressesIgnored(t, untouched, 500 - Toy::DEBOUNCE_MS);
+  checkPressesIgnored(t, untouched, CELEBRATION_MS - Toy::DEBOUNCE_MS);
   t.settle();
   checkWhiteKeys(t, 16);
 }
@@ -613,7 +708,22 @@ void test_corners_open_the_menu_in_every_phase_and_memory_starts_afresh() {
 
   t.openMenu();
   t.tap(2);
-  t.recall(t.watch(1));  // in the pause after a completed Sequence
+  t.recall(t.watch(1));
+  t.wait(200);  // in the ripple
+  TEST_ASSERT_FALSE(t.isDark());
+  checkMenuAndNewRun(t);
+
+  t.openMenu();
+  t.tap(2);
+  t.recall(t.watch(1));
+  t.wait(600);  // in the pause after the ripple
+  TEST_ASSERT_TRUE(t.isDark());
+  checkMenuAndNewRun(t);
+
+  t.openMenu();
+  t.tap(2);
+  playToTheEnd(t);
+  t.wait(1000);  // in the celebration
   TEST_ASSERT_FALSE(t.isDark());
   checkMenuAndNewRun(t);
 
@@ -653,7 +763,8 @@ int main() {
   RUN_TEST(test_sequence_keeps_its_keys_and_grows_by_one_up_to_32);
   RUN_TEST(test_presses_count_as_soon_as_the_last_step_is_over);
   RUN_TEST(test_presses_count_before_an_update_has_shown_the_end_of_playback);
-  RUN_TEST(test_next_playback_starts_half_a_second_after_the_last_press);
+  RUN_TEST(test_completed_sequence_plays_a_green_ripple_from_the_last_key);
+  RUN_TEST(test_next_playback_starts_half_a_second_after_the_ripple);
   RUN_TEST(test_playback_speeds_up_by_5_percent_per_key_down_to_250_ms);
   RUN_TEST(test_same_key_comes_twice_in_a_row_but_never_three_times);
   RUN_TEST(
@@ -664,7 +775,8 @@ int main() {
   RUN_TEST(test_score_of_16_lights_all_keys_in_their_colors);
   RUN_TEST(test_scores_from_17_show_how_far_they_are_above_16_in_white);
   RUN_TEST(test_every_key_is_about_equally_likely_to_start_a_run);
-  RUN_TEST(test_completing_32_keys_shows_the_last_press_and_then_the_score);
+  RUN_TEST(test_completing_32_keys_plays_a_rainbow_from_the_last_key);
+  RUN_TEST(test_waiting_light_for_32_follows_the_celebration);
   RUN_TEST(test_any_key_starts_a_new_run_while_waiting);
   RUN_TEST(test_any_key_starts_a_new_run_after_completing_32_keys);
   RUN_TEST(test_score_is_that_of_the_latest_run);
@@ -672,9 +784,9 @@ int main() {
   RUN_TEST(test_recall_has_no_time_limit);
   RUN_TEST(test_pressed_key_fades_quickly_without_getting_brighter);
   RUN_TEST(test_next_key_can_be_pressed_while_the_previous_one_fades);
-  RUN_TEST(test_presses_during_pauses_and_playback_are_ignored);
+  RUN_TEST(test_presses_during_pauses_ripple_and_playback_are_ignored);
   RUN_TEST(test_presses_during_the_mistake_display_are_ignored);
-  RUN_TEST(test_presses_right_after_completing_32_keys_are_ignored);
+  RUN_TEST(test_presses_during_the_celebration_are_ignored);
   RUN_TEST(test_late_updates_do_not_delay_playback);
   RUN_TEST(test_corners_open_the_menu_in_every_phase_and_memory_starts_afresh);
   RUN_TEST(test_memory_starts_afresh_after_the_menu_is_cancelled);
