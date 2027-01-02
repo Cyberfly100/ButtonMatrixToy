@@ -25,6 +25,7 @@ void Flood::showNewPuzzle(uint32_t appearedAt, RandomSource &random) {
   // As if its color had just spread, so that it breathes from now on.
   spreads_[0] = {area_, puzzle_.colorOf(corner_), appearedAt - SPREAD_MS};
   presses_ = 0;
+  dark_ = 0;
 }
 
 const Flood::Difficulty &Flood::difficulty() const {
@@ -72,6 +73,9 @@ void Flood::keyPressed(uint8_t key, ModeContext &context) {
 void Flood::endTimedPhases(ModeContext &context) {
   while (endPhaseIfOver(context)) {
   }
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    if (context.now - darkSince_[key] >= NO_EFFECT_MS) dark_ &= ~keyBit(key);
+  }
 }
 
 bool Flood::endPhaseIfOver(ModeContext &context) {
@@ -103,12 +107,17 @@ bool Flood::endPhaseIfOver(ModeContext &context) {
 }
 
 void Flood::press(uint8_t key, uint32_t now) {
-  // A Key in the Area shows its color, not the one it had at first. From when
-  // the Puzzle is solved until the next one appears, that goes for all Keys.
-  if (area_ & keyBit(key)) return;
+  // From when the Puzzle is solved until the next one appears.
+  if (area_ == WHOLE_GRID) return;
   const uint8_t color = puzzle_.colorOf(key);
-  const KeySet grown = puzzle_.grown(area_, color);
-  if (grown == area_) return;
+  // A Key in the Area shows its color, not the one it had at first.
+  const KeySet grown =
+      area_ & keyBit(key) ? area_ : puzzle_.grown(area_, color);
+  if (grown == area_) {
+    dark_ |= keyBit(key);
+    darkSince_[key] = now;
+    return;
+  }
   area_ = grown;
   presses_++;
   spreads_[presses_] = {area_, color, now};
@@ -140,7 +149,7 @@ void Flood::drawGrid(Frame &frame, uint32_t now) const {
   const float farthest = farthestDistance(corner_);
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
     const uint32_t delay = SPREAD_MS * (distance(corner_, key) / farthest);
-    frame.keys[key] = shownColor(key, delay, now);
+    frame.keys[key] = dark_ & keyBit(key) ? OFF : shownColor(key, delay, now);
   }
 }
 

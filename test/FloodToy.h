@@ -13,6 +13,7 @@ static const uint8_t FLOOD = 11;  // its number as a Mode
 
 static const uint32_t BREATH_MS = 1500;
 static const uint32_t SPREAD_MS = 250;
+static const uint32_t NO_EFFECT_MS = 150;  // how long the pressed Key is dark
 static const uint32_t STILL_MS = 300;
 static const uint32_t GREEN_MS = 500;
 static const uint32_t PAUSE_MS = 500;

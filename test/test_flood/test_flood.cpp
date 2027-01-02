@@ -223,26 +223,85 @@ void test_any_presses_that_count_lead_to_a_single_color() {
   }
 }
 
-void test_presses_that_would_gain_nothing_do_nothing() {
+// Checks that only these Keys are dark, and all others as on a toy where they
+// were not pressed.
+static void checkDark(const FloodToy &untouched, const FloodToy &t, Keys dark) {
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    assertColor(has(dark, key) ? OFF : untouched.key(key), t.key(key));
+  }
+}
+
+// Waits on both toys, checking this every millisecond.
+static void waitWithDark(FloodToy &untouched, FloodToy &t, Keys dark,
+                         uint32_t duration) {
+  for (uint32_t i = 0; i < duration; i++) {
+    checkDark(untouched, t, dark);
+    untouched.wait(1);
+    t.wait(1);
+  }
+}
+
+void test_presses_that_would_gain_nothing_only_turn_their_key_dark() {
   uint16_t onOtherColors = 0;
-  for (uint32_t seed = 0; seed < 100; seed++) {
-    FloodToy t(seed);
-    FloodToy untouched(seed);
+  for (uint32_t seed = 0; seed < 60; seed++) {
+    FloodToy t(seed, 0xFFFFFC80u);  // the clock wraps while a Key is dark
+    FloodToy untouched(seed, 0xFFFFFC80u);
     const Grid grid = t.read();
     untouched.read();
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
       if (Grid(grid).press(key)) continue;
       onOtherColors += grid.colors[key] != grid.areaColor();
-      t.settle();  // as tapping all corners at once would open the Menu
-      untouched.settle();
       t.tap(key);
-      assertSameFrame(untouched, t);
+      waitWithDark(untouched, t, 1 << key, NO_EFFECT_MS);
+      waitWithDark(untouched, t, 0, 20);
     }
-    t.wait(1000);
-    untouched.wait(1000);
-    assertSameFrame(untouched, t);
+    waitWithDark(untouched, t, 0, 1000);
   }
   TEST_ASSERT_GREATER_THAN_UINT16(10, onOtherColors);
+}
+
+void test_each_press_without_effect_has_its_own_dark_moment() {
+  const uint32_t gap = 100;
+  for (uint32_t seed = 0; seed < 20; seed++) {
+    FloodToy t(seed);
+    FloodToy untouched(seed);
+    const Grid grid = t.read();
+    untouched.read();
+    const uint8_t first = findKey(grid, false, 0);
+    const uint8_t second = findKey(grid, false, first + 1);
+    if (first == second) continue;
+    t.tap(first);
+    waitWithDark(untouched, t, 1 << first, gap);
+    t.tap(second);
+    waitWithDark(untouched, t, 1 << first | 1 << second, NO_EFFECT_MS - gap);
+    waitWithDark(untouched, t, 1 << second, gap - 10);
+    // The same Key again, which stays dark for the whole time from now on.
+    t.tap(second);
+    waitWithDark(untouched, t, 1 << second, NO_EFFECT_MS);
+    waitWithDark(untouched, t, 0, 100);
+  }
+}
+
+void test_press_without_effect_is_shown_while_a_color_is_spreading() {
+  for (uint32_t seed = 0; seed < 40; seed++) {
+    FloodToy t(seed);
+    FloodToy untouched(seed);
+    Grid grid = t.read();
+    untouched.read();
+    // Dark when the new color comes.
+    const uint8_t early = findKey(grid, false, seed);
+    t.tap(early);
+    waitWithDark(untouched, t, 1 << early, NO_EFFECT_MS / 2);
+    const uint8_t counted = findKey(grid, true, seed);
+    grid.press(counted);
+    t.tap(counted);
+    untouched.tap(counted);
+    waitWithDark(untouched, t, 1 << early, NO_EFFECT_MS / 2);
+    // The Key that was just taken in belongs to the Area now.
+    t.tap(counted);
+    waitWithDark(untouched, t, 1 << counted, NO_EFFECT_MS);
+    waitWithDark(untouched, t, 0, BREATH_MS);
+  }
 }
 
 // Starts at the last moment of a ripple.
@@ -427,11 +486,13 @@ void test_press_counts_before_an_update_has_shown_the_next_puzzle() {
 }
 
 void test_what_is_shown_does_not_depend_on_how_often_the_toy_is_updated() {
-  for (uint32_t step : {7, 299, 450, 1300, 2000, 5000}) {
+  for (uint32_t step : {7, 90, 299, 450, 1300, 2000, 5000}) {
     FloodToy often(step);
     FloodToy rarely(step);
     for (FloodToy *toy : {&often, &rarely}) {
-      toy->pressAll(toy->read().solution());
+      const Grid grid = toy->read();
+      toy->tap(findKey(grid, false, 0));
+      toy->pressAll(grid.solution());
     }
     for (uint32_t waited = 0; waited < 5000; waited += step) {
       for (uint32_t i = 0; i < step; i++) often.wait(1);
@@ -520,7 +581,9 @@ int main() {
   RUN_TEST(test_new_color_spreads_through_the_area_from_its_corner);
   RUN_TEST(test_presses_count_at_once_while_colors_are_spreading);
   RUN_TEST(test_any_presses_that_count_lead_to_a_single_color);
-  RUN_TEST(test_presses_that_would_gain_nothing_do_nothing);
+  RUN_TEST(test_presses_that_would_gain_nothing_only_turn_their_key_dark);
+  RUN_TEST(test_each_press_without_effect_has_its_own_dark_moment);
+  RUN_TEST(test_press_without_effect_is_shown_while_a_color_is_spreading);
   RUN_TEST(test_solving_with_the_fewest_presses_plays_a_rainbow_ripple);
   RUN_TEST(test_solving_with_a_detour_plays_a_green_ripple);
   RUN_TEST(test_presses_that_would_gain_nothing_are_not_counted);

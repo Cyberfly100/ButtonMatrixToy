@@ -30,6 +30,9 @@ class Flood : public Mode {
   // How long a new color takes from the corner of the Area to the opposite one.
   static const uint32_t SPREAD_MS = 250;
 
+  // How long the pressed Key is dark after a press without effect.
+  static const uint32_t NO_EFFECT_MS = 150;
+
   // How long a solved grid stands still before the ripple, once the last color
   // has spread.
   static const uint32_t SOLVED_MS = 300;
@@ -57,7 +60,8 @@ class Flood : public Mode {
     uint32_t startedAt;
   };
 
-  // Moves on from every phase whose time is over.
+  // Moves on from every phase whose time is over, and lights the Keys again
+  // that were dark for long enough.
   void endTimedPhases(ModeContext &context);
   // Moves on from the phase if its time is over, and returns whether it was.
   bool endPhaseIfOver(ModeContext &context);
@@ -89,6 +93,9 @@ class Flood : public Mode {
   Spread spreads_[KEY_COUNT] = {};
   uint8_t presses_ = 0;      // that counted, on this Puzzle
   uint8_t lastPressed_ = 0;  // of those
+
+  KeySet dark_ = 0;  // those pressed without effect a moment ago
+  uint32_t darkSince_[KEY_COUNT] = {};  // only of these
 
   FloodSolver solver_;
 };
