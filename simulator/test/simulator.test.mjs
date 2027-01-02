@@ -181,11 +181,11 @@ test('the Area takes in the Keys of a touching color in Flood', () => {
   const touching = [...Array(16).keys()].find((key) =>
     !area.includes(key) && area.some((other) => isNextTo(key, other)));
   simulator.keyPressed(touching, 1800);
-  simulator.update(1800);
+  simulator.update(1800 + 250);  // the new color has spread
   const expected = puzzle.map((color, key) =>
     area.includes(key) ? puzzle[touching] : color);
   assert.deepEqual(colors(), expected);
-  simulator.update(1800 + 750);
+  simulator.update(1800 + 250 + 750);
   for (const key of [...area, touching]) {
     assert.notEqual(colorOf(key), expected[key]);
   }

@@ -27,7 +27,11 @@ class Flood : public Mode {
   // notices a drop to a third.
   static constexpr float BREATH_MINIMUM = 0.1f;
 
-  // How long a solved grid stands still before the ripple.
+  // How long a new color takes from the corner of the Area to the opposite one.
+  static const uint32_t SPREAD_MS = 250;
+
+  // How long a solved grid stands still before the ripple, once the last color
+  // has spread.
   static const uint32_t SOLVED_MS = 300;
   // Between the ripple and the next Puzzle.
   static const uint32_t SOLVED_PAUSE_MS = 500;
@@ -39,10 +43,18 @@ class Flood : public Mode {
  private:
   enum class Phase : uint8_t {
     PLAYING,
-    SOLVED,
+    SOLVED,  // the last color spreads, and then the grid stands still
     RAINBOW_RIPPLE,
     GREEN_RIPPLE,
     SOLVED_PAUSE,
+  };
+
+  // A color the Area took on, and the Keys it then had. Only for showing it, as
+  // presses act on the Area as it is now.
+  struct Spread {
+    KeySet area;
+    uint8_t color;
+    uint32_t startedAt;
   };
 
   // Moves on from every phase whose time is over.
@@ -56,7 +68,10 @@ class Flood : public Mode {
   void chooseColors(RandomSource &random);
   void press(uint8_t key, uint32_t now);
   void draw(ModeContext &context);
-  void drawGrid(Frame &frame, float areaLevel) const;
+  void drawGrid(Frame &frame, uint32_t now) const;
+  // What a Key shows that each new color reaches this long after the press.
+  Color shownColor(uint8_t key, uint32_t delay, uint32_t now) const;
+  static float levelOf(const Spread &spread, uint32_t now);
 
   PhaseClock<Phase> clock_;
 
@@ -69,8 +84,9 @@ class Flood : public Mode {
   uint8_t positions_[FloodPuzzle::MAXIMUM_COLORS] = {};
 
   KeySet area_ = 0;  // right now
-  uint8_t areaColor_ = 0;
-  uint32_t breathingSince_ = 0;
+  // The color it had at first, and then one for each press that counted. Each
+  // of those adds a Key, so there cannot be more.
+  Spread spreads_[KEY_COUNT] = {};
   uint8_t presses_ = 0;      // that counted, on this Puzzle
   uint8_t lastPressed_ = 0;  // of those
 

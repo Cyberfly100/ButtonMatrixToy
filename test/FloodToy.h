@@ -12,9 +12,13 @@
 static const uint8_t FLOOD = 11;  // its number as a Mode
 
 static const uint32_t BREATH_MS = 1500;
+static const uint32_t SPREAD_MS = 250;
 static const uint32_t STILL_MS = 300;
 static const uint32_t GREEN_MS = 500;
 static const uint32_t PAUSE_MS = 500;
+// From the last press of a Shortest Solution until the next Puzzle appears.
+static const uint32_t NEXT_PUZZLE_AFTER_MS =
+    SPREAD_MS + STILL_MS + RIPPLE_MS + PAUSE_MS;
 
 // How many colors a Puzzle has, and the fewest and most presses that its
 // Shortest Solution may take.
@@ -147,10 +151,16 @@ struct FloodToy : ShippedToy {
   void playOn(uint8_t puzzles) {
     for (uint8_t i = 0; i < puzzles; i++) {
       pressAll(read().solution());
-      wait(STILL_MS + RIPPLE_MS + PAUSE_MS);
+      wait(NEXT_PUZZLE_AFTER_MS);
     }
   }
 };
+
+// How bright the Area is this long after it started to breathe. It goes as low
+// as 10%, and back up once per breath.
+inline double areaLevel(uint32_t elapsed) {
+  return 0.1 + 0.9 * (1 + cos(elapsed * 2 * M_PI / BREATH_MS)) / 2;
+}
 
 // Checks that a grid is shown, with the Area at a brightness from 0 to 1.
 inline void checkGrid(const FloodToy &t, const Grid &grid, double level) {

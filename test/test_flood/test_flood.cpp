@@ -22,9 +22,7 @@ void test_area_breathes_from_a_corner_and_all_other_keys_are_steady() {
     }
     TEST_ASSERT_TRUE(hasCorner);
     for (uint16_t elapsed = BREATH_MS / 2; elapsed < 3 * BREATH_MS; elapsed++) {
-      // As deep as 10%, and once per breath.
-      const double swell = (1 + cos(elapsed * 2 * M_PI / BREATH_MS)) / 2;
-      checkGrid(t, grid, 0.1 + 0.9 * swell);
+      checkGrid(t, grid, areaLevel(elapsed));
       t.wait(1);
     }
   }
@@ -63,7 +61,8 @@ void test_any_key_of_a_touching_color_lets_the_area_take_it_in() {
         patches += !touched;
       }
       t.tap(key);
-      checkGrid(t, grid, 1);  // at once, and at its brightest
+      t.wait(SPREAD_MS);
+      checkGrid(t, grid, 1);  // all of it, and at its brightest
       t.wait(BREATH_MS / 2);
       checkGrid(t, grid, 0.1);
       t.wait(BREATH_MS / 2);
@@ -72,6 +71,138 @@ void test_any_key_of_a_touching_color_lets_the_area_take_it_in() {
   }
   TEST_ASSERT_GREATER_THAN_UINT16(50, farKeys);
   TEST_ASSERT_GREATER_THAN_UINT16(50, patches);
+}
+
+// The only corner in the Area, or KEY_COUNT if it has several.
+static uint8_t onlyCorner(const Grid &grid) {
+  uint8_t only = KEY_COUNT;
+  for (uint8_t corner : CORNERS) {
+    if (!has(grid.area, corner)) continue;
+    if (only != KEY_COUNT) return KEY_COUNT;
+    only = corner;
+  }
+  return only;
+}
+
+void test_new_color_spreads_through_the_area_from_its_corner() {
+  uint8_t spreads = 0;
+  for (uint32_t seed = 0; seed < 100; seed++) {
+    FloodToy t(seed, 0xFFFFFC80u);  // the clock wraps while it spreads
+    const Grid before = t.read();
+    const uint8_t corner = onlyCorner(before);
+    if (corner == KEY_COUNT) continue;
+    spreads++;
+    t.wait(100);
+    const uint8_t pressed = findKey(before, true, seed);
+    Grid after = before;
+    after.press(pressed);
+    t.tap(pressed);
+    uint16_t reachedAt[KEY_COUNT] = {};
+    bool reached[KEY_COUNT] = {};
+    for (uint16_t elapsed = 0; elapsed <= SPREAD_MS; elapsed++) {
+      for (uint8_t key = 0; key < KEY_COUNT; key++) {
+        if (!has(before.area, key)) {
+          // Also if the Area has just taken it in, as it had the color before.
+          assertColor(before.colors[key], t.key(key));
+          continue;
+        }
+        if (!reached[key] && t.key(key) == after.colors[key]) {
+          reached[key] = true;
+          reachedAt[key] = elapsed;
+        }
+        if (reached[key]) {
+          assertColor(after.colors[key], t.key(key));
+        } else {
+          // The old color breathes on until then.
+          const double level = areaLevel(BREATH_MS / 2 + 100 + elapsed);
+          TEST_ASSERT_TRUE(
+              fabs(brightness(before.colors[key], t.key(key)) - level) < 0.01);
+        }
+      }
+      if (elapsed < SPREAD_MS) t.wait(1);
+    }
+    for (uint8_t a = 0; a < KEY_COUNT; a++) {
+      TEST_ASSERT_EQUAL(has(before.area, a), reached[a]);
+      for (uint8_t b = 0; b < KEY_COUNT; b++) {
+        if (reached[a] && reached[b] &&
+            distanceSquared(corner, a) < distanceSquared(corner, b)) {
+          TEST_ASSERT_LESS_THAN_UINT16(reachedAt[b], reachedAt[a]);
+        }
+      }
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_UINT8(30, spreads);
+}
+
+// Whether a Key shows this color, be it at full strength or as dark as the Area
+// gets.
+static bool showsColor(const FloodToy &t, uint8_t key, const Color &full) {
+  const Color shown = t.key(key);
+  const double level = static_cast<double>(strength(shown)) / strength(full);
+  return level > 0.05 && fabs(full.r * level - shown.r) <= 1 &&
+         fabs(full.g * level - shown.g) <= 1 &&
+         fabs(full.b * level - shown.b) <= 1;
+}
+
+// Solves a Puzzle with this much time between the presses, and checks every
+// millisecond that no Key goes back to an older color, and that each color or a
+// later one has reached the whole Area in time.
+static void checkQuickPresses(FloodToy &t, uint32_t gap) {
+  std::vector<Grid> grids = {t.read()};  // at first and after each press
+  const std::vector<uint8_t> solution = grids[0].solution();
+  // All corners at once would open the Menu.
+  uint8_t corners = 0;
+  for (uint8_t corner : CORNERS) {
+    corners += std::count(solution.begin(), solution.end(), corner);
+  }
+  if (corners == 4) return;
+
+  size_t latest[KEY_COUNT] = {};  // the press whose color each Key shows
+  const uint32_t lastAt = (solution.size() - 1) * gap;
+  for (uint32_t elapsed = 0; elapsed < lastAt + SPREAD_MS + STILL_MS;
+       elapsed++) {
+    while (grids.size() <= solution.size() &&
+           elapsed >= (grids.size() - 1) * gap) {
+      const uint8_t pressed = solution[grids.size() - 1];
+      Grid next = grids.back();
+      TEST_ASSERT_TRUE(next.press(pressed));
+      grids.push_back(next);
+      t.tap(pressed);
+    }
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      // A color may come up again, so skip those this Key showed before.
+      size_t &shown = latest[key];
+      while (shown < grids.size() &&
+             !showsColor(t, key, grids[shown].colors[key])) {
+        shown++;
+      }
+      TEST_ASSERT_TRUE_MESSAGE(shown < grids.size(), "an older color");
+      // Of the presses that are long enough ago, the latest one.
+      size_t due = 0;
+      while (due + 1 < grids.size() && elapsed >= due * gap + SPREAD_MS) due++;
+      bool isInTime = false;
+      for (size_t i = due; i < grids.size(); i++) {
+        isInTime |= showsColor(t, key, grids[i].colors[key]);
+      }
+      TEST_ASSERT_TRUE_MESSAGE(isInTime, "too late");
+      if (elapsed >= lastAt + SPREAD_MS) {
+        assertColor(grids.back().colors[key], t.key(key));
+      }
+    }
+    t.wait(1);
+  }
+  // Every press counted, as the Puzzle is solved with the fewest.
+  checkRainbowRipple(t, solution.back(), {}, 0);
+}
+
+void test_presses_count_at_once_while_colors_are_spreading() {
+  for (uint32_t gap : {0, 1, 10, 40, 100, 200, 249, 400}) {
+    for (uint32_t seed = 0; seed < 12; seed++) {
+      FloodToy t(seed);
+      t.playOn(seed);
+      checkQuickPresses(t, gap);
+    }
+  }
 }
 
 void test_any_presses_that_count_lead_to_a_single_color() {
@@ -83,8 +214,8 @@ void test_any_presses_that_count_lead_to_a_single_color() {
       const uint8_t key = findKey(grid, true, seed + 5 * presses);
       TEST_ASSERT_LESS_THAN_UINT8(KEY_COUNT, key);
       grid.press(key);
-      t.settle();
       t.tap(key);
+      t.wait(SPREAD_MS);
       checkGrid(t, grid, 1);
       presses++;
     }
@@ -126,6 +257,7 @@ static void checkNextPuzzleAfterPause(FloodToy &t) {
 // last, which gave the grid this color.
 static void checkSolved(FloodToy &t, uint8_t last, const Color &color,
                         bool isRainbow) {
+  t.wait(SPREAD_MS);
   for (uint16_t elapsed = 0; elapsed < STILL_MS; elapsed++) {
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
       assertColor(color, t.key(key));
@@ -219,7 +351,7 @@ void test_puzzles_get_more_colors_and_longer_solutions() {
         varied++;
       }
       t.pressAll(solution);
-      t.wait(STILL_MS + RIPPLE_MS + PAUSE_MS);
+      t.wait(NEXT_PUZZLE_AFTER_MS);
     }
   }
   const Difficulty last = DIFFICULTIES[5];
@@ -254,7 +386,7 @@ void test_each_puzzle_has_new_colors_that_are_far_apart() {
       TEST_ASSERT_TRUE_MESSAGE(isNew, "the same colors again");
       previous = palette;
       t.pressAll(grid.solution());
-      t.wait(STILL_MS + RIPPLE_MS + PAUSE_MS);
+      t.wait(NEXT_PUZZLE_AFTER_MS);
     }
   }
   TEST_ASSERT_EQUAL(RAINBOW_LENGTH,
@@ -271,7 +403,7 @@ void test_presses_are_ignored_until_the_next_puzzle_appears() {
   }
   // Not up to the very end, as the last presses take effect after settling.
   checkPressesIgnored(t, untouched,
-                      STILL_MS + RIPPLE_MS + PAUSE_MS - 3 * Toy::DEBOUNCE_MS);
+                      NEXT_PUZZLE_AFTER_MS - 3 * Toy::DEBOUNCE_MS);
   t.settle();
   untouched.settle();
   assertSameFrame(untouched, t);
@@ -285,11 +417,12 @@ void test_press_counts_before_an_update_has_shown_the_next_puzzle() {
   Grid grid = ahead.read();
   FloodToy t(1);
   t.pressAll(t.read().solution());
-  t.wait(STILL_MS + RIPPLE_MS + PAUSE_MS - 1);
+  t.wait(NEXT_PUZZLE_AFTER_MS - 1);
   t.now++;
   const uint8_t key = findKey(grid, true, 0);
   t.tap(key);
   grid.press(key);
+  t.wait(SPREAD_MS);
   checkGrid(t, grid, 1);
 }
 
@@ -339,8 +472,11 @@ void test_corners_open_the_menu_at_any_moment_and_flood_starts_afresh() {
   begun.tap(findKey(begun.read(), true, 0));
   checkMenuAndFreshStart(begun);
 
-  // While the grid stands still, in the ripple and in the pause after it.
-  for (uint16_t elapsed : {50, 600, 1500}) {
+  // While the last color spreads, while the grid stands still, in the ripple
+  // and in the pause after it.
+  const uint32_t rippleAt = SPREAD_MS + STILL_MS;
+  for (uint32_t elapsed : {SPREAD_MS / 5, SPREAD_MS + 50, rippleAt + 300,
+                           rippleAt + RIPPLE_MS + 50}) {
     FloodToy solved(1);
     solved.playOn(8);
     solved.pressAll(solved.read().solution());
@@ -381,6 +517,8 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_area_breathes_from_a_corner_and_all_other_keys_are_steady);
   RUN_TEST(test_any_key_of_a_touching_color_lets_the_area_take_it_in);
+  RUN_TEST(test_new_color_spreads_through_the_area_from_its_corner);
+  RUN_TEST(test_presses_count_at_once_while_colors_are_spreading);
   RUN_TEST(test_any_presses_that_count_lead_to_a_single_color);
   RUN_TEST(test_presses_that_would_gain_nothing_do_nothing);
   RUN_TEST(test_solving_with_the_fewest_presses_plays_a_rainbow_ripple);

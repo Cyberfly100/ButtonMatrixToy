@@ -22,8 +22,8 @@ void Flood::showNewPuzzle(uint32_t appearedAt, RandomSource &random) {
   choosePuzzle(random);
   chooseColors(random);
   area_ = puzzle_.startingArea(corner_);
-  areaColor_ = puzzle_.colorOf(corner_);
-  breathingSince_ = appearedAt;
+  // As if its color had just spread, so that it breathes from now on.
+  spreads_[0] = {area_, puzzle_.colorOf(corner_), appearedAt - SPREAD_MS};
   presses_ = 0;
 }
 
@@ -81,7 +81,7 @@ bool Flood::endPhaseIfOver(ModeContext &context) {
       return false;  // only ends by a Key press
     case Phase::SOLVED:
       return clock_.moveOnAfter(
-          SOLVED_MS,
+          SPREAD_MS + SOLVED_MS,
           presses_ == length_ ? Phase::RAINBOW_RIPPLE : Phase::GREEN_RIPPLE,
           context.now);
     case Phase::RAINBOW_RIPPLE:
@@ -110,9 +110,8 @@ void Flood::press(uint8_t key, uint32_t now) {
   const KeySet grown = puzzle_.grown(area_, color);
   if (grown == area_) return;
   area_ = grown;
-  areaColor_ = color;
-  breathingSince_ = now;  // so that the new color shows at full strength first
   presses_++;
+  spreads_[presses_] = {area_, color, now};
   lastPressed_ = key;
   if (area_ == WHOLE_GRID) clock_.begin(Phase::SOLVED, now);
 }
@@ -123,11 +122,8 @@ void Flood::draw(ModeContext &context) {
   frame.clear();
   switch (clock_.phase()) {
     case Phase::PLAYING:
-      drawGrid(frame, breath(context.now - breathingSince_, BREATH_MS,
-                             BREATH_MINIMUM));
-      break;
     case Phase::SOLVED:
-      drawGrid(frame, 1);
+      drawGrid(frame, context.now);
       break;
     case Phase::RAINBOW_RIPPLE:
       drawRainbowRipple(frame, elapsed, lastPressed_);
@@ -140,11 +136,30 @@ void Flood::draw(ModeContext &context) {
   }
 }
 
-void Flood::drawGrid(Frame &frame, float areaLevel) const {
-  const Color areaColor = scaled(rainbow(positions_[areaColor_]), areaLevel);
+void Flood::drawGrid(Frame &frame, uint32_t now) const {
+  const float farthest = farthestDistance(corner_);
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    frame.keys[key] = area_ & keyBit(key)
-                          ? areaColor
-                          : rainbow(positions_[puzzle_.colorOf(key)]);
+    const uint32_t delay = SPREAD_MS * (distance(corner_, key) / farthest);
+    frame.keys[key] = shownColor(key, delay, now);
   }
+}
+
+Color Flood::shownColor(uint8_t key, uint32_t delay, uint32_t now) const {
+  // All colors take equally long to reach a Key. So when several are spreading,
+  // they reach it in the order of the presses, and the latest one stays.
+  for (uint8_t i = presses_ + 1; i-- > 0;) {
+    const Spread &spread = spreads_[i];
+    if (!(spread.area & keyBit(key)) || now - spread.startedAt < delay) {
+      continue;
+    }
+    return scaled(rainbow(positions_[spread.color]), levelOf(spread, now));
+  }
+  return rainbow(positions_[puzzle_.colorOf(key)]);
+}
+
+float Flood::levelOf(const Spread &spread, uint32_t now) {
+  const uint32_t elapsed = now - spread.startedAt;
+  // At full strength until it has spread, and for good once the grid is solved.
+  if (elapsed < SPREAD_MS || spread.area == WHOLE_GRID) return 1;
+  return breath(elapsed - SPREAD_MS, BREATH_MS, BREATH_MINIMUM);
 }
