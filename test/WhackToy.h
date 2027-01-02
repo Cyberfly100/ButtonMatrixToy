@@ -11,9 +11,10 @@ static const uint8_t MOLES = 160;  // in a complete Run
 static const uint8_t MOLES_PER_POINT = 5;
 static const uint32_t OPENING_PAUSE_MS = 1000;
 static const uint32_t FIRST_INTERVAL_MS = 600;
-static const uint32_t LAST_INTERVAL_MS = 70;
+static const uint32_t LAST_INTERVAL_MS = 115;
+static const double INTERVAL_VARIATION = 0.4;  // at most, up and down
 static const uint32_t FIRST_LIT_MS = 1300;
-static const uint32_t LAST_LIT_MS = 450;
+static const uint32_t LAST_LIT_MS = 650;
 static const double DIMMEST_LEVEL = 0.2;
 static const uint32_t LATE_MS = 100;  // for a hit after a Mole went dark
 static const uint32_t REST_MS = 500;
@@ -33,6 +34,7 @@ inline uint32_t valueAfter(uint8_t hits, uint32_t first, uint32_t last) {
   const double progress = hits / (MOLES - 1.0);
   return lround(first * pow(static_cast<double>(last) / first, progress));
 }
+// On average.
 inline uint32_t intervalAfter(uint8_t hits) {
   return valueAfter(hits, FIRST_INTERVAL_MS, LAST_INTERVAL_MS);
 }

@@ -38,18 +38,48 @@ void test_mole_dims_evenly_to_a_fifth_and_then_goes_dark() {
 }
 
 void test_keys_light_up_faster_and_for_a_shorter_time_with_every_hit() {
+  double shortest = 1;  // intervals, compared to the average one
+  double longest = 1;
+  double sum = 0;
+  uint16_t count = 0;
   for (uint8_t hits = 0; hits < MOLES; hits += 3) {  // up to the last one
-    for (uint32_t seed : {1, 2}) {
+    for (uint32_t seed : {1, 2, 3, 4}) {
       WhackToy t(seed, 0xFFFFE000u);  // the clock wraps during the Runs
       playTo(t, hits);
       const uint8_t first = t.waitForNextKey();
       const uint32_t litUpAt = t.now;
       t.waitForNextKey();
-      TEST_ASSERT_UINT32_WITHIN_MESSAGE(1, intervalAfter(hits),
-                                        t.now - litUpAt, "interval");
+      const double interval =
+          static_cast<double>(t.now - litUpAt) / intervalAfter(hits);
+      shortest = std::min(shortest, interval);
+      longest = std::max(longest, interval);
+      sum += interval;
+      count++;
       while (t.isLit(first)) t.wait(1);
       TEST_ASSERT_UINT32_WITHIN_MESSAGE(1, litMsAfter(hits), t.now - litUpAt,
                                         "lit time");
+    }
+  }
+  // An interval is a whole number of milliseconds.
+  TEST_ASSERT_TRUE(shortest > 1 - INTERVAL_VARIATION - 0.01);
+  TEST_ASSERT_TRUE(shortest < 1 - INTERVAL_VARIATION + 0.05);
+  TEST_ASSERT_TRUE(longest < 1 + INTERVAL_VARIATION + 0.01);
+  TEST_ASSERT_TRUE(longest > 1 + INTERVAL_VARIATION - 0.05);
+  TEST_ASSERT_TRUE_MESSAGE(fabs(sum / count - 1) < 0.06, "average");
+}
+
+void test_hits_do_not_change_when_the_next_key_lights_up() {
+  for (uint32_t seed = 0; seed < 20; seed++) {
+    WhackToy untouched(seed);
+    untouched.waitForNextKey();
+    untouched.waitForNextKey();
+    for (uint32_t reaction : {1, 150, 340}) {
+      WhackToy t(seed);
+      const uint8_t mole = t.waitForNextKey();
+      t.wait(reaction);
+      t.tap(mole);
+      t.waitForNextKey();
+      TEST_ASSERT_EQUAL_UINT32(untouched.now, t.now);
     }
   }
 }
@@ -73,8 +103,8 @@ static void checkHitFlash(WhackToy &t, uint8_t hit) {
     checkBrightWhite(t.key(hit));
     for (uint8_t i = 0; i < KEY_COUNT; i++) {
       if (i == hit) continue;
-      TEST_ASSERT_EQUAL(others[i], t.isMole(i));
-      if (!others[i]) assertColor(OFF, t.key(i));
+      if (others[i]) TEST_ASSERT_TRUE(t.isMole(i));
+      if (!t.isMole(i)) assertColor(OFF, t.key(i));  // or a new one
     }
     t.wait(1);
   }
@@ -95,8 +125,7 @@ void test_press_less_than_100_ms_after_a_mole_went_dark_is_a_hit() {
   for (uint32_t late : {0u, 1u, LATE_MS - 1}) {
     WhackToy t(1, 0u - OPENING_PAUSE_MS - FIRST_LIT_MS);
     const uint8_t first = t.waitForNextKey();
-    t.waitForNextKey();
-    t.wait(FIRST_LIT_MS - FIRST_INTERVAL_MS);
+    t.wait(FIRST_LIT_MS);
     if (late > 0) t.wait(late);
     assertColor(OFF, t.key(first));
     t.tap(first);
@@ -186,28 +215,43 @@ void test_keys_only_light_up_after_500_ms_of_darkness() {
 // Checks every moment of a Run that nobody plays, from its start right now up
 // to the third Escape.
 static uint8_t checkRunNobodyPlays(WhackToy &t) {
-  static const uint8_t MOST = 8;  // more than light up in that time
+  static const uint8_t MOST = 16;  // more than light up in that time
+  static const uint32_t NEVER = 0u - 100000;
   uint8_t moles[MOST];
-  const auto litUpAt = [](uint8_t i) {
-    return OPENING_PAUSE_MS + i * FIRST_INTERVAL_MS;
-  };
+  uint32_t litUpAt[MOST];
+  for (uint32_t &at : litUpAt) at = NEVER;
+  uint8_t count = 0;
   const auto escapesAt = [&](uint8_t i) {
-    return litUpAt(i) + FIRST_LIT_MS + LATE_MS;
+    return litUpAt[i] + FIRST_LIT_MS + LATE_MS;
   };
-  for (uint32_t elapsed = 0; elapsed < escapesAt(2); elapsed++) {
+  for (uint32_t elapsed = 0; count < 3 || elapsed < escapesAt(2); elapsed++) {
+    TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(10000, elapsed, "the Run goes on");
+    for (uint8_t i = 0; i < KEY_COUNT; i++) {
+      if (!(t.key(i) == MOLE)) continue;
+      // It takes a few milliseconds until a Mole visibly dims.
+      if (count > 0 && moles[count - 1] == i &&
+          elapsed - litUpAt[count - 1] < FIRST_LIT_MS) {
+        continue;
+      }
+      if (count == 0) {
+        TEST_ASSERT_EQUAL_UINT32(OPENING_PAUSE_MS, elapsed);
+      } else {
+        TEST_ASSERT_UINT32_WITHIN(
+            lround(FIRST_INTERVAL_MS * INTERVAL_VARIATION) + 1,
+            FIRST_INTERVAL_MS, elapsed - litUpAt[count - 1]);
+      }
+      TEST_ASSERT_LESS_THAN_UINT8(MOST, count);
+      moles[count] = i;
+      litUpAt[count] = elapsed;
+      count++;
+    }
     const bool glows =
         elapsed - escapesAt(0) < FIRST_GLOW_MS ||
         elapsed - escapesAt(1) < SECOND_GLOW_MS;
     Color expected[KEY_COUNT];
     for (Color &color : expected) color = glows ? GLOW : OFF;
-    for (uint8_t i = 0; i < MOST; i++) {
-      if (elapsed < litUpAt(i)) break;
-      const uint32_t since = elapsed - litUpAt(i);
-      if (since == 0) {
-        moles[i] = 0;
-        while (moles[i] < KEY_COUNT && t.key(moles[i]) != MOLE) moles[i]++;
-        TEST_ASSERT_TRUE_MESSAGE(moles[i] < KEY_COUNT, "no new Mole");
-      }
+    for (uint8_t i = 0; i < count; i++) {
+      const uint32_t since = elapsed - litUpAt[i];
       if (since >= FIRST_LIT_MS) continue;
       expected[moles[i]] = dimmed(MOLE, since, FIRST_LIT_MS);
     }
@@ -247,29 +291,27 @@ void test_hit_during_the_glow_flashes_on_its_key_only() {
   t.wait(OPENING_PAUSE_MS + FIRST_LIT_MS + LATE_MS);
   const uint8_t mole = t.dimmestMole();
   t.tap(mole);
-  const uint8_t other = t.dimmestMole();
   for (uint32_t elapsed = 0; elapsed < FIRST_GLOW_MS; elapsed++) {
     for (uint8_t i = 0; i < KEY_COUNT; i++) {
       if (i == mole) {
         checkBrightWhite(t.key(i));
-      } else if (i == other) {
-        TEST_ASSERT_TRUE(t.isMole(i));
-      } else {
+      } else if (!t.isMole(i)) {
         assertColor(GLOW, t.key(i));
       }
     }
     t.wait(1);
   }
-  TEST_ASSERT_EQUAL_UINT8(other, t.litKey());
+  for (uint8_t i = 0; i < KEY_COUNT; i++) {
+    if (!t.isMole(i)) assertColor(OFF, t.key(i));
+  }
 }
 
 void test_late_hit_prevents_the_third_escape() {
   WhackToy t(1);
-  const uint32_t thirdDarkMs =
-      OPENING_PAUSE_MS + 2 * FIRST_INTERVAL_MS + FIRST_LIT_MS;
-  t.wait(thirdDarkMs - 1);
-  const uint8_t third = t.dimmestMole();
-  t.wait(LATE_MS);
+  t.waitForNextKey();
+  t.waitForNextKey();
+  const uint8_t third = t.waitForNextKey();
+  t.wait(FIRST_LIT_MS + LATE_MS - 1);
   t.tap(third);
   checkBrightWhite(t.key(third));
   t.wait(1);
@@ -556,7 +598,9 @@ void test_corners_open_the_menu_at_any_time_and_whack_starts_afresh() {
   checkMenuAndNewRun(playing);
 
   WhackToy glowing(1);
-  glowing.wait(OPENING_PAUSE_MS + FIRST_INTERVAL_MS + FIRST_LIT_MS + LATE_MS);
+  glowing.waitForNextKey();
+  glowing.waitForNextKey();
+  glowing.wait(FIRST_LIT_MS + LATE_MS);
   checkMenuAndNewRun(glowing);
 
   WhackToy mistaken(1);
@@ -639,6 +683,7 @@ int main() {
   RUN_TEST(test_first_mole_lights_up_after_a_dark_pause_of_one_second);
   RUN_TEST(test_mole_dims_evenly_to_a_fifth_and_then_goes_dark);
   RUN_TEST(test_keys_light_up_faster_and_for_a_shorter_time_with_every_hit);
+  RUN_TEST(test_hits_do_not_change_when_the_next_key_lights_up);
   RUN_TEST(test_key_keeps_the_time_it_was_given_when_it_lit_up);
   RUN_TEST(test_hit_mole_flashes_white_and_goes_dark);
   RUN_TEST(test_press_less_than_100_ms_after_a_mole_went_dark_is_a_hit);

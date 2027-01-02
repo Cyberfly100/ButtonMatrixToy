@@ -15,9 +15,12 @@ class Whack : public Mode {
   // Both shrink by the same percentage with every hit, from the first value
   // without any to the last one before the final hit.
   static const uint32_t FIRST_INTERVAL_MS = 600;  // between new Keys
-  static const uint32_t LAST_INTERVAL_MS = 70;
+  static const uint32_t LAST_INTERVAL_MS = 115;
+  // Each interval is longer or shorter by up to this share. In a steady rhythm,
+  // new Keys would seem to be caused by the presses.
+  static constexpr float INTERVAL_VARIATION = 0.4f;
   static const uint32_t FIRST_LIT_MS = 1300;
-  static const uint32_t LAST_LIT_MS = 450;
+  static const uint32_t LAST_LIT_MS = 650;
   // What a Key has dimmed to when it goes dark.
   static constexpr float DIMMEST_LEVEL = 0.2f;
 
@@ -82,6 +85,8 @@ class Whack : public Mode {
   uint8_t score() const { return hits_ / MOLES_PER_POINT; }
   // Ends the Run because of this Key.
   void endRun(Phase phase, uint8_t key, uint32_t now, ModeContext &context);
+  // Random, around the one after the hits so far.
+  uint32_t nextInterval(RandomSource &random) const;
   // Random, with the chance after the hits so far.
   bool isNextATrap(RandomSource &random) const;
   void lightUpKey(uint32_t now, RandomSource &random);

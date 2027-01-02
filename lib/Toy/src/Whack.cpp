@@ -106,7 +106,7 @@ bool Whack::handleNextPlayEvent(ModeContext &context) {
   }
   if (!isNewKeyDue) return false;
   litUpAt_ += intervalMs_;
-  intervalMs_ = atCurrentPace(FIRST_INTERVAL_MS, LAST_INTERVAL_MS);
+  intervalMs_ = nextInterval(context.random);
   lightUpKey(litUpAt_, context.random);
   return true;
 }
@@ -137,6 +137,12 @@ void Whack::endState(uint8_t index, ModeContext &context) {
     key.state = State::DARK;  // since it was a late Mole
     escape(index, endedAt, context);
   }
+}
+
+uint32_t Whack::nextInterval(RandomSource &random) const {
+  const float position = random.below(65536) / 32768.0f - 1;  // from -1 to 1
+  return lroundf(atCurrentPace(FIRST_INTERVAL_MS, LAST_INTERVAL_MS) *
+                 (1 + INTERVAL_VARIATION * position));
 }
 
 bool Whack::isNextATrap(RandomSource &random) const {
