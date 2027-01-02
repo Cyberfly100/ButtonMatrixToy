@@ -99,7 +99,7 @@ void Toy::acceptChange(uint8_t key, uint32_t now) {
 }
 
 void Toy::startFadeIfDue(uint32_t now) {
-  if (!sleep_.beginIfDue(now)) return;
+  if (!sleep_.beginIfDue(now, modes_[currentIndex_]->sleepWait())) return;
   ignoresPresses_ = true;
   updateModeOrMenu(sleep_.modeTime(now));
 }
@@ -127,6 +127,7 @@ void Toy::handlePress(uint8_t key, uint32_t modeTime) {
   // Even if no update came in time, so that it is saved without this press.
   requestPictureSaveIfDue(modeTime);
   const Picture before = picture_;
+  toldOf_ |= keyBit(key);
   ModeContext context = contextAt(modeTime);
   modes_[currentIndex_]->keyPressed(key, context);
   notePictureChange(before, modeTime);
@@ -134,6 +135,12 @@ void Toy::handlePress(uint8_t key, uint32_t modeTime) {
 }
 
 void Toy::handleRelease(uint8_t key, uint32_t modeTime) {
+  if (toldOf_ & keyBit(key)) {
+    toldOf_ &= ~keyBit(key);
+    ModeContext context = contextAt(modeTime);
+    modes_[currentIndex_]->keyReleased(key, context);
+    return;
+  }
   if (!isCorner(key)) return;
   if (menu_ == Menu::OPEN) {
     if (!ignoresPresses_) choose(key, modeTime);
@@ -225,6 +232,7 @@ ModeContext Toy::contextAt(uint32_t modeTime) {
 
 void Toy::startCurrentMode(uint32_t modeTime) {
   menu_ = Menu::CLOSED;
+  toldOf_ = 0;
   // Not while the Menu is open, as the player may try several levels, and
   // saving takes time and wears the memory.
   requestSaveIfChanged();
@@ -241,6 +249,7 @@ void Toy::openMenu(uint32_t modeTime) {
   requestPictureSaveIfChanged();
   requestBestScoreSaveIfNew();  // as the Mode will not go on
   menu_ = Menu::AWAITING_RELEASE;
+  toldOf_ = 0;
   menuShownSince_ = modeTime;
   drawMenu(modeTime);
 }

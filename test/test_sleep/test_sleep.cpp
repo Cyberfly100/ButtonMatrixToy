@@ -349,6 +349,88 @@ void test_waking_with_all_corners_does_not_open_the_menu() {
   TEST_ASSERT_TRUE(t.showsMenu());
 }
 
+static const uint8_t PAINT = 12;  // its number as a Mode
+// The Picture stays lit for longer.
+static const uint32_t PAINT_WAIT_MS = 10 * 60 * 1000;
+
+static uint32_t waitOf(uint8_t mode) {
+  return mode == PAINT ? PAINT_WAIT_MS : WAIT_MS;
+}
+
+// Starts with this Mode and Sleep turned on.
+struct SleepyShippedToy : ShippedToy {
+  explicit SleepyShippedToy(uint8_t mode, uint32_t startTime = 0)
+      : ShippedToy(mode, 1, startTime) {
+    toy.turnOnSleep();
+  }
+};
+
+void test_every_shipped_mode_waits_for_its_own_time() {
+  for (uint8_t mode = 1; mode <= ModeList::COUNT; mode++) {
+    // From the start, and from a press, after which the clock wraps around.
+    SleepyShippedToy t(mode, 0u - waitOf(mode) - 1000);
+    checkFadeStartsIn(waitOf(mode), t);
+    t.tap(5);
+    checkFadeStartsIn(waitOf(mode), t);
+    t.wait(FADE_MS - 2);
+    TEST_ASSERT_FALSE(t.toy.isAsleep());
+    t.wait(1);
+    assertAsleep(t);
+  }
+}
+
+void test_late_update_shows_what_is_due_in_paint() {
+  SleepyShippedToy fading(PAINT);
+  fading.wait(PAINT_WAIT_MS + FADE_MS - 1);
+  TEST_ASSERT_LESS_THAN_FLOAT(0.1f, fading.toy.brightness());
+  TEST_ASSERT_FALSE(fading.toy.isAsleep());
+  SleepyShippedToy woken(PAINT);
+  woken.now += PAINT_WAIT_MS;
+  woken.press(5);
+  TEST_ASSERT_TRUE(woken.isDark());  // so it did not paint
+  SleepyShippedToy painted(PAINT);
+  painted.now += PAINT_WAIT_MS - 1;
+  painted.press(5);
+  TEST_ASSERT_EQUAL_UINT8(5, painted.litKey());
+}
+
+// Chooses a Mode other than 1 and 4, whose Keys are corners.
+static void choose(uint8_t mode, HandheldToy &t) {
+  t.openMenu();
+  t.settle();
+  t.tap(mode - 1);
+}
+
+void test_changing_the_mode_applies_the_time_of_the_new_one() {
+  SleepyShippedToy t(PAINT);
+  t.wait(PAINT_WAIT_MS - 1000);  // longer than the other Mode would wait
+  choose(2, t);
+  checkFadeStartsIn(WAIT_MS, t);
+  t.tap(5);
+  t.wait(WAIT_MS - 1000);
+  choose(PAINT, t);
+  checkFadeStartsIn(PAINT_WAIT_MS, t);
+}
+
+void test_mode_chosen_by_releasing_a_corner_applies_its_time() {
+  SleepyShippedToy t(PAINT);
+  t.openMenu();
+  t.settle();
+  t.press(3);
+  t.wait(1000);
+  t.release(3);
+  checkFadeStartsIn(WAIT_MS - 1000, t);  // from the press, as always
+}
+
+void test_menu_waits_as_long_as_the_mode_it_was_opened_from() {
+  for (uint8_t mode : {static_cast<uint8_t>(2), PAINT}) {
+    SleepyShippedToy t(mode);
+    t.pressCorners();
+    checkFadeStartsIn(waitOf(mode), t);
+    TEST_ASSERT_TRUE(t.showsMenu());
+  }
+}
+
 // Shows the time it is given, counted from its start.
 class Clock : public Mode {
  public:
@@ -520,12 +602,13 @@ void test_every_shipped_mode_goes_on_as_without_sleep() {
     for (uint32_t seed = 1; seed <= 4; seed++) {
       const uint32_t sleepTime = WAKING_TIMES[seed - 1] - WAIT_MS;
       const bool isUpdatedLate = seed % 2 == 0;
-      TwinToys pair(mode, seed, 0u - seed * WAIT_MS / 2);
+      TwinToys pair(mode, seed, 0u - seed * waitOf(mode) / 2);
       pair.playAtRandom(30);
       const uint8_t lastKey = pair.random.below(KEY_COUNT);
       pair.sleepy.press(lastKey);
       pair.awake.press(lastKey);
-      for (uint32_t elapsed = STEP_MS; elapsed < WAIT_MS; elapsed += STEP_MS) {
+      for (uint32_t elapsed = STEP_MS; elapsed < waitOf(mode);
+           elapsed += STEP_MS) {
         pair.wait(STEP_MS);
         pair.check();
       }
@@ -631,6 +714,11 @@ int main() {
   RUN_TEST(test_contacts_that_bounce_while_the_toy_is_woken_press_nothing);
   RUN_TEST(test_press_that_is_put_off_while_others_are_held_does_not_count);
   RUN_TEST(test_waking_with_all_corners_does_not_open_the_menu);
+  RUN_TEST(test_every_shipped_mode_waits_for_its_own_time);
+  RUN_TEST(test_late_update_shows_what_is_due_in_paint);
+  RUN_TEST(test_changing_the_mode_applies_the_time_of_the_new_one);
+  RUN_TEST(test_mode_chosen_by_releasing_a_corner_applies_its_time);
+  RUN_TEST(test_menu_waits_as_long_as_the_mode_it_was_opened_from);
   RUN_TEST(test_time_stands_still_for_the_mode_from_the_fade_until_waking);
   RUN_TEST(test_time_stands_still_from_when_the_fade_was_due);
   RUN_TEST(test_time_stands_still_each_time_the_toy_sleeps);

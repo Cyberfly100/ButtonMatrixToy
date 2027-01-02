@@ -155,6 +155,9 @@ class Toy {
   // From the start of the fade until all Keys are released after waking.
   bool ignoresPresses_ = false;
 
+  // Down since a press the Mode was told of. None while the Menu is shown.
+  KeySet toldOf_ = 0;
+
   Menu menu_ = Menu::CLOSED;
   // Both of these in `modeTime`.
   uint32_t menuShownSince_ = 0;
