@@ -146,6 +146,127 @@ void test_several_held_keys_are_painted_each() {
   checkPicture({{1, RED}, {2, RED}, {5, RED}, {9, RED}}, t);
 }
 
+// How long a Key is held until it goes dark.
+static const uint32_t ERASE_MS = 500;
+
+void test_key_goes_dark_after_it_was_held() {
+  for (uint32_t startTime : {0u, 0u - 200}) {  // the clock wraps around, or not
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      PaintToy t(startTime);
+      t.paint(otherKey(key), 3);
+      t.press(key);
+      for (uint32_t elapsed = 0; elapsed < ERASE_MS; elapsed++) {
+        checkPicture({{key, YELLOW}, {otherKey(key), YELLOW}}, t);
+        t.wait(1);
+      }
+      checkPicture({{otherKey(key), YELLOW}}, t);
+      t.release(key);
+      t.wait(1000);
+      checkPicture({{otherKey(key), YELLOW}}, t);
+    }
+  }
+}
+
+void test_erasing_does_not_depend_on_how_often_the_toy_updates() {
+  for (uint32_t heldFor : {ERASE_MS - 1, ERASE_MS}) {
+    PaintToy t;
+    t.paint(1);
+    t.press(6);
+    t.now += heldFor;
+    t.release(6);
+    t.paint(2);
+    if (heldFor < ERASE_MS) {
+      checkPicture({{1, RED}, {2, RED}, {6, RED}}, t);
+    } else {
+      checkPicture({{1, RED}, {2, RED}}, t);
+    }
+  }
+}
+
+// Holds a Key until it is dark.
+static void erase(uint8_t key, PaintToy &t) {
+  t.press(key);
+  t.wait(ERASE_MS);
+  assertColor(OFF, t.key(key));
+  t.release(key);
+  t.settle();
+}
+
+void test_erasing_a_key_keeps_the_brush() {
+  for (uint8_t place = 0; place < PAINT_COLORS; place++) {
+    PaintToy t;
+    t.paint(1, place + 1);
+    t.paint(2);
+    erase(2, t);  // had the color of the Brush, so the press stepped on
+    erase(3, t);  // was dark
+    t.paint(4);
+    checkPicture({{1, place}, {4, place}}, t);
+  }
+}
+
+void test_several_held_keys_go_dark_each_at_its_own_time() {
+  PaintToy t;
+  t.paint(9);
+  t.press(1);
+  t.wait(100);
+  t.press(2);
+  t.wait(200);
+  t.press(6);
+  t.wait(199);
+  checkPicture({{1, RED}, {2, RED}, {6, RED}, {9, RED}}, t);
+  t.wait(1);
+  checkPicture({{2, RED}, {6, RED}, {9, RED}}, t);
+  t.wait(100);
+  checkPicture({{6, RED}, {9, RED}}, t);
+  t.release(6);  // too early
+  t.wait(1000);
+  checkPicture({{6, RED}, {9, RED}}, t);
+}
+
+void test_erasing_several_keys_at_once_keeps_the_brush() {
+  for (bool isUpdatedLate : {true, false}) {
+    PaintToy t;
+    for (uint8_t key : {1, 2, 5, 6}) t.paint(key);
+    for (uint8_t key : {5, 1, 2}) {  // each press changes the Brush or not
+      t.press(key);
+      if (!isUpdatedLate) t.wait(10);
+    }
+    t.wait(ERASE_MS);
+    checkPicture({{6, RED}}, t);
+    for (uint8_t key : {1, 2, 5}) t.release(key);
+    t.settle();
+    t.paint(10);
+    checkPicture({{6, RED}, {10, RED}}, t);
+  }
+}
+
+void test_color_chosen_while_another_key_is_erased_stays_the_brush() {
+  PaintToy t;
+  t.press(1);
+  t.paint(2, 3);
+  t.wait(ERASE_MS);
+  checkPicture({{2, YELLOW}}, t);
+  t.release(1);
+  t.settle();
+  t.paint(5);
+  checkPicture({{2, YELLOW}, {5, YELLOW}}, t);
+}
+
+void test_bouncing_contact_does_not_interrupt_holding() {
+  PaintToy t;
+  t.press(6);
+  for (uint8_t i = 0; i < 4; i++) {
+    t.wait(3);
+    t.release(6);
+    t.wait(3);
+    t.press(6);
+  }
+  t.wait(ERASE_MS - 24 - 1);
+  checkPicture({{6, RED}}, t);
+  t.wait(1);
+  checkPicture({}, t);
+}
+
 // Chooses a Mode in the Menu.
 static void choose(uint8_t mode, HandheldToy &t) {
   t.openMenu();
@@ -317,8 +438,339 @@ void test_press_that_wakes_the_toy_does_not_paint() {
   checkPicture({{5, ORANGE}, {6, ORANGE}}, t);
 }
 
+// How long a single Key is held until the Picture flickers, and until it is
+// cleared.
+static const uint32_t FLICKER_MS = 2000;
+static const uint32_t CLEAR_MS = 3000;
+
+// A Picture with all eight colors, and a dark Key at the end.
+static const Picture COLORFUL = {
+    {1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 0}};
+static const uint8_t DARK_KEY = 15;
+
+// Checks for COLORFUL, but with one more Key that is dark.
+static void checkColorful(uint8_t darkKey, const HandheldToy &t) {
+  for (uint8_t key = 0; key < DARK_KEY; key++) {
+    const Color painted = paintColor(COLORFUL.keys[key] - 1);
+    assertColor(key == darkKey ? OFF : painted, t.key(key));
+  }
+  assertColor(OFF, t.key(DARK_KEY));
+}
+
+void test_holding_a_single_key_clears_the_picture() {
+  for (uint32_t startTime : {0u, 0u - 2500}) {  // the clock wraps, or not
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      PaintToy t(startTime);
+      startWith(COLORFUL, t);
+      t.press(key);
+      t.wait(ERASE_MS);
+      for (uint32_t elapsed = ERASE_MS; elapsed < FLICKER_MS; elapsed += 10) {
+        checkColorful(key, t);
+        t.wait(10);
+      }
+      t.wait(CLEAR_MS - FLICKER_MS - 1);
+      TEST_ASSERT_FALSE(t.isDark());
+      t.wait(1);
+      t.waitInTheDark(2000);  // while it is still held
+      t.release(key);
+      t.waitInTheDark(5000);
+      t.press(1);
+      checkPicture({{1, RED}}, t);
+    }
+  }
+}
+
+void test_picture_flickers_before_it_is_cleared() {
+  // As far apart as two colors have to be.
+  static const double CLEARLY_VISIBLE = 7;
+  PaintToy t;
+  startWith(COLORFUL, t);
+  t.press(DARK_KEY);
+  t.wait(FLICKER_MS - 1);
+  checkColorful(DARK_KEY, t);
+  uint8_t changes = 0;
+  uint32_t changedAt = 0;
+  bool wasDimmed = false;
+  for (uint32_t elapsed = 0; elapsed < CLEAR_MS - FLICKER_MS; elapsed++) {
+    t.wait(1);
+    const bool isDimmed = t.key(0) != paintColor(RED);
+    if (elapsed == 0) TEST_ASSERT_TRUE(isDimmed);  // warns at once
+    if (isDimmed != wasDimmed) {
+      // Calm enough to look at.
+      if (changes > 0) TEST_ASSERT_TRUE(elapsed - changedAt >= 100);
+      changes++;
+      changedAt = elapsed;
+    }
+    wasDimmed = isDimmed;
+    if (!isDimmed) {
+      checkColorful(DARK_KEY, t);
+      continue;
+    }
+    for (uint8_t key = 0; key < PAINT_COLORS; key++) {
+      TEST_ASSERT_TRUE(t.key(key) != OFF);  // still shows what will be lost
+      const Color dim = dimmed(t.key(key), 0.1);  // at the lowest Brightness
+      const Color lit = dimmed(paintColor(key), 0.1);
+      TEST_ASSERT_TRUE(perceivedDistance(dim, lit) > CLEARLY_VISIBLE);
+    }
+  }
+  TEST_ASSERT_TRUE(changes >= 5);
+  TEST_ASSERT_TRUE(changes <= 8);
+}
+
+void test_clearing_does_not_depend_on_how_often_the_toy_updates() {
+  PaintToy often;
+  startWith(COLORFUL, often);
+  often.press(3);
+  for (uint32_t elapsed = 0; elapsed < CLEAR_MS + 500; elapsed += 5) {
+    PaintToy once;
+    startWith(COLORFUL, once);
+    once.press(3);
+    once.wait(elapsed);
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      assertColor(often.key(key), once.key(key));
+    }
+    often.wait(5);
+  }
+}
+
+void test_letting_go_before_the_end_keeps_the_picture() {
+  for (uint32_t heldFor : {ERASE_MS, FLICKER_MS, FLICKER_MS + 400,
+                           CLEAR_MS - 1}) {
+    for (bool isUpdatedLate : {true, false}) {
+      PaintToy t;
+      startWith(COLORFUL, t);
+      t.press(6);
+      t.now += heldFor;
+      if (!isUpdatedLate) t.wait(0);
+      t.release(6);
+      for (uint32_t elapsed = 0; elapsed < 2 * CLEAR_MS; elapsed += 50) {
+        checkColorful(6, t);  // without flickering, at once
+        t.wait(50);
+      }
+    }
+  }
+}
+
+void test_release_that_comes_late_does_not_undo_clearing() {
+  PaintToy t;
+  startWith(COLORFUL, t);
+  t.press(6);
+  t.now += CLEAR_MS;
+  t.release(6);
+  t.waitInTheDark(1000);
+}
+
+void test_pressing_another_key_keeps_a_hold_from_clearing() {
+  for (uint32_t time : {0u, 100u, ERASE_MS, FLICKER_MS, FLICKER_MS + 400,
+                        CLEAR_MS - 1}) {
+    for (uint8_t released : {6, 9, 255}) {  // either one, or none
+      PaintToy t;
+      startWith(COLORFUL, t);
+      t.press(6);
+      t.now += time;  // without an update
+      t.press(9);
+      t.settle();
+      if (released != 255) t.release(released);
+      t.wait(ERASE_MS);
+      for (uint32_t elapsed = 0; elapsed < 2 * CLEAR_MS; elapsed += 50) {
+        t.wait(50);
+        assertColor(OFF, t.key(6 == released ? 9 : 6));
+        assertColor(paintColor(RED), t.key(0));  // neither gone nor flickering
+      }
+    }
+  }
+}
+
+void test_press_after_a_late_clear_paints_the_cleared_picture() {
+  PaintToy t;
+  startWith(COLORFUL, t);
+  t.press(6);
+  t.now += CLEAR_MS;
+  t.press(9);
+  checkPicture({{9, RED}}, t);
+  t.wait(ERASE_MS);
+  t.waitInTheDark(1000);
+}
+
+void test_clearing_keeps_the_brush_and_works_again() {
+  PaintToy t;
+  t.paint(1, 4);
+  for (uint8_t i = 0; i < 3; i++) {
+    t.press(1);  // steps the Brush on
+    t.wait(CLEAR_MS);
+    t.waitInTheDark(100);
+    t.release(1);
+    t.settle();
+    t.paint(1);
+    t.paint(2);
+    checkPicture({{1, GREEN}, {2, GREEN}}, t);
+  }
+}
+
+void test_keys_held_since_before_paint_started_neither_erase_nor_clear() {
+  for (bool isChosen : {true, false}) {
+    PaintToy t;
+    startWith(COLORFUL, t);
+    t.openMenu();
+    t.settle();
+    if (isChosen) {
+      t.press(PAINT - 1);
+    } else {
+      t.pressCorners();
+      t.settle();
+      for (uint8_t corner : {3, 12, 15}) t.release(corner);
+    }
+    for (uint32_t elapsed = 0; elapsed < 2 * CLEAR_MS; elapsed += 50) {
+      checkColorful(DARK_KEY, t);
+      t.wait(50);
+    }
+  }
+}
+
+void test_press_that_wakes_the_toy_neither_erases_nor_clears() {
+  PaintToy t;
+  t.toy.turnOnSleep();
+  startWith(COLORFUL, t);
+  t.wait(60 * 60 * 1000);
+  TEST_ASSERT_TRUE(t.toy.isAsleep());
+  t.press(6);
+  for (uint32_t elapsed = 0; elapsed < 2 * CLEAR_MS; elapsed += 50) {
+    checkColorful(DARK_KEY, t);
+    t.wait(50);
+  }
+  t.release(6);
+  t.settle();
+  checkColorful(DARK_KEY, t);
+  t.press(6);
+  t.wait(CLEAR_MS);
+  TEST_ASSERT_TRUE(t.isDark());
+}
+
+void test_key_held_into_sleep_is_done_when_it_is_released() {
+  // While the lights fade, while the toy is asleep, and after waking it.
+  for (uint32_t released : {1000u, 60u * 1000, 0u}) {
+    PaintToy t;
+    t.toy.turnOnSleep();
+    startWith(COLORFUL, t);
+    t.press(6);
+    t.press(9);  // so that nothing is cleared
+    while (t.toy.brightness() == 1) t.wait(100);
+    t.wait(released);
+    if (released) t.release(6);
+    if (released) t.release(9);
+    t.wait(60 * 60 * 1000);
+    t.press(1);  // wakes the toy
+    if (!released) t.release(6);
+    if (!released) t.release(9);
+    t.settle();
+    t.release(1);
+    t.settle();
+    assertColor(paintColor(ORANGE), t.key(1));
+    t.press(1);  // the only one held now
+    t.wait(CLEAR_MS - 1);
+    TEST_ASSERT_FALSE(t.isDark());
+    t.wait(1);
+    TEST_ASSERT_TRUE(t.isDark());
+  }
+}
+
 static const uint32_t COLOR_STEP_MS = 100;
 static const uint32_t SHOWN_MS = 1000;
+
+// Presses the corners that are not down yet, so that the Menu opens, and lets
+// it close by itself.
+static void openMenuWith(std::initializer_list<uint8_t> corners, PaintToy &t) {
+  for (uint8_t corner : corners) t.press(corner);
+  TEST_ASSERT_TRUE(t.showsMenu());
+  t.settle();
+  t.releaseCorners();
+  t.wait(Toy::MENU_TIMEOUT_MS + Toy::DEBOUNCE_MS);
+}
+
+void test_opening_the_menu_undoes_what_holding_a_corner_did() {
+  // Erased, flickering, cleared just now, also without an update, or long ago.
+  for (uint32_t heldFor : {ERASE_MS, FLICKER_MS, CLEAR_MS, 5 * CLEAR_MS}) {
+    for (uint8_t corner : CORNERS) {
+      PaintToy t;
+      startWith(COLORFUL, t);
+      t.press(corner);
+      t.now += heldFor;
+      for (uint8_t other : CORNERS) {
+        if (other != corner) t.press(other);
+      }
+      TEST_ASSERT_TRUE(t.showsMenu());
+      t.settle();
+      t.releaseCorners();
+      t.wait(Toy::MENU_TIMEOUT_MS);
+      checkColorful(DARK_KEY, t);
+    }
+  }
+}
+
+void test_opening_the_menu_undoes_erasing_by_several_corners() {
+  PaintToy t;
+  startWith(COLORFUL, t);
+  for (uint8_t corner : {0, 3, 12}) {
+    t.press(corner);
+    t.wait(ERASE_MS);
+  }
+  openMenuWith({15}, t);
+  checkColorful(DARK_KEY, t);
+}
+
+void test_keys_painted_after_a_corner_cleared_the_picture_stay() {
+  PaintToy t;
+  startWith({{1, 2, 3, 4, 5, 6}}, t);
+  t.press(0);
+  t.wait(CLEAR_MS);
+  t.paint(1, 3);
+  erase(2, t);
+  t.paint(9);
+  t.paint(3, 2);  // a corner, which is then pressed again for the Menu
+  openMenuWith({3, 12, 15}, t);
+  checkPicture({{0, RED}, {1, YELLOW}, {3, GREEN}, {4, TURQUOISE}, {5, BLUE},
+                {9, YELLOW}}, t);
+}
+
+void test_picture_stays_cleared_if_the_corner_was_released_before() {
+  PaintToy t;
+  startWith(COLORFUL, t);
+  t.press(0);
+  t.wait(CLEAR_MS);
+  t.press(3);  // held from here on
+  t.release(0);
+  t.settle();
+  openMenuWith({0, 12, 15}, t);
+  t.wait(SHOWN_MS);
+  TEST_ASSERT_TRUE(t.isDark());
+}
+
+void test_opening_the_menu_does_not_undo_clearing_by_another_key() {
+  for (bool isCornerHeld : {true, false}) {
+    PaintToy t;
+    startWith(COLORFUL, t);
+    if (isCornerHeld) {  // since before Paint started
+      t.openMenu();
+      t.settle();
+      t.pressCorners();
+      t.settle();
+      for (uint8_t corner : {3, 12, 15}) t.release(corner);
+      t.settle();
+    }
+    t.press(5);
+    t.wait(CLEAR_MS);
+    TEST_ASSERT_TRUE(t.isDark());
+    for (uint8_t corner : CORNERS) {
+      if (corner != 0 || !isCornerHeld) t.press(corner);
+    }
+    TEST_ASSERT_TRUE(t.showsMenu());
+    t.settle();
+    t.releaseCorners();
+    t.wait(Toy::MENU_TIMEOUT_MS + Toy::DEBOUNCE_MS);
+    t.wait(SHOWN_MS);
+    TEST_ASSERT_TRUE(t.isDark());
+  }
+}
 
 // Checks what is shown this long after Paint started with an empty Picture.
 static void checkColorsShown(uint32_t elapsed, const HandheldToy &t) {
@@ -353,7 +805,7 @@ void test_first_press_ends_the_colors_and_paints() {
     for (uint8_t key : {0, 4, 7, 15}) {
       PaintToy t;
       t.now += elapsed;
-      t.press(key);
+      t.tap(key);
       checkPicture({{key, RED}}, t);
       for (uint32_t i = 0; i < 2 * SHOWN_MS; i++) {
         t.wait(1);
@@ -402,6 +854,13 @@ int main() {
   RUN_TEST(test_painting_over_takes_the_color_painted_last);
   RUN_TEST(test_key_that_has_the_color_already_steps_on_however_it_got_it);
   RUN_TEST(test_several_held_keys_are_painted_each);
+  RUN_TEST(test_key_goes_dark_after_it_was_held);
+  RUN_TEST(test_erasing_does_not_depend_on_how_often_the_toy_updates);
+  RUN_TEST(test_erasing_a_key_keeps_the_brush);
+  RUN_TEST(test_several_held_keys_go_dark_each_at_its_own_time);
+  RUN_TEST(test_erasing_several_keys_at_once_keeps_the_brush);
+  RUN_TEST(test_color_chosen_while_another_key_is_erased_stays_the_brush);
+  RUN_TEST(test_bouncing_contact_does_not_interrupt_holding);
   RUN_TEST(test_picture_stays_while_other_modes_are_played);
   RUN_TEST(test_brush_is_red_whenever_paint_starts);
   RUN_TEST(test_paint_shows_the_picture_of_the_settings);
@@ -414,6 +873,22 @@ int main() {
   RUN_TEST(test_corners_held_since_before_paint_started_stay_as_they_were);
   RUN_TEST(test_key_that_chose_paint_does_not_paint);
   RUN_TEST(test_press_that_wakes_the_toy_does_not_paint);
+  RUN_TEST(test_holding_a_single_key_clears_the_picture);
+  RUN_TEST(test_picture_flickers_before_it_is_cleared);
+  RUN_TEST(test_clearing_does_not_depend_on_how_often_the_toy_updates);
+  RUN_TEST(test_letting_go_before_the_end_keeps_the_picture);
+  RUN_TEST(test_release_that_comes_late_does_not_undo_clearing);
+  RUN_TEST(test_pressing_another_key_keeps_a_hold_from_clearing);
+  RUN_TEST(test_press_after_a_late_clear_paints_the_cleared_picture);
+  RUN_TEST(test_clearing_keeps_the_brush_and_works_again);
+  RUN_TEST(test_keys_held_since_before_paint_started_neither_erase_nor_clear);
+  RUN_TEST(test_press_that_wakes_the_toy_neither_erases_nor_clears);
+  RUN_TEST(test_key_held_into_sleep_is_done_when_it_is_released);
+  RUN_TEST(test_opening_the_menu_undoes_what_holding_a_corner_did);
+  RUN_TEST(test_opening_the_menu_undoes_erasing_by_several_corners);
+  RUN_TEST(test_keys_painted_after_a_corner_cleared_the_picture_stay);
+  RUN_TEST(test_picture_stays_cleared_if_the_corner_was_released_before);
+  RUN_TEST(test_opening_the_menu_does_not_undo_clearing_by_another_key);
   RUN_TEST(test_empty_picture_shows_the_colors_one_after_another);
   RUN_TEST(test_colors_shown_do_not_depend_on_how_often_the_toy_updates);
   RUN_TEST(test_first_press_ends_the_colors_and_paints);
