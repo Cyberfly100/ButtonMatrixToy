@@ -21,7 +21,7 @@ Sixteen light-up buttons, twelve small games, and no screen. You hold it in your
 9. **Whack**: Press the green keys before they go dark, and leave the red ones alone. Two may slip away; the third ends the game, and so does a red one you press. Every fifth hit is a point, and it gets faster all the way to the last one, number 160.
 10. **Duel**: For two players, one on the left half of the keys and one on the right. Press one of yours when you are ready. Then wait in the dark until all keys turn green: whoever presses first gets a point. Other colors are only there to fool you, and if you press too early, the point goes to the other player. Five points win. If you both press at practically the same time, nobody gets one. In the browser, you need a keyboard or a touch screen for this.
 11. **Flood**: Turn the whole grid into one color. The keys that breathe are yours, starting from one corner. Press any key of a color next to them, and yours take on that color and swallow the keys of it that they touch. There is no way to lose, but use as few presses as possible and you get a rainbow. If you needed more, the same puzzle comes back once for a second try. It starts with three colors and goes up to six. If you are stuck, wait 30 seconds for a hint: a key of the best color to press next, which breathes white.
-12. **Paint**: Color the keys as you like. Press a key to give it the color you used last, and press it again for the next one. There are eight: red, orange, yellow, green, turquoise, blue, violet and white. You start with red. Hold a key to make it dark again, or several at once; your color stays the same. Hold a single key for three seconds to clear the whole picture. It flickers during the last second, so that you can still let go. Your picture stays while you play something else, until you switch the toy off.
+12. **Paint**: Color the keys as you like. Press a key to give it the color you used last, and press it again for the next one. There are eight: red, orange, yellow, green, turquoise, blue, violet and white. You start with red. Hold a key to make it dark again, or several at once; your color stays the same. Hold a single key for three seconds to clear the whole picture. It flickers during the last second, so that you can still let go. Your picture stays while you play something else, and also when you switch the toy off. For that, leave it alone for ten seconds or open the menu first, as this is when the toy saves it.
 
 Simon, Spot, Memory and Whack show your score on the keys: one colored key per point. Above 16, all keys are lit, and the ones that keep changing color count the extra points.
 
@@ -31,7 +31,7 @@ The key that blinks there is your best score in that game: in its own color up t
 
 Hold all four corners, then let go. The colored keys at the top are the games, in the order above. The four white keys at the bottom set the brightness. Press the corners again to go back without choosing, or wait ten seconds.
 
-The toy remembers your game, the brightness and your best scores when you switch it off. The browser version keeps its own. In the browser there is also a Menu button, because a mouse can't hold four corners at once.
+The toy remembers your game, the brightness, your best scores and your picture when you switch it off. The browser version keeps its own. In the browser there is also a Menu button, because a mouse can't hold four corners at once.
 
 ## When you put it down
 
@@ -63,7 +63,7 @@ The firmware expects the button board's interrupt line on pin 10.
 The browser version needs [Emscripten](https://emscripten.org/) in the version given in `simulator/EMSCRIPTEN_VERSION`. Add `?seed=123` to its address to get the same random numbers every time, which helps when chasing a bug.
 
 - `lib/Toy` holds the games and the menu. It knows nothing about the hardware: key presses and the time go in, colors come out.
-- `lib/SettingsCopy` is the format in which the toy saves the game, the brightness and the best scores.
+- `lib/SettingsCopy` is the format in which the toy saves the game, the brightness, the best scores and the picture.
 - `src` connects that to the board.
 - `simulator` connects it to a web page.
 
