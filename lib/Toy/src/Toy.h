@@ -74,6 +74,10 @@ class Toy {
   // Sleep.
   float brightness() const;
 
+  // The number of the Mode that is playing. While the Menu is open, it is still
+  // the one it was opened from.
+  uint8_t currentMode() const { return currentIndex_ + 1; }
+
   // Whether the lights are dark and stay so until a Key is pressed.
   bool isAsleep() const { return sleep_.isAsleep(); }
 

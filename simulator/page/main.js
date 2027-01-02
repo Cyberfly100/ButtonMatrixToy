@@ -25,15 +25,13 @@ const keys = [...grid.children];
 const modeName = document.getElementById('mode');
 const simulator = await createSimulator();
 
-// Like the Toy, takes a Mode that does not exist as Mode 1.
-function showModeName(number) {
-  const exists = number >= 1 && number <= simulator.modeCount();
-  modeName.textContent = simulator.modeName(exists ? number : 1);
+// Only touches the page for another name, as a screen reader may read it out.
+function showModeName() {
+  const name = simulator.modeName(simulator.currentMode());
+  if (modeName.textContent !== name) modeName.textContent = name;
 }
 
-const saved = loadSettings();
-simulator.start(chooseSeed(), saved, now());
-showModeName(saved.mode);
+simulator.start(chooseSeed(), loadSettings(), now());
 
 const holds = new Holds({
   press: (key) => simulator.keyPressed(key, now()),
@@ -48,12 +46,9 @@ letGoWhenAway(holds);
 function step() {
   simulator.update(now());
   showLights(keys, simulator.frame(), simulator.brightness());
-  // There is one whenever another Mode was chosen, among other reasons.
+  showModeName();
   const toSave = simulator.takeSaveRequest();
-  if (toSave) {
-    saveSettings(toSave);
-    showModeName(toSave.mode);
-  }
+  if (toSave) saveSettings(toSave);
   requestAnimationFrame(step);
 }
 step();

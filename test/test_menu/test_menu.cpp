@@ -258,6 +258,29 @@ void test_timeout_survives_the_clock_wrapping_around() {
   assertPlaying(1, 0, t);
 }
 
+void test_the_current_mode_stays_the_one_the_menu_was_opened_from() {
+  StandInToy t(4);
+  TEST_ASSERT_EQUAL_UINT8(1, t.toy.currentMode());
+  t.openMenu();
+  TEST_ASSERT_EQUAL_UINT8(1, t.toy.currentMode());
+  t.press(2);
+  TEST_ASSERT_EQUAL_UINT8(3, t.toy.currentMode());
+
+  t.openMenu();
+  t.settle();
+  TEST_ASSERT_EQUAL_UINT8(3, t.toy.currentMode());
+  t.pressCorners();  // cancels
+  TEST_ASSERT_EQUAL_UINT8(3, t.toy.currentMode());
+  t.settle();
+  t.releaseCorners();
+
+  t.openMenu();
+  t.wait(9999);
+  TEST_ASSERT_EQUAL_UINT8(3, t.toy.currentMode());
+  t.wait(1);  // the timeout
+  TEST_ASSERT_EQUAL_UINT8(3, t.toy.currentMode());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_menu_opens_once_all_corners_are_down_together);
@@ -278,5 +301,6 @@ int main() {
   RUN_TEST(test_corner_held_through_the_timeout_chooses_nothing);
   RUN_TEST(test_key_events_after_the_timeout_go_to_the_mode);
   RUN_TEST(test_timeout_survives_the_clock_wrapping_around);
+  RUN_TEST(test_the_current_mode_stays_the_one_the_menu_was_opened_from);
   return UNITY_END();
 }

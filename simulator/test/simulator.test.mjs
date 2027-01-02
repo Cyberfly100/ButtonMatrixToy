@@ -324,6 +324,35 @@ test('every Mode has a name', () => {
   assert.ok(names.every((name) => name.length > 0));
 });
 
+test('the current Mode is the saved one, or Mode 1 if that does not exist', () => {
+  for (const [saved, current] of [[0, 1], [1, 1], [5, 5], [12, 12],
+    [simulator.modeCount() + 1, 1], [255, 1]]) {
+    simulator.start(SEED, savedMode(saved), 1000);
+    assert.equal(simulator.currentMode(), current);
+  }
+});
+
+test('the current Mode only changes when another is chosen in the Menu', () => {
+  simulator.start(SEED, savedMode(5), 1000);
+  let now = openMenu(1000);
+  assert.equal(simulator.currentMode(), 5);
+  simulator.keyPressed(1, now);
+  assert.equal(simulator.currentMode(), 2);
+  simulator.keyReleased(1, now + 100);
+
+  now = openMenu(now + 200);
+  assert.equal(simulator.currentMode(), 2);
+  for (const key of CORNERS) simulator.keyPressed(key, now);  // cancels
+  assert.equal(simulator.currentMode(), 2);
+  for (const key of CORNERS) simulator.keyReleased(key, now + 100);
+
+  now = openMenu(now + 200);
+  simulator.update(now + 9999);
+  assert.equal(simulator.currentMode(), 2);
+  simulator.update(now + 10000);  // the timeout
+  assert.equal(simulator.currentMode(), 2);
+});
+
 test('the seed determines the randomness', () => {
   const panel = (seed) => {
     simulator.start(seed, savedMode(5), 1000);

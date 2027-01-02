@@ -25,7 +25,7 @@ void Toy::start(uint32_t now, const Settings &saved) {
                            saved.brightness <= BRIGHTNESS_LEVELS;
   brightness_ = levelExists ? saved.brightness : BRIGHTNESS_LEVELS;
   saved_ = saved;
-  saved_.mode = currentIndex_ + 1;
+  saved_.mode = currentMode();
   saved_.brightness = brightness_;
   for (uint8_t i = 0; i < modeCount_; i++) {
     if (saved_.bestScores[i] > modes_[i]->highestPossibleScore()) {
@@ -193,9 +193,8 @@ bool Toy::takeSaveRequest(Settings &toSave) {
 }
 
 void Toy::requestSaveIfChanged() {
-  const uint8_t mode = currentIndex_ + 1;
-  if (mode == saved_.mode && brightness_ == saved_.brightness) return;
-  saved_.mode = mode;
+  if (currentMode() == saved_.mode && brightness_ == saved_.brightness) return;
+  saved_.mode = currentMode();
   saved_.brightness = brightness_;
   requestSave();
 }

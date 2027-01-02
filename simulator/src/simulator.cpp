@@ -50,6 +50,8 @@ static val frame() {
 
 static float brightness() { return powered->toy.brightness(); }
 
+static uint8_t currentMode() { return powered->toy.currentMode(); }
+
 // The Best Scores and the Picture are arrays in JavaScript.
 template <size_t COUNT>
 static val arrayOf(const uint8_t (&bytes)[COUNT]) {
@@ -110,6 +112,7 @@ EMSCRIPTEN_BINDINGS(simulator) {
   function("update", &update);
   function("frame", &frame);
   function("brightness", &brightness);
+  function("currentMode", &currentMode);
   function("takeSaveRequest", &takeSaveRequest);
   function("settlingMs", &settlingMs);
   function("modeCount", &modeCount);
