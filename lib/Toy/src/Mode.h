@@ -30,6 +30,10 @@ class Mode {
 
   virtual void keyPressed(uint8_t key, ModeContext &context) = 0;
 
+  // Only comes for Keys whose press the Mode was told of since its start. Also
+  // comes during Sleep, in which time stands still.
+  virtual void keyReleased(uint8_t /* key */, ModeContext &) {}
+
   // The Menu is about to be shown, as all corners are down. Comes after the
   // press of the last one. The Mode does not go on, but may be started again.
   virtual void menuOpening(ModeContext &) {}

@@ -124,12 +124,19 @@ void Toy::handlePress(uint8_t key, uint32_t modeTime) {
     return;
   }
 
+  toldOf_ |= keyBit(key);
   ModeContext context = contextAt(modeTime);
   modes_[currentIndex_]->keyPressed(key, context);
   if (isCorner(key) && allCornersDown) openMenu(modeTime);
 }
 
 void Toy::handleRelease(uint8_t key, uint32_t modeTime) {
+  if (toldOf_ & keyBit(key)) {
+    toldOf_ &= ~keyBit(key);
+    ModeContext context = contextAt(modeTime);
+    modes_[currentIndex_]->keyReleased(key, context);
+    return;
+  }
   if (!isCorner(key)) return;
   if (menu_ == Menu::OPEN) {
     if (!ignoresPresses_) choose(key, modeTime);
@@ -196,6 +203,7 @@ ModeContext Toy::contextAt(uint32_t modeTime) {
 
 void Toy::startCurrentMode(uint32_t modeTime) {
   menu_ = Menu::CLOSED;
+  toldOf_ = 0;
   // Not while the Menu is open, as the player may try several levels, and
   // saving takes time and wears the memory.
   requestSaveIfChanged();
@@ -210,6 +218,7 @@ void Toy::openMenu(uint32_t modeTime) {
   modes_[currentIndex_]->menuOpening(context);
   requestBestScoreSaveIfNew();  // as the Mode will not go on
   menu_ = Menu::AWAITING_RELEASE;
+  toldOf_ = 0;
   menuShownSince_ = modeTime;
   drawMenu(modeTime);
 }
