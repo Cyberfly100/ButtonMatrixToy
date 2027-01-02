@@ -78,10 +78,9 @@ static void setByte(SettingsCopy &copy, uint8_t firstWord, uint8_t i,
 }
 
 static Settings settingsOf(const SettingsCopy &copy) {
-  Settings settings = {static_cast<uint8_t>(copy.words[2]),
-                       static_cast<uint8_t>(copy.words[3]),
-                       {},
-                       {}};
+  Settings settings = NOTHING_SAVED;
+  settings.mode = copy.words[2];
+  settings.brightness = copy.words[3];
   for (uint8_t i = 0; i < Settings::BEST_SCORES; i++) {
     settings.bestScores[i] = byteOf(copy, SCORES_AT, i);
   }
@@ -105,7 +104,7 @@ StoredSettings findNewest(const SettingsCopy (&copies)[SETTINGS_COPIES]) {
   }
   // The first place, so that what earlier firmware saved in the last one stays
   // until the new copy is complete.
-  StoredSettings stored = {{Toy::NO_MODE, Toy::NO_BRIGHTNESS, {}, {}}, 0, 0};
+  StoredSettings stored = {NOTHING_SAVED, 0, 0};
   if (isFromEarlierFirmware(copies[1])) {
     stored.settings.mode = copies[1].words[1];
     stored.settings.brightness = copies[1].words[1] >> 8;

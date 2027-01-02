@@ -1,4 +1,5 @@
 #include <SettingsCopy.h>
+#include <Toy.h>
 #include <string.h>
 #include <unity.h>
 
@@ -15,7 +16,14 @@ static const uint8_t EARLIER_BYTES = 16;
 static const uint8_t WITHOUT_PICTURE_BYTES = 32;
 static const uint8_t BLANK = 0xFF;  // what erased flash reads as
 
-static const Settings NOTHING = {Toy::NO_MODE, Toy::NO_BRIGHTNESS, {}, {}};
+// For earlier firmware, which did not save the rest.
+static Settings onlySaved(uint8_t mode, uint8_t brightness) {
+  Settings saved = NOTHING_SAVED;
+  saved.mode = mode;
+  saved.brightness = brightness;
+  return saved;
+}
+
 static const Settings OLDER = {
     4,
     1,
@@ -52,13 +60,13 @@ static const uint8_t NEWER_BYTES[COPY_BYTES] = {
 static const uint8_t ONLY_MODE_BYTES[EARLIER_BYTES] = {
     0x65, 0x64, 0x6F, 0x4D, 0x01, 0x00, 0x00, 0x00,
     0xFE, 0xFF, 0xFF, 0xFF, 0x65, 0x64, 0x6F, 0x4D};
-static const Settings ONLY_MODE = {1, Toy::NO_BRIGHTNESS, {}, {}};
+static const Settings ONLY_MODE = onlySaved(1, Toy::NO_BRIGHTNESS);
 
 // The same for Mode 6 and the second level of Brightness, as of commit 490ab19.
 static const uint8_t WITH_BRIGHTNESS_BYTES[EARLIER_BYTES] = {
     0x65, 0x64, 0x6F, 0x4D, 0x06, 0x02, 0x00, 0x00,
     0xF9, 0xFD, 0xFF, 0xFF, 0x65, 0x64, 0x6F, 0x4D};
-static const Settings WITH_BRIGHTNESS = {6, 2, {}, {}};
+static const Settings WITH_BRIGHTNESS = onlySaved(6, 2);
 
 // What firmware saved before it kept the Picture, as of commit 1dfec83: as
 // today up to the Best Scores, but with another marker, and then the checksum.
@@ -268,25 +276,25 @@ void test_a_copy_with_any_flipped_bit_does_not_count() {
 
 void test_without_a_valid_copy_there_are_no_settings() {
   Flash blank;
-  assertStored(NOTHING, blank);
+  assertStored(NOTHING_SAVED, blank);
   blank.save(NEWER);
   assertStored(NEWER, blank);
 
   Flash zeros;
   memset(zeros.copies, 0, sizeof(zeros.copies));
-  assertStored(NOTHING, zeros);
+  assertStored(NOTHING_SAVED, zeros);
 
   for (uint16_t bit = 0; bit < COPY_BITS; bit++) {
     Flash damaged = flashWithBoth(1);
     damaged.flipBit(0, bit);
     damaged.flipBit(1, COPY_BITS - 1 - bit);
-    assertStored(NOTHING, damaged);
+    assertStored(NOTHING_SAVED, damaged);
   }
 
   for (uint8_t written = 0; written < COPY_BYTES; written++) {
     Flash interrupted;
     interrupted.keepOnly(written, interrupted.save(NEWER));
-    assertStored(NOTHING, interrupted);
+    assertStored(NOTHING_SAVED, interrupted);
   }
 }
 
@@ -299,11 +307,11 @@ void test_what_earlier_firmware_saved_does_not_count_with_a_flipped_bit() {
   for (uint16_t bit = 0; bit < EARLIER_BYTES * 8; bit++) {
     Flash onlyMode(ONLY_MODE_BYTES);
     onlyMode.flipBit(1, bit);
-    assertStored(NOTHING, onlyMode);
+    assertStored(NOTHING_SAVED, onlyMode);
 
     Flash withBrightness(WITH_BRIGHTNESS_BYTES);
     withBrightness.flipBit(1, bit);
-    assertStored(NOTHING, withBrightness);
+    assertStored(NOTHING_SAVED, withBrightness);
   }
 }
 
@@ -360,7 +368,7 @@ void test_a_copy_without_a_picture_does_not_count_with_a_flipped_bit() {
       Flash single;
       single.put(NEWER_WITHOUT_PICTURE_BYTES, place);
       single.flipBit(place, bit);
-      assertStored(NOTHING, single);
+      assertStored(NOTHING_SAVED, single);
 
       Flash newerDamaged = flashWithoutPicture(place);
       newerDamaged.flipBit(place, bit);
@@ -464,12 +472,12 @@ void test_the_marker_decides_how_a_copy_is_read() {
   for (uint8_t place = 0; place < SETTINGS_COPIES; place++) {
     Flash flash;
     flash.put(WRONG_MARKER, place);
-    assertStored(NOTHING, flash);
+    assertStored(NOTHING_SAVED, flash);
     flash = Flash();
     flash.put(WRONG_MARKER_WITHOUT_PICTURE, place);
-    assertStored(NOTHING, flash);
+    assertStored(NOTHING_SAVED, flash);
     flash.put(UNKNOWN_MARKER, place);
-    assertStored(NOTHING, flash);
+    assertStored(NOTHING_SAVED, flash);
     TEST_ASSERT_EQUAL_UINT8(0, findNewest(flash.copies).nextPlace);
 
     // What comes after a copy without a Picture is not part of it.

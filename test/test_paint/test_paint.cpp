@@ -291,8 +291,7 @@ void test_brush_is_red_whenever_paint_starts() {
 
 // Starts Paint with this in the Settings as its Picture.
 static void startWith(const Picture &picture, PaintToy &t) {
-  Settings saved = {PAINT, Toy::NO_BRIGHTNESS, {}, picture};
-  t.toy.start(t.now, saved);
+  t.toy.start(t.now, savedPicture(picture));
 }
 
 void test_paint_shows_the_picture_of_the_settings() {

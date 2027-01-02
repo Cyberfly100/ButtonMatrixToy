@@ -22,7 +22,7 @@ struct SnakeToy : HandheldToy {
       : HandheldToy(2, seed, startTime) {
     modes[0] = &fade;
     modes[1] = &snake;
-    toy.start(now, {SNAKE, Toy::NO_BRIGHTNESS, {}, {}});
+    toy.start(now, onlySaved(SNAKE));
   }
 
   // Waits for the next step and returns how long it took.
@@ -154,7 +154,7 @@ static uint8_t startingDirection(const SnakeToy &t) {
 
 void test_snake_is_chosen_in_the_menu_and_has_a_head_and_two_body_keys() {
   SnakeToy t(1);
-  t.toy.start(t.now, {1, Toy::NO_BRIGHTNESS, {}, {}});  // in Fade
+  t.toy.start(t.now, onlySaved(1));  // in Fade
   TEST_ASSERT_FALSE(t.showsSnake());
   t.switchTo(SNAKE);
   startingDirection(t);

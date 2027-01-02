@@ -13,6 +13,13 @@ static const uint32_t CLEAR_MS = 3000;
 // In the order in which presses step through them.
 enum { RED, ORANGE, YELLOW, GREEN, TURQUOISE, BLUE, VIOLET, WHITE_PAINT };
 
+// Nothing saved except for Paint as the Mode and this Picture.
+inline Settings savedPicture(const Picture &picture) {
+  Settings saved = onlySaved(PAINT);
+  saved.picture = picture;
+  return saved;
+}
+
 // Powered on with Paint as the saved Mode.
 struct PaintToy : ShippedToy {
   explicit PaintToy(uint32_t startTime = 0) : ShippedToy(PAINT, 0, startTime) {}

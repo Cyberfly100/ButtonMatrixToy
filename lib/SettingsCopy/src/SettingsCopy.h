@@ -1,6 +1,8 @@
 #pragma once
 
-#include <Toy.h>
+#include <stdint.h>
+
+#include <Settings.h>
 
 // How the Settings look in the flash, and which of two copies counts. Free of
 // hardware access; SettingsStorage.cpp reads and writes the copies.
@@ -19,8 +21,7 @@ struct SettingsCopy {
 
 // What the copies in the flash amount to.
 struct StoredSettings {
-  // Of the newest valid copy, or Toy::NO_MODE, Toy::NO_BRIGHTNESS, no Best
-  // Scores and an empty Picture if there is none.
+  // Of the newest valid copy, or NOTHING_SAVED if there is none.
   Settings settings;
   // For the next copy. It replaces the one that is older or not valid.
   uint8_t nextPlace;

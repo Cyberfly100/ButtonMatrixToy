@@ -150,7 +150,7 @@ void test_opening_the_menu_without_painting_requests_no_save() {
 // The corners are held for so long that they are saved as dark.
 void test_corners_of_the_menu_get_back_their_colors_in_the_saved_picture() {
   PaintToy t;
-  t.toy.start(0, {PAINT, Toy::NO_BRIGHTNESS, {}, {{RED_NUMBER}}});
+  t.toy.start(0, savedPicture({{RED_NUMBER}}));
   t.press(0);
   t.press(3);
   t.press(12);
@@ -193,7 +193,9 @@ void test_saving_keeps_the_best_scores_and_they_keep_the_picture() {
   HandheldToy t(2, 0, 0);
   t.modes[0] = &onePress;
   t.modes[1] = &paint;
-  t.toy.start(0, {2, 3, {4}, {}});
+  Settings saved = onlySaved(2, 3);
+  saved.bestScores[0] = 4;
+  t.toy.start(0, saved);
   t.tap(5);
   t.wait(SAVE_AFTER_MS);
   Settings toSave = takeOnlySaveRequest(t);
@@ -229,7 +231,7 @@ void test_restarted_toy_shows_the_saved_picture_and_does_not_save_it_again() {
 
 void test_colors_that_do_not_exist_are_saved_as_dark_with_the_next_change() {
   PaintToy t;
-  t.toy.start(0, {PAINT, Toy::NO_BRIGHTNESS, {}, {{9, 255, 1}}});
+  t.toy.start(0, savedPicture({{9, 255, 1}}));
   t.wait(2 * SAVE_AFTER_MS);
   assertNoSaveRequested(t);
   t.paint(5);
@@ -287,7 +289,7 @@ static const Picture TWO_KEYS = {{0, 0, 0, 0, 0, RED_NUMBER, ORANGE_NUMBER}};
 // A toy that plays Paint and has saved TWO_KEYS as its Picture.
 struct PaintedToy : PaintToy {
   explicit PaintedToy(uint32_t startTime = 0) : PaintToy(startTime) {
-    toy.start(now, {PAINT, Toy::NO_BRIGHTNESS, {}, TWO_KEYS});
+    toy.start(now, savedPicture(TWO_KEYS));
   }
 };
 
@@ -333,7 +335,7 @@ void test_clearing_starts_the_ten_seconds_again() {
 // Clearing what is dark already is not a change.
 void test_holding_on_after_erasing_the_last_key_does_not_put_off_the_save() {
   PaintToy t;
-  t.toy.start(0, {PAINT, Toy::NO_BRIGHTNESS, {}, {{RED_NUMBER}}});
+  t.toy.start(0, savedPicture({{RED_NUMBER}}));
   t.press(0);
   letPass(ERASE_MS + SAVE_AFTER_MS - 1, true, t);
   assertNoSaveRequested(t);

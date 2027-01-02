@@ -8,6 +8,7 @@
 #include <string>
 
 #include <ModeList.h>
+#include <Settings.h>
 #include <Toy.h>
 
 using namespace emscripten;

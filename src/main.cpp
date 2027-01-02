@@ -8,6 +8,7 @@
 
 #include <Brightness.h>
 #include <ModeList.h>
+#include <Settings.h>
 #include <Toy.h>
 
 #include "SettingsStorage.h"

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <KeySet.h>
+#include <Settings.h>
 #include <Toy.h>
 #include <unity.h>
 
@@ -30,6 +31,15 @@ inline uint8_t distanceSquared(uint8_t a, uint8_t b) {
   const int8_t rows = a / 4 - b / 4;
   const int8_t columns = a % 4 - b % 4;
   return rows * rows + columns * columns;
+}
+
+// Nothing saved except for the Mode and the level of Brightness.
+inline Settings onlySaved(uint8_t mode,
+                          uint8_t brightness = Toy::NO_BRIGHTNESS) {
+  Settings saved = NOTHING_SAVED;
+  saved.mode = mode;
+  saved.brightness = brightness;
+  return saved;
 }
 
 // A Toy together with its clock and a player's hands. Whoever derives from this
@@ -165,7 +175,7 @@ struct StandInToy : HandheldToy {
       standIns[i].number = i + 1;
       modes[i] = &standIns[i];
     }
-    toy.start(now, {savedMode, savedBrightness, {}, {}});
+    toy.start(now, onlySaved(savedMode, savedBrightness));
   }
 };
 

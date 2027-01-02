@@ -12,7 +12,7 @@ const EMPTY_PICTURE = Array(16).fill(0);
 const NOTHING_SAVED = { mode: 0, brightness: 0, bestScores: [], picture: [] };
 
 function savedMode(mode, brightness = 4) {
-  return { mode, brightness, bestScores: [], picture: [] };
+  return { ...NOTHING_SAVED, mode, brightness };
 }
 
 const simulator = await createSimulator();

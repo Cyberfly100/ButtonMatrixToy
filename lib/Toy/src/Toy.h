@@ -6,23 +6,10 @@
 #include "KeySet.h"
 #include "Menu.h"
 #include "Mode.h"
-#include "Picture.h"
-#include "PictureChange.h"
 #include "RandomSource.h"
+#include "Settings.h"
+#include "SettingsKeeper.h"
 #include "Sleep.h"
-
-// What the toy remembers through power loss.
-struct Settings {
-  // Enough for every Mode there can be, so that new ones change nothing.
-  static const uint8_t BEST_SCORES = 12;
-
-  uint8_t mode;        // the number of the Mode, or Toy::NO_MODE
-  uint8_t brightness;  // the level, or Toy::NO_BRIGHTNESS
-  // Of each Mode in order. 0 if it has none, be it yet or because it keeps no
-  // score.
-  uint8_t bestScores[BEST_SCORES];
-  Picture picture;  // colors that do not exist count as dark
-};
 
 // The hardware-independent core of the toy: Key events and the current time
 // go in, the colors of the Keys and the Brightness come out.
@@ -34,17 +21,16 @@ class Toy {
   // How long a Key's contact may bounce after it was pressed or released.
   static const uint32_t DEBOUNCE_MS = 30;
 
-  // How long the Picture has to stay the same before it is saved, so that a
-  // player who goes on painting does not wear the memory.
-  static const uint32_t PICTURE_SAVE_MS = 10000;
+  // How long the Picture has to stay the same before it is saved.
+  static const uint32_t PICTURE_SAVE_MS = SettingsKeeper::PICTURE_SAVE_MS;
 
   // Stands for the absence of a Mode number, as those start at 1.
-  static const uint8_t NO_MODE = 0;
+  static const uint8_t NO_MODE = Settings::NO_MODE;
 
   // The levels of Brightness, numbered from 1.
   static const uint8_t BRIGHTNESS_LEVELS = Menu::LEVELS;
   // Stands for the absence of a level, and means full Brightness.
-  static const uint8_t NO_BRIGHTNESS = 0;
+  static const uint8_t NO_BRIGHTNESS = Settings::NO_BRIGHTNESS;
   // How many Modes the Menu has room for.
   static const uint8_t MODE_LIMIT = Menu::MODE_LIMIT;
   static_assert(MODE_LIMIT == Settings::BEST_SCORES,
@@ -57,8 +43,7 @@ class Toy {
 
   // Starts directly in the saved Mode and at the saved Brightness, or in Mode 1
   // and at full Brightness if they do not exist.
-  void start(uint32_t now,
-             const Settings &saved = {NO_MODE, NO_BRIGHTNESS, {}, {}});
+  void start(uint32_t now, const Settings &saved = NOTHING_SAVED);
   // Lets the toy go to Sleep, which it otherwise never does. To be called
   // before the first update.
   void turnOnSleep() { sleep_.turnOn(); }
@@ -75,7 +60,7 @@ class Toy {
 
   // The number of the Mode that is playing. While the Menu is open, it is still
   // the one it was opened from.
-  uint8_t currentMode() const { return currentIndex_ + 1; }
+  uint8_t currentMode() const { return settings_.mode(); }
 
   // Whether the lights are dark and stay so until a Key is pressed.
   bool isAsleep() const { return sleep_.isAsleep(); }
@@ -84,7 +69,7 @@ class Toy {
   // stop until then. Not while a Key settles, as a press that is put off needs
   // the clock, nor while there is something to save. Valid after an update.
   bool canStandStill() const {
-    return isAsleep() && !settling_ && !saveRequested_;
+    return isAsleep() && !settling_ && !settings_.hasSaveRequest();
   }
 
   // Returns whether there is something to save, and if so, sets it. That is
@@ -115,28 +100,17 @@ class Toy {
   void handleRelease(uint8_t key, uint32_t modeTime);
 
   void updateModeOrMenu(uint32_t modeTime);
+  Mode &playingMode() const { return *modes_[currentMode() - 1]; }
   // What the current Mode is given at this time.
   ModeContext contextAt(uint32_t modeTime);
   void startCurrentMode(uint32_t modeTime);
   void drawMenu(uint32_t modeTime);
   // Does what came of a Key event or of the time in the Menu.
   void heedMenu(const Menu::Outcome &outcome, uint32_t modeTime);
-  void requestSaveIfChanged();
-  void requestBestScoreSaveIfNew();
-  // Deals with the latest change, however long ago it was.
-  void requestPictureSaveIfChanged();
-  // Every save goes through this, so that none brings back an old Picture.
-  void requestSave();
 
   Mode *const *modes_;
   uint8_t modeCount_;
-  uint8_t currentIndex_ = 0;  // one less than the Mode number
-  uint8_t brightness_ = BRIGHTNESS_LEVELS;  // the level
-  Settings saved_ = {NO_MODE, NO_BRIGHTNESS, {}, {}};  // or about to be
-  bool saveRequested_ = false;
-  BestScore bestScore_{0};  // of the current Mode
-  Picture picture_ = {};  // as it is now, unlike the one in `saved_`
-  PictureChange pictureChange_;  // in `modeTime`
+  SettingsKeeper settings_;  // in `modeTime`
 
   // One bit per Key. A Key settles for DEBOUNCE_MS after an accepted change.
   KeySet reported_ = 0;  // down according to the latest event

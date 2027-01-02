@@ -5,10 +5,11 @@
 // The Best Score of the current Mode, as the Mode gets to see it.
 class BestScore {
  public:
-  explicit BestScore(uint8_t value) : value_(value) {}
+  // `value` is where it is kept, and must outlive this.
+  explicit BestScore(uint8_t &value) : value_(&value) {}
 
   // 0 if there is none yet.
-  uint8_t value() const { return value_; }
+  uint8_t value() const { return *value_; }
 
   // Whether the latest finished Run set it.
   bool isNew() const { return isNew_; }
@@ -16,8 +17,8 @@ class BestScore {
   // To be called as soon as the score of a Run is final, with how long it takes
   // from now until the score screen is due.
   void report(uint8_t score, uint32_t now, uint32_t untilScreenMs) {
-    isNew_ = score > value_;
-    if (isNew_) value_ = score;
+    isNew_ = score > *value_;
+    if (isNew_) *value_ = score;
     reportedAt_ = now;
     untilScreenMs_ = untilScreenMs;
   }
@@ -29,7 +30,7 @@ class BestScore {
   }
 
  private:
-  uint8_t value_;
+  uint8_t *value_;
   bool isNew_ = false;
   uint32_t reportedAt_ = 0;
   uint32_t untilScreenMs_ = 0;
