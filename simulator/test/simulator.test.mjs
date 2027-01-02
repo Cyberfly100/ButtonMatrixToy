@@ -49,7 +49,7 @@ function openMenu(now) {
 test('the four corners open the Menu, with a lit Key per Mode and per level', () => {
   simulator.start(SEED, NOTHING_SAVED, 1000);
   openMenu(1000);
-  assert.ok(simulator.modeCount() >= 11);
+  assert.ok(simulator.modeCount() >= 12);
   const modeKeys = [...Array(simulator.modeCount()).keys()];
   assert.deepEqual(litKeys(), [...modeKeys, 12, 13, 14, 15]);
 });
@@ -191,6 +191,33 @@ test('the Area takes in the Keys of a touching color in Flood', () => {
   }
 });
 
+test('Paint shows its colors, paints, and keeps the Picture meanwhile', () => {
+  simulator.start(SEED, savedMode(12), 1000);
+  const colorOf = (key) =>
+    [...simulator.frame().subarray(3 * key, 3 * key + 3)].join();
+  simulator.update(1999);
+  assert.deepEqual(litKeys(), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(new Set(litKeys().map(colorOf)).size, 8);
+  const [red, orange] = [colorOf(0), colorOf(1)];
+  simulator.update(2000);
+  assert.deepEqual(litKeys(), []);
+
+  simulator.keyPressed(5, 3000);
+  simulator.keyReleased(5, 3100);
+  simulator.keyPressed(6, 3200);
+  simulator.keyReleased(6, 3300);
+  simulator.keyPressed(6, 3400);
+  simulator.keyReleased(6, 3500);
+  simulator.keyPressed(1, openMenu(4000));  // Snake
+  simulator.keyReleased(1, 4500);
+  simulator.update(4600);
+  assert.equal(litKeys().length, 3);
+  simulator.keyPressed(11, openMenu(5000));
+  simulator.update(5500);
+  assert.deepEqual(litKeys(), [5, 6]);
+  assert.deepEqual([colorOf(5), colorOf(6)], [red, orange]);
+});
+
 test('a new Best Score is saved with the others, and then blinks', () => {
   simulator.start(
     SEED, { mode: 4, brightness: 4, bestScores: [0, 0, 7, 0, 0, 16] }, 1000);
@@ -247,9 +274,9 @@ test('every Mode has a name', () => {
   for (let mode = 1; mode <= simulator.modeCount(); mode++) {
     names.push(simulator.modeName(mode));
   }
-  assert.deepEqual(names.slice(0, 11),
+  assert.deepEqual(names.slice(0, 12),
     ['Fade', 'Snake', 'Simon', 'Spot', 'Pairs', 'Memory', 'Lights Out',
-      'Ripples', 'Whack', 'Duel', 'Flood']);
+      'Ripples', 'Whack', 'Duel', 'Flood', 'Paint']);
   assert.ok(names.every((name) => name.length > 0));
 });
 

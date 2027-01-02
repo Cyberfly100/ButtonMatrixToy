@@ -8,6 +8,7 @@
 #include "LightsOut.h"
 #include "Memory.h"
 #include "Mode.h"
+#include "Paint.h"
 #include "Pairs.h"
 #include "Ripples.h"
 #include "Simon.h"
@@ -29,7 +30,8 @@
   ENTRY(Ripples, "Ripples")      \
   ENTRY(Whack, "Whack")          \
   ENTRY(Duel, "Duel")            \
-  ENTRY(Flood, "Flood")
+  ENTRY(Flood, "Flood")          \
+  ENTRY(Paint, "Paint")
 
 // One toy's own instances of all Modes in the list. Must outlive the Toy.
 class ModeList {
