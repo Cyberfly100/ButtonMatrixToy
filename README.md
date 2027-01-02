@@ -4,9 +4,9 @@ Sixteen light-up buttons, twelve small games, and no screen. You hold it in your
 
 **[Play it in your browser](https://cyberfly100.github.io/ButtonMatrixToy/)**. The page runs the same C++ code as the real toy, compiled to WebAssembly. It works with a mouse, a keyboard or your fingers.
 
-| Menu | Snake | Pairs | Memory |
-|:---:|:---:|:---:|:---:|
-| ![The Menu, with twelve colored keys for the games and a white one in the bottom right corner for the brightness](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
+| Menu | Brightness | Snake | Pairs | Memory |
+|:---:|:---:|:---:|:---:|:---:|
+| ![The Menu, with twelve colored keys for the games and a white one in the bottom right corner for the brightness](docs/images/menu.png) | ![The brightness screen, with four white keys for the levels at the top and a rainbow below them](docs/images/brightness.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
 
 ## What you can play
 
