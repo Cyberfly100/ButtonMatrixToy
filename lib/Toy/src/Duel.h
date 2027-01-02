@@ -47,7 +47,7 @@ class Duel : public Mode {
   enum class Phase : uint8_t {
     GETTING_READY,
     BOTH_READY,
-    WAIT,
+    BEFORE_SIGNAL,
     SIGNAL,
     DECISION,  // after the first press, as it may still become a tie
     RESULT,
@@ -69,13 +69,16 @@ class Duel : public Mode {
 
   static const uint8_t MOST_FAKES = 2;  // in one Bout
   struct Fake {
-    uint16_t from;  // milliseconds since the start of the Bout
-    uint8_t color;  // its place in the list of colors
+    uint16_t from;       // milliseconds since the start of the Bout
+    uint8_t colorIndex;  // in the list of colors
   };
 
   void startContest(uint32_t now);
   // Waits until both players are ready. The points are kept.
   void getReady(uint32_t now);
+  // Starts the next Bout if the phase has lasted for so long, and returns
+  // whether it has.
+  bool startBoutAfter(uint32_t durationMs, ModeContext &context);
   // Draws by lot how long the next Bout's wait is, and its Fakes.
   void planBout(RandomSource &random);
   // Of the whole grid, this long after the start of the Bout.

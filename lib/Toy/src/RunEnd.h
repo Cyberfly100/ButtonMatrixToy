@@ -28,6 +28,7 @@ static const uint32_t COLOR_CYCLE_MS = 3000;
 // Of white flashes. Outshines the rainbow colors, but white at full brightness
 // on every Key would draw about 1 A.
 static const uint8_t BRIGHT_WHITE = 120;  // of 255
+static const Color WHITE = {BRIGHT_WHITE, BRIGHT_WHITE, BRIGHT_WHITE};
 // Higher scores do not fit on the Keys.
 static const uint8_t HIGHEST_SCORE = 2 * KEY_COUNT;
 

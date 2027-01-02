@@ -409,7 +409,7 @@ static void checkEnd(DuelToy &t, uint8_t center, uint8_t left, uint8_t right) {
   }
 }
 
-void test_winning_the_last_race_plays_a_rainbow_from_that_key() {
+void test_winning_the_last_bout_plays_a_rainbow_from_that_key() {
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
     DuelToy t(key);
     const uint8_t left = isLeft(key) ? WINNING_POINTS - 1 : key % 5;
@@ -643,7 +643,7 @@ int main() {
   RUN_TEST(test_points_fill_both_halves_from_the_outer_edges);
   RUN_TEST(test_without_a_press_the_players_have_to_get_ready_again);
   RUN_TEST(test_press_counts_until_the_signal_ends);
-  RUN_TEST(test_winning_the_last_race_plays_a_rainbow_from_that_key);
+  RUN_TEST(test_winning_the_last_bout_plays_a_rainbow_from_that_key);
   RUN_TEST(test_winning_by_a_false_start_plays_a_rainbow_from_the_winners_half);
   RUN_TEST(test_tie_does_not_end_the_contest);
   RUN_TEST(test_any_key_leads_to_a_new_contest);

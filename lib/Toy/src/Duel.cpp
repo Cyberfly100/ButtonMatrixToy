@@ -8,10 +8,8 @@
 static const Color PLAYER_COLORS[] = {{0, 0, 255}, {255, 200, 0}};
 static const Color FALSE_START_COLOR = {255, 0, 0};
 static const Color SIGNAL_COLOR = {0, 255, 0};
-static const Color WHITE = {RunEnd::BRIGHT_WHITE, RunEnd::BRIGHT_WHITE,
-                            RunEnd::BRIGHT_WHITE};
 // Red, violet and white.
-static const Color FAKE_COLORS[] = {{255, 0, 0}, {150, 0, 210}, WHITE};
+static const Color FAKE_COLORS[] = {{255, 0, 0}, {150, 0, 210}, RunEnd::WHITE};
 static const uint8_t FAKE_COLOR_COUNT =
     sizeof(FAKE_COLORS) / sizeof(FAKE_COLORS[0]);
 
@@ -48,7 +46,7 @@ void Duel::keyPressed(uint8_t key, ModeContext &context) {
         clock_.begin(Phase::BOTH_READY, context.now);
       }
       break;
-    case Phase::WAIT:
+    case Phase::BEFORE_SIGNAL:
     case Phase::SIGNAL:
       pressFirst(key, context);
       break;
@@ -72,7 +70,7 @@ void Duel::keyPressed(uint8_t key, ModeContext &context) {
 void Duel::pressFirst(uint8_t key, ModeContext &context) {
   firstPlayer_ = playerOf(key);
   firstKey_ = key;
-  isFalseStart_ = clock_.phase() == Phase::WAIT;
+  isFalseStart_ = clock_.phase() == Phase::BEFORE_SIGNAL;
   isTie_ = false;
   shownAtPress_ = isFalseStart_ ? colorDuringWait(clock_.elapsed(context.now))
                                 : SIGNAL_COLOR;
@@ -81,6 +79,14 @@ void Duel::pressFirst(uint8_t key, ModeContext &context) {
 
 uint8_t Duel::winningKey() const {
   return isFalseStart_ ? MIDDLE_KEYS[winner()] : firstKey_;
+}
+
+bool Duel::startBoutAfter(uint32_t durationMs, ModeContext &context) {
+  if (!clock_.moveOnAfter(durationMs, Phase::BEFORE_SIGNAL, context.now)) {
+    return false;
+  }
+  planBout(context.random);
+  return true;
 }
 
 void Duel::planBout(RandomSource &random) {
@@ -108,7 +114,7 @@ void Duel::planBout(RandomSource &random) {
   }
   for (uint8_t i = 0; i < fakeCount_; i++) {
     fakes_[i].from = FAKE_GAP_MS + i * (FAKE_MS + FAKE_GAP_MS) + places[i];
-    fakes_[i].color = random.below(FAKE_COLOR_COUNT);
+    fakes_[i].colorIndex = random.below(FAKE_COLOR_COUNT);
   }
 }
 
@@ -116,7 +122,7 @@ Color Duel::colorDuringWait(uint32_t elapsed) const {
   for (uint8_t i = 0; i < fakeCount_; i++) {
     const Fake &fake = fakes_[i];
     if (elapsed >= fake.from && elapsed < fake.from + FAKE_MS) {
-      return FAKE_COLORS[fake.color];
+      return FAKE_COLORS[fake.colorIndex];
     }
   }
   return OFF;
@@ -131,10 +137,8 @@ bool Duel::endPhaseIfOver(ModeContext &context) {
   // Without a default, so that the compiler warns about a missing phase.
   switch (clock_.phase()) {
     case Phase::BOTH_READY:
-      if (!clock_.moveOnAfter(READY_MS, Phase::WAIT, context.now)) return false;
-      planBout(context.random);
-      return true;
-    case Phase::WAIT:
+      return startBoutAfter(READY_MS, context);
+    case Phase::BEFORE_SIGNAL:
       return clock_.moveOnAfter(waitMs_, Phase::SIGNAL, context.now);
     case Phase::SIGNAL:
       if (clock_.elapsed(context.now) < SIGNAL_MS) return false;
@@ -149,11 +153,7 @@ bool Duel::endPhaseIfOver(ModeContext &context) {
           RESULT_MS, isContestOver() ? Phase::CELEBRATION : Phase::POINTS,
           context.now);
     case Phase::POINTS:
-      if (!clock_.moveOnAfter(POINTS_MS, Phase::WAIT, context.now)) {
-        return false;
-      }
-      planBout(context.random);
-      return true;
+      return startBoutAfter(POINTS_MS, context);
     case Phase::CELEBRATION:
       return clock_.moveOnAfter(RunEnd::CELEBRATION_MS, Phase::WAITING,
                                 context.now);
@@ -179,7 +179,7 @@ void Duel::draw(ModeContext &context) const {
       }
       drawPoints(frame);
       break;
-    case Phase::WAIT:
+    case Phase::BEFORE_SIGNAL:
       fill(frame, colorDuringWait(clock_.elapsed(context.now)));
       break;
     case Phase::SIGNAL:
@@ -204,7 +204,7 @@ void Duel::draw(ModeContext &context) const {
 
 void Duel::drawResult(Frame &frame) const {
   if (isTie_) {
-    fill(frame, WHITE);
+    fill(frame, RunEnd::WHITE);
     return;
   }
   for (uint8_t key = 0; key < KEY_COUNT; key++) {

@@ -7,8 +7,6 @@
 #include "Ripple.h"
 
 static const Color MISTAKE_COLOR = {RunEnd::MISTAKE_FLASH_BRIGHTNESS, 0, 0};
-static const Color WHITE = {RunEnd::BRIGHT_WHITE, RunEnd::BRIGHT_WHITE,
-                            RunEnd::BRIGHT_WHITE};
 
 // The celebration is a ring wide enough to fill the grid for a while, holding
 // several rainbows. Even then it draws no more than a full grid in rainbow
@@ -102,7 +100,7 @@ static void drawCountUp(Frame &frame, uint32_t elapsed, uint8_t score) {
 
 static void drawCountUpFlash(Frame &frame, uint8_t score) {
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    frame.keys[key] = key < score ? WHITE : OFF;
+    frame.keys[key] = key < score ? RunEnd::WHITE : OFF;
   }
 }
 

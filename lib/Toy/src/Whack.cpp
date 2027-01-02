@@ -7,8 +7,6 @@
 static const Color MOLE_COLOR = {0, 255, 0};
 static const Color TRAP_COLOR = {255, 0, 0};
 static const Color GLOW_COLOR = {Whack::GLOW_BRIGHTNESS, 0, 0};
-static const Color HIT_COLOR = {RunEnd::BRIGHT_WHITE, RunEnd::BRIGHT_WHITE,
-                                RunEnd::BRIGHT_WHITE};
 
 void Whack::start(ModeContext &context) { startRun(context); }
 
@@ -215,7 +213,7 @@ void Whack::drawKeys(ModeContext &context) const {
 
 Color Whack::colorOf(const KeyState &key, uint32_t now) const {
   const uint32_t elapsed = now - key.since;
-  if (key.state == State::HIT && elapsed < HIT_FLASH_MS) return HIT_COLOR;
+  if (key.state == State::HIT && elapsed < HIT_FLASH_MS) return RunEnd::WHITE;
   if (!isLit(key.state)) return OFF;
   const float progress = static_cast<float>(elapsed) / key.litMs;
   return scaled(key.state == State::TRAP ? TRAP_COLOR : MOLE_COLOR,
