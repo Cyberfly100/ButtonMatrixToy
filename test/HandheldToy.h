@@ -109,7 +109,7 @@ struct HandheldToy {
     releaseCorners();
   }
   // The Keys for a Mode and for a level of Brightness in the Menu. Only these
-  // and the tests of the Menu itself know its layout.
+  // and the tests of the Menu, Brightness and bouncing Keys know its layout.
   static uint8_t menuKey(uint8_t mode) { return mode - 1; }
   static uint8_t levelKey(uint8_t level) { return Toy::MODE_LIMIT + level - 1; }
   // Chooses a Mode in the open Menu. It starts at the current time.

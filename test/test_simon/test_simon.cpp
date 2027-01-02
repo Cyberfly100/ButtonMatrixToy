@@ -464,6 +464,19 @@ void test_corners_open_the_menu_in_every_phase_and_simon_starts_afresh() {
   checkMenuAndNewRun(t);
 }
 
+void test_simon_starts_afresh_after_the_menu_is_cancelled() {
+  SimonToy t(1);
+  for (uint8_t length = 1; length <= 3; length++) t.recall(t.watch(length));
+  t.openMenu();
+  t.settle();
+  t.pressCorners();
+  const uint32_t startedAt = t.now;
+  t.waitInTheDark(1000);
+  t.watch(1);
+  TEST_ASSERT_UINT32_WITHIN(3, 1480, t.now - startedAt);  // the first speed
+  t.waitInTheDark(700);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_first_key_lights_after_a_dark_pause_of_one_second);
@@ -498,5 +511,6 @@ int main() {
   RUN_TEST(test_presses_during_the_celebration_are_ignored);
   RUN_TEST(test_late_updates_do_not_delay_playback);
   RUN_TEST(test_corners_open_the_menu_in_every_phase_and_simon_starts_afresh);
+  RUN_TEST(test_simon_starts_afresh_after_the_menu_is_cancelled);
   return UNITY_END();
 }

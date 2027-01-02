@@ -21,7 +21,8 @@ class Run {
                 ModeContext &context);
 
   bool isOver() const { return clock_.phase() != Phase::PLAYING; }
-  // Whether the score screen is up, so that a press starts the next Run.
+  // Whether the score screen is up, so that a press starts the next Run. Puts it
+  // up if it is due.
   bool awaitsNext(uint32_t now);
 
   // Only once it is over. Draws over the whole frame except for the
