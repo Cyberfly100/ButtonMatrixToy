@@ -55,6 +55,10 @@ _Avoid_: Optimal solution, par
 A Key the toy points out to a player who has stopped pressing, because pressing it leads to the goal of the Puzzle in the fewest presses.
 _Avoid_: Help, tip
 
+**Sleep**:
+The state in which the handheld toy is dark and saves power, because no Key was pressed for a while. The Mode stands still meanwhile. The press that ends it does nothing else.
+_Avoid_: Standby, off, pause
+
 **Simulator**:
 The toy on a web page, playing the same Modes as the handheld one.
 _Avoid_: Emulator, web version, demo
