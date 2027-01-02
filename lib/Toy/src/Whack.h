@@ -5,7 +5,8 @@
 #include "RunEnd.h"
 
 // Moles and Traps light up on random Keys. The player presses the Moles before
-// they go dark, and leaves the Traps alone.
+// they go dark, and leaves the Traps alone. Later on, some Moles turn into
+// Traps while they are lit.
 class Whack : public Mode {
  public:
   static const uint8_t MOLES = 160;  // to hit in a complete Run
@@ -28,6 +29,16 @@ class Whack : public Mode {
   // hit, up to this share before the final one.
   static const uint8_t HITS_WITHOUT_TRAPS = 10;
   static constexpr float HIGHEST_TRAP_SHARE = 0.5f;
+
+  // From then on, the chance that a new Mole will turn into a Trap rises in the
+  // same way.
+  static const uint8_t HITS_WITHOUT_TURNS = 40;
+  static constexpr float HIGHEST_TURN_SHARE = 0.2f;
+  // When it does, as a share of the time it stays lit.
+  static constexpr float EARLIEST_TURN = 0.35f;
+  static constexpr float LATEST_TURN = 0.65f;
+  // How long it can still be hit then, as the finger may be on its way.
+  static const uint32_t TURN_GRACE_MS = 200;
 
   // How long a Key has to be dark before it can light up again.
   static const uint32_t REST_MS = 500;
@@ -58,17 +69,20 @@ class Whack : public Mode {
   enum class State : uint8_t {
     DARK,
     MOLE,
-    LATE_MOLE,  // went dark, but can still be hit
+    LATE_MOLE,    // went dark, but can still be hit
+    TURNED_MOLE,  // looks like a Trap, but can still be hit
     TRAP,
-    HIT,        // flashes at first, and is dark then
+    HIT,          // flashes at first, and is dark then
   };
   static bool isLit(State state) {
-    return state == State::MOLE || state == State::TRAP;
+    return state == State::MOLE || state == State::TURNED_MOLE ||
+           state == State::TRAP;
   }
   struct KeyState {
     State state;
-    uint16_t litMs;  // how long it stays lit, if it is
-    uint32_t since;  // when it lit up, was hit or went dark
+    uint16_t litMs;    // how long it stays lit, if it is
+    uint16_t turnsMs;  // how long it is a Mole before it turns, or 0
+    uint32_t since;    // when it lit up, was hit or went dark
   };
 
   void startRun(ModeContext &context);
@@ -79,7 +93,7 @@ class Whack : public Mode {
   bool handleNextEvent(ModeContext &context);
   bool handleNextPlayEvent(ModeContext &context);
   void endState(uint8_t key, ModeContext &context);
-  // How long a Key's state lasts, or 0 if nothing will end it.
+  // How long after `since` a Key's state ends, or 0 if nothing will end it.
   uint32_t durationOf(const KeyState &key) const;
   void escape(uint8_t key, uint32_t now, ModeContext &context);
   uint8_t score() const { return hits_ / MOLES_PER_POINT; }
@@ -87,8 +101,10 @@ class Whack : public Mode {
   void endRun(Phase phase, uint8_t key, uint32_t now, ModeContext &context);
   // Random, around the one after the hits so far.
   uint32_t nextInterval(RandomSource &random) const;
-  // Random, with the chance after the hits so far.
-  bool isNextATrap(RandomSource &random) const;
+  // Random. The chance rises evenly with the hits, from none after hitsWithout
+  // of them to the highest share before the final hit.
+  bool happens(uint8_t hitsWithout, float highestShare,
+               RandomSource &random) const;
   void lightUpKey(uint32_t now, RandomSource &random);
   void hit(uint8_t key, ModeContext &context);
   // A time after the hits so far, on its way from the first to the last value.

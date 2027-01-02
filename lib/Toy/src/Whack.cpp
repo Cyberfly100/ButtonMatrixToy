@@ -15,7 +15,7 @@ void Whack::start(ModeContext &context) { startRun(context); }
 void Whack::startRun(ModeContext &context) {
   static_assert(OPENING_PAUSE_MS >= REST_MS,
                 "The first Key would not have been dark for long enough");
-  for (KeyState &key : keys_) key = {State::DARK, 0, context.now};
+  for (KeyState &key : keys_) key = {State::DARK, 0, 0, context.now};
   clock_.begin(Phase::PLAY, context.now);
   hits_ = 0;
   escapes_ = 0;
@@ -32,7 +32,8 @@ void Whack::keyPressed(uint8_t key, ModeContext &context) {
   catchUp(context);
   if (clock_.phase() == Phase::PLAY) {
     const State state = keys_[key].state;
-    if (state == State::MOLE || state == State::LATE_MOLE) {
+    if (state == State::MOLE || state == State::LATE_MOLE ||
+        state == State::TURNED_MOLE) {
       hit(key, context);
     } else if (state == State::TRAP) {
       endRun(Phase::MISTAKE, key, context.now, context);
@@ -44,7 +45,7 @@ void Whack::keyPressed(uint8_t key, ModeContext &context) {
 }
 
 void Whack::hit(uint8_t key, ModeContext &context) {
-  keys_[key] = {State::HIT, 0, context.now};
+  keys_[key] = {State::HIT, 0, 0, context.now};
   hits_++;
   if (hits_ == MOLES) endRun(Phase::CELEBRATION, key, context.now, context);
 }
@@ -115,6 +116,9 @@ uint32_t Whack::durationOf(const KeyState &key) const {
   // Without a default, so that the compiler warns about a missing state.
   switch (key.state) {
     case State::MOLE:
+      return key.turnsMs > 0 ? key.turnsMs : key.litMs;
+    case State::TURNED_MOLE:
+      return key.turnsMs + TURN_GRACE_MS;
     case State::TRAP:
       return key.litMs;
     case State::LATE_MOLE:
@@ -129,10 +133,14 @@ uint32_t Whack::durationOf(const KeyState &key) const {
 void Whack::endState(uint8_t index, ModeContext &context) {
   KeyState &key = keys_[index];
   const uint32_t endedAt = key.since + durationOf(key);
-  if (key.state == State::MOLE) {
-    key = {State::LATE_MOLE, 0, endedAt};
+  if (key.state == State::MOLE && key.turnsMs > 0) {
+    key.state = State::TURNED_MOLE;  // and dims on as before
+  } else if (key.state == State::TURNED_MOLE) {
+    key.state = State::TRAP;
+  } else if (key.state == State::MOLE) {
+    key = {State::LATE_MOLE, 0, 0, endedAt};
   } else if (key.state == State::TRAP) {
-    key = {State::DARK, 0, endedAt};
+    key = {State::DARK, 0, 0, endedAt};
   } else {
     key.state = State::DARK;  // since it was a late Mole
     escape(index, endedAt, context);
@@ -145,11 +153,12 @@ uint32_t Whack::nextInterval(RandomSource &random) const {
                  (1 + INTERVAL_VARIATION * position));
 }
 
-bool Whack::isNextATrap(RandomSource &random) const {
-  if (hits_ <= HITS_WITHOUT_TRAPS) return false;
-  const float progress = static_cast<float>(hits_ - HITS_WITHOUT_TRAPS) /
-                         (MOLES - 1 - HITS_WITHOUT_TRAPS);
-  return random.below(65536) < HIGHEST_TRAP_SHARE * progress * 65536;
+bool Whack::happens(uint8_t hitsWithout, float highestShare,
+                    RandomSource &random) const {
+  if (hits_ <= hitsWithout) return false;
+  const float progress =
+      static_cast<float>(hits_ - hitsWithout) / (MOLES - 1 - hitsWithout);
+  return random.below(65536) < highestShare * progress * 65536;
 }
 
 void Whack::lightUpKey(uint32_t now, RandomSource &random) {
@@ -166,8 +175,19 @@ void Whack::lightUpKey(uint32_t now, RandomSource &random) {
   if (litCount >= MAXIMUM_LIT || restedCount == 0) return;
   const uint8_t key = rested[random.below(restedCount)];
   const uint16_t litMs = atCurrentPace(FIRST_LIT_MS, LAST_LIT_MS);
-  const State state = isNextATrap(random) ? State::TRAP : State::MOLE;
-  keys_[key] = {state, litMs, now};
+  static_assert(LATEST_TURN * LAST_LIT_MS + TURN_GRACE_MS <= LAST_LIT_MS,
+                "A Mole that turned would go dark before it is a Trap");
+  if (happens(HITS_WITHOUT_TRAPS, HIGHEST_TRAP_SHARE, random)) {
+    keys_[key] = {State::TRAP, litMs, 0, now};
+    return;
+  }
+  uint16_t turnsMs = 0;
+  if (happens(HITS_WITHOUT_TURNS, HIGHEST_TURN_SHARE, random)) {
+    const float position = random.below(65536) / 65536.0f;
+    turnsMs = lroundf(
+        litMs * (EARLIEST_TURN + (LATEST_TURN - EARLIEST_TURN) * position));
+  }
+  keys_[key] = {State::MOLE, litMs, turnsMs, now};
 }
 
 uint32_t Whack::atCurrentPace(uint32_t firstMs, uint32_t lastMs) const {
@@ -218,6 +238,6 @@ Color Whack::colorOf(const KeyState &key, uint32_t now) const {
   if (key.state == State::HIT && elapsed < HIT_FLASH_MS) return HIT_COLOR;
   if (!isLit(key.state)) return OFF;
   const float progress = static_cast<float>(elapsed) / key.litMs;
-  return scaled(key.state == State::TRAP ? TRAP_COLOR : MOLE_COLOR,
+  return scaled(key.state == State::MOLE ? MOLE_COLOR : TRAP_COLOR,
                 1 - (1 - DIMMEST_LEVEL) * progress);
 }
