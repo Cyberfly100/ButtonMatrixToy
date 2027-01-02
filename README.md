@@ -32,6 +32,10 @@ Hold all four corners, then let go. The colored keys at the top are the games, i
 
 The toy remembers your game, the brightness and your best scores when you switch it off. The browser version keeps its own. In the browser there is also a Menu button, because a mouse can't hold four corners at once.
 
+## When you put it down
+
+After two minutes without a press, the real toy fades out and goes to sleep. Press any key to wake it up. That press does nothing else, and your game goes on exactly where it was. The browser version never goes dark.
+
 ## Building a real one
 
 The hardware is Adafruit's [4x4 NeoTrellis Feather M4 kit](https://www.adafruit.com/product/4352). With [PlatformIO](https://platformio.org/) installed, connect the board and run:
