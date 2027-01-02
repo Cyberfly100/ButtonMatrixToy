@@ -11,9 +11,9 @@ void test_modes_keep_their_numbers_and_names() {
   const char *const expected[] = {"Fade", "Snake", "Simon",
                                   "Spot", "Pairs", "Memory",
                                   "Lights Out", "Ripples", "Whack",
-                                  "Duel"};
-  TEST_ASSERT_GREATER_OR_EQUAL_UINT8(10, ModeList::COUNT);
-  for (uint8_t i = 0; i < 10; i++) {
+                                  "Duel", "Flood"};
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT8(11, ModeList::COUNT);
+  for (uint8_t i = 0; i < 11; i++) {
     TEST_ASSERT_EQUAL_STRING(expected[i], ModeList::name(i + 1));
   }
 }

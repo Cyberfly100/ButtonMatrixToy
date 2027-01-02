@@ -49,7 +49,7 @@ function openMenu(now) {
 test('the four corners open the Menu, with a lit Key per Mode and per level', () => {
   simulator.start(SEED, NOTHING_SAVED, 1000);
   openMenu(1000);
-  assert.ok(simulator.modeCount() >= 10);
+  assert.ok(simulator.modeCount() >= 11);
   const modeKeys = [...Array(simulator.modeCount()).keys()];
   assert.deepEqual(litKeys(), [...modeKeys, 12, 13, 14, 15]);
 });
@@ -164,6 +164,33 @@ test('the first press after the Signal gets the point in Duel', () => {
   assert.deepEqual(litKeys(), [3]);  // the first point
 });
 
+test('the Area takes in the Keys of a touching color in Flood', () => {
+  simulator.start(SEED, savedMode(11), 1000);
+  simulator.update(1000);
+  const colorOf = (key) =>
+    [...simulator.frame().subarray(3 * key, 3 * key + 3)].join();
+  const colors = () => [...Array(16).keys()].map(colorOf);
+  const puzzle = colors();
+  assert.equal(new Set(puzzle).size, 3);
+  simulator.update(1750);  // the Area is at its darkest
+  const area = [...Array(16).keys()].filter((key) =>
+    colorOf(key) !== puzzle[key]);
+  assert.ok(area.length > 0);
+  const isNextTo = (a, b) =>
+    Math.abs(a % 4 - b % 4) + Math.abs((a >> 2) - (b >> 2)) === 1;
+  const touching = [...Array(16).keys()].find((key) =>
+    !area.includes(key) && area.some((other) => isNextTo(key, other)));
+  simulator.keyPressed(touching, 1800);
+  simulator.update(1800 + 250);  // the new color has spread
+  const expected = puzzle.map((color, key) =>
+    area.includes(key) ? puzzle[touching] : color);
+  assert.deepEqual(colors(), expected);
+  simulator.update(1800 + 250 + 750);
+  for (const key of [...area, touching]) {
+    assert.notEqual(colorOf(key), expected[key]);
+  }
+});
+
 test('a new Best Score is saved with the others, and then blinks', () => {
   simulator.start(
     SEED, { mode: 4, brightness: 4, bestScores: [0, 0, 7, 0, 0, 16] }, 1000);
@@ -210,9 +237,9 @@ test('every Mode has a name', () => {
   for (let mode = 1; mode <= simulator.modeCount(); mode++) {
     names.push(simulator.modeName(mode));
   }
-  assert.deepEqual(names.slice(0, 10),
+  assert.deepEqual(names.slice(0, 11),
     ['Fade', 'Snake', 'Simon', 'Spot', 'Pairs', 'Memory', 'Lights Out',
-      'Ripples', 'Whack', 'Duel']);
+      'Ripples', 'Whack', 'Duel', 'Flood']);
   assert.ok(names.every((name) => name.length > 0));
 });
 

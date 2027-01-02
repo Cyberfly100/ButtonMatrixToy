@@ -18,9 +18,7 @@ class LightsOut : public Mode {
 
   static const uint32_t FADE_MS = 200;  // of Keys that go dark
 
-  static const uint32_t HINT_AFTER_MS = 30000;  // without a press
-  // The Key of the Hint breathes between its own look and a dim white.
-  static const uint32_t HINT_BREATH_MS = 1500;
+  // Dim, as the Key of the Hint may be dark otherwise.
   static const uint8_t HINT_WHITE = 40;  // of 255
 
   // Between the ripple for a solved Puzzle and the next one.

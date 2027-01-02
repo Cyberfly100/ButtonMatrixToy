@@ -2,6 +2,7 @@
 
 #include "DifferentColor.h"
 #include "GreenRipple.h"
+#include "Hint.h"
 #include "Neighbor.h"
 #include "Rainbow.h"
 #include "RainbowRipple.h"
@@ -138,9 +139,7 @@ bool LightsOut::endPhaseIfOver(ModeContext &context) {
 }
 
 void LightsOut::showHint() {
-  const KeySet shortest = shortestSolution(solution_);
-  hinted_ = 0;
-  while (!(shortest & keyBit(hinted_))) hinted_++;
+  hinted_ = firstOf(shortestSolution(solution_));
   hadHint_ = true;
 }
 
@@ -175,8 +174,7 @@ void LightsOut::draw(ModeContext &context) {
   const uint32_t elapsed = clock_.elapsed(context.now);
   if (clock_.phase() == Phase::HINT) {
     const Color white = {HINT_WHITE, HINT_WHITE, HINT_WHITE};
-    Color &hinted = context.frame.keys[hinted_];
-    hinted = mixed(white, hinted, breath(elapsed, HINT_BREATH_MS, 0));
+    drawHint(context.frame, elapsed, hinted_, white);
   } else if (clock_.phase() == Phase::RAINBOW_RIPPLE) {
     drawRainbowRipple(context.frame, elapsed, lastPressed_);
   } else if (clock_.phase() == Phase::GREEN_RIPPLE) {
