@@ -49,7 +49,7 @@ function openMenu(now) {
 test('the four corners open the Menu, with a lit Key per Mode and per level', () => {
   simulator.start(SEED, NOTHING_SAVED, 1000);
   openMenu(1000);
-  assert.ok(simulator.modeCount() >= 9);
+  assert.ok(simulator.modeCount() >= 10);
   const modeKeys = [...Array(simulator.modeCount()).keys()];
   assert.deepEqual(litKeys(), [...modeKeys, 12, 13, 14, 15]);
 });
@@ -142,6 +142,28 @@ test('a Mole lights up in Whack, and a hit makes it flash and go dark', () => {
   assert.deepEqual(litKeys(), []);
 });
 
+test('the first press after the Signal gets the point in Duel', () => {
+  simulator.start(SEED, savedMode(10), 1000);
+  simulator.update(1000);
+  const colorOf = (key) =>
+    [...simulator.frame().subarray(3 * key, 3 * key + 3)].join();
+  const isSignal = () =>
+    [...Array(16).keys()].every((key) => colorOf(key) === '0,255,0');
+  assert.equal(litKeys().length, 16);  // both halves glow
+  simulator.keyPressed(5, 1100);
+  simulator.keyPressed(6, 1200);
+  let now = 2200;
+  simulator.update(now);
+  assert.deepEqual(litKeys(), []);
+  while (!isSignal() && now < 10000) simulator.update(++now);
+  assert.ok(isSignal());
+  simulator.keyPressed(7, now);
+  simulator.update(now + 5);  // it could have been a tie until then
+  assert.deepEqual(litKeys(), [2, 3, 6, 7, 10, 11, 14, 15]);
+  simulator.update(now + 505);
+  assert.deepEqual(litKeys(), [3]);  // the first point
+});
+
 test('a new Best Score is saved with the others, and then blinks', () => {
   simulator.start(
     SEED, { mode: 4, brightness: 4, bestScores: [0, 0, 7, 0, 0, 16] }, 1000);
@@ -188,9 +210,9 @@ test('every Mode has a name', () => {
   for (let mode = 1; mode <= simulator.modeCount(); mode++) {
     names.push(simulator.modeName(mode));
   }
-  assert.deepEqual(names.slice(0, 9),
+  assert.deepEqual(names.slice(0, 10),
     ['Fade', 'Snake', 'Simon', 'Spot', 'Pairs', 'Memory', 'Lights Out',
-      'Ripples', 'Whack']);
+      'Ripples', 'Whack', 'Duel']);
   assert.ok(names.every((name) => name.length > 0));
 });
 
