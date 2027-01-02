@@ -72,13 +72,50 @@ struct PulseWatch {
   }
 };
 
+// Checks a color that Keys share when they count a score above 16: as strong as
+// the rainbow colors, and never white.
+inline void checkRainbowColor(const Color &color) {
+  TEST_ASSERT_EQUAL_UINT16_MESSAGE(255, color.r + color.g + color.b, "level");
+  TEST_ASSERT_TRUE_MESSAGE(color.r == 0 || color.g == 0 || color.b == 0,
+                           "whitish");
+}
+
+// Follows the color that Keys change to together.
+struct ColorCycleWatch {
+  Color previous = OFF;
+  uint32_t seenAt = 0;  // 0 if never
+  bool reddish = false;
+  bool greenish = false;
+  bool bluish = false;
+
+  void note(const Color &color, uint32_t at) {
+    checkRainbowColor(color);
+    if (seenAt == at) assertColor(previous, color);  // of another Key
+    if (seenAt != 0 && at - seenAt == 1) {
+      TEST_ASSERT_UINT8_WITHIN_MESSAGE(3, previous.r, color.r, "red jumps");
+      TEST_ASSERT_UINT8_WITHIN_MESSAGE(3, previous.g, color.g, "green jumps");
+      TEST_ASSERT_UINT8_WITHIN_MESSAGE(3, previous.b, color.b, "blue jumps");
+    }
+    reddish |= color.r > 200;
+    greenish |= color.g > 200;
+    bluish |= color.b > 200;
+    previous = color;
+    seenAt = at;
+  }
+  void check() const {
+    TEST_ASSERT_TRUE_MESSAGE(reddish && greenish && bluish, "does not change");
+  }
+};
+
 // Checks the score screen for ten seconds, which has to have appeared right
 // now. Up to 16, that many Keys are lit in their rainbow colors and the others
-// pulse dim white together. Above, all are lit, and bright white ones count on.
+// pulse dim white together. Above, all are lit, and those that change color
+// together count on.
 // The Key of the Best Score blinks, if there is one.
 inline void checkScoreScreen(HandheldToy &t, uint8_t score, uint8_t best) {
   const uint8_t bestKey = (best - 1) % KEY_COUNT;
   PulseWatch pulse;
+  ColorCycleWatch cycle;
   for (uint32_t elapsed = 0; elapsed < 10000; elapsed++) {
     const bool blinks = best > 0 && elapsed % 1000 < 500;
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
@@ -87,12 +124,12 @@ inline void checkScoreScreen(HandheldToy &t, uint8_t score, uint8_t best) {
         if (score == best) {
           assertColor(OFF, color);
         } else if (best > 16) {
-          checkBrightWhite(color);
+          cycle.note(color, elapsed + 1);
         } else {
           assertColor(GRADIENT[key], color);
         }
       } else if (key + 16 < score) {
-        checkBrightWhite(color);
+        cycle.note(color, elapsed + 1);
       } else if (key < score) {
         assertColor(GRADIENT[key], color);
       } else {
@@ -106,6 +143,7 @@ inline void checkScoreScreen(HandheldToy &t, uint8_t score, uint8_t best) {
     t.wait(1);
   }
   if (score < 16) pulse.check();
+  if (score > 17 || best > 17) cycle.check();
 }
 
 // Checks that Keys light up in the order of their distance from the center.

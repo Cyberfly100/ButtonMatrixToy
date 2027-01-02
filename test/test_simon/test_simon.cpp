@@ -211,7 +211,7 @@ void test_score_of_16_lights_all_keys_in_their_colors() {
   checkScoreScreen(t, 16, 32);
 }
 
-void test_scores_from_17_show_how_far_they_are_above_16_in_white() {
+void test_scores_from_17_show_how_far_they_are_above_16() {
   for (uint8_t score : {17, 24, 31}) {
     SimonToy t(score);
     playToScore(t, score);
@@ -500,7 +500,7 @@ int main() {
   RUN_TEST(test_scores_from_1_light_that_many_keys_and_the_rest_pulse);
   RUN_TEST(test_partly_repeated_sequence_does_not_count_towards_the_score);
   RUN_TEST(test_score_of_16_lights_all_keys_in_their_colors);
-  RUN_TEST(test_scores_from_17_show_how_far_they_are_above_16_in_white);
+  RUN_TEST(test_scores_from_17_show_how_far_they_are_above_16);
   RUN_TEST(test_every_key_is_about_equally_likely_to_start_a_run);
   RUN_TEST(test_completing_32_keys_plays_a_rainbow_from_the_last_key);
   RUN_TEST(test_waiting_light_for_32_follows_the_celebration);

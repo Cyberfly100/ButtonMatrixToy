@@ -384,7 +384,7 @@ void test_scores_from_1_light_that_many_keys_and_the_rest_pulse() {
   }
 }
 
-void test_scores_from_16_show_how_far_they_are_above_16_in_white() {
+void test_scores_from_16_show_how_far_they_are_above_16() {
   for (uint8_t score : {16, 17, 24, 31}) {
     SpotToy t(score);
     playToScore(t, score);
@@ -563,7 +563,7 @@ int main() {
   RUN_TEST(test_mistake_later_in_the_run_blinks_the_latest_target);
   RUN_TEST(test_score_of_0_shows_only_the_pulse);
   RUN_TEST(test_scores_from_1_light_that_many_keys_and_the_rest_pulse);
-  RUN_TEST(test_scores_from_16_show_how_far_they_are_above_16_in_white);
+  RUN_TEST(test_scores_from_16_show_how_far_they_are_above_16);
   RUN_TEST(test_finding_32_targets_plays_a_rainbow_and_shows_the_score);
   RUN_TEST(test_any_key_starts_a_new_run_while_waiting);
   RUN_TEST(test_any_key_starts_a_new_run_after_32_targets);

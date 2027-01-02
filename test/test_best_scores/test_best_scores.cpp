@@ -115,31 +115,18 @@ void test_nothing_blinks_while_the_best_score_is_0() {
 // begun right now.
 static void checkNewBestScore(HandheldToy &t, uint8_t score) {
   // From a dark grid, each point takes as long as the others to follow.
-  uint8_t points = 0;
-  uint16_t changedAt = 0;
+  ColorCycleWatch cycle;
   for (uint16_t elapsed = 0; elapsed < 1500; elapsed++) {
-    uint8_t shown = 0;
+    const uint8_t points = elapsed * (score + 1) / 1500;
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      const Color color = t.key(key);
-      if (color != OFF) shown += color == GRADIENT[key] ? 1 : 2;
-    }
-    for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      if (key + 16 < shown) {
-        checkBrightWhite(t.key(key));
+      if (key + 16 < points) {
+        cycle.note(t.key(key), elapsed + 1);
       } else {
-        assertColor(key < shown ? GRADIENT[key] : OFF, t.key(key));
+        assertColor(key < points ? GRADIENT[key] : OFF, t.key(key));
       }
-    }
-    if (shown != points) {
-      TEST_ASSERT_EQUAL_UINT8_MESSAGE(points + 1, shown, "skips a point");
-      TEST_ASSERT_UINT16_WITHIN_MESSAGE(1, 1500 / (score + 1),
-                                        elapsed - changedAt, "uneven");
-      points = shown;
-      changedAt = elapsed;
     }
     t.wait(1);
   }
-  TEST_ASSERT_EQUAL_UINT8(score, points);
   for (uint16_t elapsed = 0; elapsed < 500; elapsed++) {
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
       if (key < score) {

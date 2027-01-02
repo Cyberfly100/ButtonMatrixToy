@@ -22,8 +22,11 @@ static const uint32_t CELEBRATION_MS = 3000;
 static const uint32_t PULSE_MS = 2000;
 static const uint8_t PULSE_MINIMUM_BRIGHTNESS = 5;   // of 255
 static const uint8_t PULSE_MAXIMUM_BRIGHTNESS = 40;  // of 255
-// Of the Keys that count a score above 16. Outshines the rainbow colors, but
-// white at full brightness on every Key would draw about 1 A.
+// The Keys that count a score above 16 change color together. They run through
+// the whole rainbow in this time.
+static const uint32_t COLOR_CYCLE_MS = 3000;
+// Of white flashes. Outshines the rainbow colors, but white at full brightness
+// on every Key would draw about 1 A.
 static const uint8_t BRIGHT_WHITE = 120;  // of 255
 // Higher scores do not fit on the Keys.
 static const uint8_t HIGHEST_SCORE = 2 * KEY_COUNT;
@@ -43,9 +46,9 @@ void drawMistake(Frame &frame, uint32_t elapsed, uint8_t correct,
 void drawCelebration(Frame &frame, uint32_t elapsed, uint8_t center);
 
 // Up to 16, lights that many Keys in their rainbow colors. From 17 on, all Keys
-// are lit and bright white ones count the part above 16. The Key of the Best
-// Score blinks in the color it would have as the last one of that score, or
-// dark if it has that color already. A new Best Score counts up first.
+// are lit, and those that change color count the part above 16. The Key of the
+// Best Score blinks as it would look as the last one of that score, or dark if
+// it looks like that already. A new Best Score counts up first.
 void drawScoreScreen(ModeContext &context, uint32_t elapsed, uint8_t score);
 
 }  // namespace RunEnd

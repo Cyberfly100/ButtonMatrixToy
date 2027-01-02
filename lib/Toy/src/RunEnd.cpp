@@ -42,10 +42,18 @@ void RunEnd::drawCelebration(Frame &frame, uint32_t elapsed, uint8_t center) {
   drawRing(frame, center, progress, CELEBRATION_WIDTH, celebrationColor);
 }
 
+// Of the Keys that count a score above 16. They share it, so that they stand
+// out as a group from the Keys in their own colors.
+static Color changingColor(uint32_t elapsed) {
+  return rainbow(elapsed % RunEnd::COLOR_CYCLE_MS * RAINBOW_COLORS /
+                 RunEnd::COLOR_CYCLE_MS);
+}
+
 static void drawScore(Frame &frame, uint32_t elapsed, uint8_t score) {
   if (score > KEY_COUNT) {
+    const Color changing = changingColor(elapsed);
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      frame.keys[key] = key < score - KEY_COUNT ? WHITE : keyColor(key);
+      frame.keys[key] = key < score - KEY_COUNT ? changing : keyColor(key);
     }
     return;
   }
@@ -63,7 +71,8 @@ static void drawScore(Frame &frame, uint32_t elapsed, uint8_t score) {
   }
 }
 
-static void drawBestScoreBlink(Frame &frame, uint32_t elapsed, uint8_t best) {
+static void drawBestScoreBlink(Frame &frame, uint32_t elapsed, uint8_t score,
+                               uint8_t best) {
   if (best == 0) return;
   if (elapsed % (2 * RunEnd::BEST_SCORE_BLINK_MS) >=
       RunEnd::BEST_SCORE_BLINK_MS) {
@@ -71,8 +80,11 @@ static void drawBestScoreBlink(Frame &frame, uint32_t elapsed, uint8_t best) {
   }
   const uint8_t last = best - 1;
   Color &key = frame.keys[last % KEY_COUNT];
-  const Color blink = last < KEY_COUNT ? keyColor(last) : WHITE;
-  key = key == blink ? OFF : blink;
+  if (score == best) {
+    key = OFF;
+  } else {
+    key = last < KEY_COUNT ? keyColor(last) : changingColor(elapsed);
+  }
 }
 
 // The colors are those of the score screen.
@@ -81,7 +93,7 @@ static void drawCountUp(Frame &frame, uint32_t elapsed, uint8_t score) {
   const uint8_t points = elapsed * (score + 1) / RunEnd::COUNT_UP_MS;
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
     if (key + KEY_COUNT < points) {
-      frame.keys[key] = WHITE;
+      frame.keys[key] = changingColor(elapsed);
     } else {
       frame.keys[key] = key < points ? keyColor(key) : OFF;
     }
@@ -108,5 +120,5 @@ void RunEnd::drawScoreScreen(ModeContext &context, uint32_t elapsed,
     elapsed -= NEW_BEST_SCORE_MS;
   }
   drawScore(context.frame, elapsed, score);
-  drawBestScoreBlink(context.frame, elapsed, context.bestScore.value());
+  drawBestScoreBlink(context.frame, elapsed, score, context.bestScore.value());
 }
