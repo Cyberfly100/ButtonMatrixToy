@@ -732,9 +732,10 @@ void test_keys_painted_after_a_corner_cleared_the_picture_stay() {
   erase(2, t);
   t.paint(9);
   t.paint(3, 2);  // a corner, which is then pressed again for the Menu
+  t.press(10);    // and still held when it opens
   openMenuWith({3, 12, 15}, t);
   checkPicture({{0, RED}, {1, YELLOW}, {3, GREEN}, {4, TURQUOISE}, {5, BLUE},
-                {9, YELLOW}}, t);
+                {9, YELLOW}, {10, GREEN}}, t);
 }
 
 void test_picture_stays_cleared_if_the_corner_was_released_before() {
