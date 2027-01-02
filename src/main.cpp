@@ -1,5 +1,6 @@
 // The hardware layer: passes Key events and the time to the Toy, shows its frame
-// on the lights, and keeps the Settings through power loss.
+// on the lights, keeps the Settings through power loss, and saves power during
+// Sleep.
 
 #include <Adafruit_NeoTrellis.h>
 #include <Arduino.h>
@@ -9,6 +10,7 @@
 #include <Toy.h>
 
 #include "SettingsStorage.h"
+#include "Standby.h"
 
 static const uint8_t INTERRUPT_PIN = 10;
 
@@ -72,6 +74,8 @@ void setup() {
     trellis.registerCallback(i, onKeyEvent);
   }
 
+  prepareStandby(INTERRUPT_PIN);
+
   toy().start(millis(), loadSettings());
   toy().turnOnSleep();
   // The lights may still show something from before a reset.
@@ -86,4 +90,11 @@ void loop() {
   // After the lights, as this can take a fifth of a second.
   Settings toSave;
   if (toy().takeSaveRequest(toSave)) saveSettings(toSave);
+
+  // Also after the lights, so that they are back at once when the toy wakes.
+  if (!toy().isAsleep()) {
+    keepUsbOn();
+  } else if (toy().canStandStill()) {
+    standByUnlessComputerIsAwake();
+  }
 }
