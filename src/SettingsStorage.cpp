@@ -17,6 +17,8 @@ static_assert(STORAGE_ADDRESS == 0x7C000, "Update the limit in platformio.ini");
 // The smallest unit that can be written.
 static const uint8_t QUAD_WORD = 4;  // in words
 static_assert(SettingsCopy::WORDS % QUAD_WORD == 0, "Ends within a quad word");
+static_assert(sizeof(SettingsCopy) <= NVMCTRL_BLOCK_SIZE,
+              "Reaches into the next block");
 
 static uint32_t addressOf(uint8_t place) {
   return STORAGE_ADDRESS + place * NVMCTRL_BLOCK_SIZE;
