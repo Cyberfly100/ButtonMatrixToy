@@ -11,6 +11,7 @@
 #include "Paint.h"
 #include "Pairs.h"
 #include "Ripples.h"
+#include "Settings.h"
 #include "Simon.h"
 #include "Snake.h"
 #include "Spot.h"
@@ -40,6 +41,8 @@ class ModeList {
   static const uint8_t COUNT = MODE_LIST(COUNT_ENTRY);
 #undef COUNT_ENTRY
   static_assert(COUNT <= Toy::MODE_LIMIT, "The Menu has no more Keys for Modes");
+  static_assert(COUNT <= Settings::BEST_SCORES,
+                "Each Mode needs a place for its Best Score");
 
   ModeList() = default;
   ModeList(const ModeList &) = delete;  // as it points to its own Modes

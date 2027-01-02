@@ -10,7 +10,9 @@ struct Settings {
   static const uint8_t NO_MODE = 0;
   // Stands for the absence of a level, and means full Brightness.
   static const uint8_t NO_BRIGHTNESS = 0;
-  // Enough for every Mode there can be, so that new ones change nothing.
+  // The levels of Brightness, numbered from 1. The last one is the brightest.
+  static const uint8_t BRIGHTNESS_LEVELS = 4;
+  // One for each Mode there is. The saved format has room for more.
   static const uint8_t BEST_SCORES = 12;
 
   uint8_t mode;        // its number, or NO_MODE

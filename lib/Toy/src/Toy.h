@@ -28,17 +28,15 @@ class Toy {
   static const uint8_t NO_MODE = Settings::NO_MODE;
 
   // The levels of Brightness, numbered from 1.
-  static const uint8_t BRIGHTNESS_LEVELS = Menu::LEVELS;
+  static const uint8_t BRIGHTNESS_LEVELS = Settings::BRIGHTNESS_LEVELS;
   // Stands for the absence of a level, and means full Brightness.
   static const uint8_t NO_BRIGHTNESS = Settings::NO_BRIGHTNESS;
   // How many Modes the Menu has room for.
   static const uint8_t MODE_LIMIT = Menu::MODE_LIMIT;
-  static_assert(MODE_LIMIT == Settings::BEST_SCORES,
-                "Each Mode needs a place for its Best Score");
 
-  // `modes` is the ordered list of 1 to MODE_LIMIT Modes and must outlive the Toy. A
-  // Mode's position in it determines its number. `seed` determines all
-  // randomness.
+  // `modes` is the ordered list of 1 to MODE_LIMIT Modes and must outlive the
+  // Toy. A Mode's position in it determines its number, and only the first
+  // Settings::BEST_SCORES can keep a score. `seed` determines all randomness.
   Toy(Mode *const *modes, uint8_t modeCount, uint32_t seed);
 
   // Starts directly in the saved Mode and at the saved Brightness, or in Mode 1

@@ -47,12 +47,12 @@ function openMenu(now) {
   return ready;
 }
 
-test('the four corners open the Menu, with a lit Key per Mode and per level', () => {
+test('the four corners open the Menu, with a lit Key per Mode and one for the Brightness', () => {
   simulator.start(SEED, NOTHING_SAVED, 1000);
   openMenu(1000);
   assert.ok(simulator.modeCount() >= 12);
   const modeKeys = [...Array(simulator.modeCount()).keys()];
-  assert.deepEqual(litKeys(), [...modeKeys, 12, 13, 14, 15]);
+  assert.deepEqual(litKeys(), [...modeKeys, 15]);
 });
 
 test('choosing another Mode gives one save request', () => {
@@ -69,12 +69,18 @@ test('choosing another Mode gives one save request', () => {
   assert.equal(simulator.takeSaveRequest(), undefined);
 });
 
-test('choosing another Brightness applies at once, and is saved once the Menu has closed', () => {
+test('the last Key of the Menu leads to the Brightness, which applies at once and is saved once the Menu has closed', () => {
   simulator.start(SEED, NOTHING_SAVED, 1000);
-  const now = openMenu(1000);
+  let now = openMenu(1000);
+  simulator.keyPressed(15, now);
+  now += SETTLING_MS;
+  simulator.keyReleased(15, now);
+  assert.deepEqual(litKeys(), [12, 13, 14, 15]);
   assert.equal(simulator.brightness(), 1);
+  now += 5000;
   simulator.keyPressed(13, now);
   simulator.update(now + 9999);
+  assert.deepEqual(litKeys(), [12, 13, 14, 15]);
   assert.equal(simulator.brightness(), 0.25);
   assert.equal(simulator.takeSaveRequest(), undefined);
   simulator.update(now + 10000);  // nothing was pressed for so long

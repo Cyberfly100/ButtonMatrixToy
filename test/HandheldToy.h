@@ -108,20 +108,42 @@ struct HandheldToy {
     settle();
     releaseCorners();
   }
-  // The Keys for a Mode and for a level of Brightness in the Menu. Only these
-  // and the tests of the Menu, Brightness and bouncing Keys know its layout.
+  // The Keys for a Mode and for the Brightness in the Menu, and for a level on
+  // the Brightness screen. Only these and the tests of the Menu, Brightness and
+  // bouncing Keys know the layout.
   static uint8_t menuKey(uint8_t mode) { return mode - 1; }
-  static uint8_t levelKey(uint8_t level) { return Toy::MODE_LIMIT + level - 1; }
-  // Chooses a Mode in the open Menu. It starts at the current time.
-  void choose(uint8_t mode) { tapInMenu(menuKey(mode)); }
-  // Chooses a level of Brightness in the open Menu, which stays open.
-  void chooseBrightness(uint8_t level) { tapInMenu(levelKey(level)); }
+  static uint8_t brightnessKey() { return Toy::MODE_LIMIT; }
+  static uint8_t levelKey(uint8_t level) {
+    return KEY_COUNT - Toy::BRIGHTNESS_LEVELS + level - 1;
+  }
+  // Chooses a Mode in the open Menu. It starts at the current time. If the
+  // Brightness screen is open, this goes through its Mode to the Menu first.
+  void choose(uint8_t mode) {
+    if (!showsMenu()) {
+      settle();
+      settle();
+      pressCorners();
+      settle();
+      releaseCorners();
+      openMenu();
+    }
+    tapInMenu(menuKey(mode));
+  }
+  // Opens the Brightness screen from the Menu.
+  void openBrightness() { tapInMenu(brightnessKey()); }
+  // Chooses a level of Brightness in the open Menu or on the screen for it,
+  // which stays open.
+  void chooseBrightness(uint8_t level) {
+    if (showsMenu()) openBrightness();
+    tapInMenu(levelKey(level));
+  }
   // Opens the Menu and chooses a Mode.
   void switchTo(uint8_t mode) {
     openMenu();
     choose(mode);
   }
-  // Whether the Keys of the Modes are lit, and no others.
+  // Whether the Keys of the Modes and the one for the Brightness are lit, and
+  // no others.
   bool showsMenu() const {
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
       if ((toy.frame().keys[key] != OFF) !=

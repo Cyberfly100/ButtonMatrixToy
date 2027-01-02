@@ -59,6 +59,8 @@ class SettingsKeeper {
   Settings saved_ = NOTHING_SAVED;  // or about to be
   bool saveRequested_ = false;
   bool isMenuOpen_ = false;
-  BestScore bestScore_;  // of the current Mode, in `current_`
+  BestScore bestScore_;  // of the current Mode, in `current_` if it is kept
+  // Stands in for that of a Mode beyond Settings::BEST_SCORES.
+  uint8_t scoreNotKept_ = 0;
   PictureChange pictureChange_;
 };

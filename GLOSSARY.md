@@ -9,11 +9,15 @@ One of the self-contained programs the toy can run. Exactly one is chosen at a t
 _Avoid_: Function, program, app, game
 
 **Menu**:
-The state in which the toy shows one lit Key per available Mode and waits for the player to choose one, or to change the Brightness. It is not itself a Mode.
+The state in which the toy shows one lit Key per available Mode and waits for the player to choose one, or to open the Brightness screen with one more Key. It is not itself a Mode.
 _Avoid_: Selection mode, mode switch
 
 **Brightness**:
-How strongly all lights shine, in any Mode and in the Menu. The player picks one of four levels in the Menu.
+How strongly all lights shine, in any Mode and in the Menu. There are four levels.
+
+**Brightness screen**:
+The part of the Menu in which the player tries and picks a level of Brightness, with one lit Key for each. It leads back to the Mode.
+_Avoid_: Brightness menu, Brightness mode
 
 **Settings**:
 Everything the toy remembers without power: the chosen Mode, the Brightness, the Best Scores and the Picture.

@@ -5,29 +5,28 @@
 #include "Frame.h"
 #include "KeySet.h"
 
-// How the Menu opens and closes, what its Keys mean and how it looks. It only
-// says what the player has chosen, and remembers nothing of it. `now` is in
-// milliseconds and wraps around.
+// How the Menu opens and closes, what its Keys mean and how it looks, including
+// the Brightness screen that it leads to. It only says what the player has
+// chosen, and remembers nothing of it. `now` is in milliseconds and wraps
+// around.
 class Menu {
  public:
   // How long it waits once its opening corners are released, and again after
-  // each choice of a Brightness.
+  // each choice that leaves it open.
   static const uint32_t TIMEOUT_MS = 10000;
 
-  // The levels of Brightness, numbered from 1. The bottom row has one Key for
-  // each, from left to right.
-  static const uint8_t LEVELS = 4;
-  // The other Keys are for Modes.
-  static const uint8_t MODE_LIMIT = KEY_COUNT - LEVELS;
+  // All Keys but the last are for Modes. That one is for the Brightness.
+  static const uint8_t MODE_LIMIT = KEY_COUNT - 1;
 
   // What came of a Key event or of the time.
   struct Outcome {
     enum Kind {
       NOTHING,
       OPENED,
-      CLOSED,        // without a choice
-      MODE_CHOSEN,   // which closes the Menu
-      LEVEL_CHOSEN,  // which leaves it open
+      CLOSED,          // without choosing a Mode
+      MODE_CHOSEN,     // which closes the Menu
+      SCREEN_CHANGED,  // so that it has to be drawn
+      LEVEL_CHOSEN,    // of Brightness, which leaves its screen open
     };
     Kind kind;
     uint8_t number;  // of the chosen Mode or level, otherwise 0
@@ -56,10 +55,15 @@ class Menu {
   enum class State {
     CLOSED,
     AWAITING_RELEASE,  // shown, but the corners that opened it are still down
-    CHOOSING,
+    CHOOSING,          // a Mode or the Brightness screen
+    CHOOSING_LEVEL,    // on the Brightness screen
   };
 
-  // What choosing a Key leads to. Nothing if it is dark.
+  bool takesChoices() const {
+    return state_ == State::CHOOSING || state_ == State::CHOOSING_LEVEL;
+  }
+  // What choosing a Key leads to on the screen that is shown. Nothing if it is
+  // dark.
   Outcome meaningOf(uint8_t key) const;
   Outcome choose(uint8_t key, uint32_t now);
   Outcome close();
@@ -68,7 +72,7 @@ class Menu {
   State state_ = State::CLOSED;
   // Corners that choose when they are released, as they were pressed for that.
   KeySet choosingCorners_ = 0;
-  uint32_t breathingSince_ = 0;
-  // When the opening corners were released or a level was last chosen.
+  uint32_t breathingSince_ = 0;  // the current level
+  // When the opening corners were released or the last choice was made.
   uint32_t waitingSince_ = 0;
 };

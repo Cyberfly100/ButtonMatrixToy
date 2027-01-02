@@ -515,8 +515,7 @@ static void assertSameFrame(const Frame &expected, const HandheldToy &t) {
 void test_menu_stands_still_and_goes_on_after_waking() {
   SleepyToy t;
   const uint8_t modeKey = t.menuKey(2);
-  const uint8_t levelKey = t.levelKey(2);
-  t.wait(500);  // so that the current level is not at its brightest
+  const uint8_t brightnessKey = t.brightnessKey();
   t.pressCorners();
   t.wait(WAIT_MS);
   const Frame before = t.toy.frame();
@@ -528,15 +527,98 @@ void test_menu_stands_still_and_goes_on_after_waking() {
   assertSameFrame(before, t);
   t.releaseCorners();
   t.settle();
-  t.press(levelKey);  // which does nothing, as the other Key is still down
+  t.press(brightnessKey);  // which does nothing, as the other Key is still down
   t.settle();
   assertLit(t);
   t.release(modeKey);
-  t.release(levelKey);
+  t.release(brightnessKey);
   t.settle();
   TEST_ASSERT_TRUE(t.showsMenu());
   t.press(modeKey);
   assertPlaying(2, 0, t);
+}
+
+// Goes to Sleep before the Menu closes.
+class Sleepyhead : public StandIn {
+ public:
+  static const uint32_t WAIT_MS = 5000;
+  uint32_t sleepWait() const override { return WAIT_MS; }
+};
+
+void test_brightness_screen_stands_still_and_goes_on_after_waking() {
+  Sleepyhead mode;
+  HandheldToy t(1, 0, 0u - 8000);  // the clock wraps around during Sleep
+  t.modes[0] = &mode;
+  t.toy.start(t.now, onlySaved(1, 2));
+  t.toy.turnOnSleep();
+  t.openMenu();
+  t.chooseBrightness(3);
+  t.wait(Sleepyhead::WAIT_MS);
+  const Frame before = t.toy.frame();
+  const uint8_t current = t.levelKey(3);
+  TEST_ASSERT_TRUE(t.key(0) == OFF && t.key(current) != OFF);
+  t.wait(FADE_MS);
+  assertAsleep(t);
+  t.wait(10 * WAIT_MS);
+  assertSameFrame(before, t);
+
+  for (uint8_t level : {2, 4}) t.press(t.levelKey(level));
+  t.wait(0);
+  assertSameFrame(before, t);
+  t.settle();
+  for (uint8_t level : {2, 4}) t.release(t.levelKey(level));
+  assertLit(t, 3);  // as the press that wakes the toy sets no level
+  Settings toSave;
+  TEST_ASSERT_FALSE(t.toy.takeSaveRequest(toSave));  // the Menu is still open
+
+  // Only what was left of the ten seconds goes by.
+  t.wait(3000);
+  t.press(5);  // does nothing, but keeps the toy awake
+  t.wait(Toy::MENU_TIMEOUT_MS - Sleepyhead::WAIT_MS - Toy::DEBOUNCE_MS - 3000 -
+         1);
+  TEST_ASSERT_TRUE(t.key(0) == OFF && t.key(current) != OFF);
+  t.wait(1);
+  TEST_ASSERT_TRUE(t.key(0) != OFF);  // the Mode
+  assertLit(t, 3);
+  TEST_ASSERT_TRUE(t.toy.takeSaveRequest(toSave));
+  TEST_ASSERT_EQUAL_UINT8(3, toSave.brightness);
+}
+
+// However long the player tries levels, the Menu closes before the toy sleeps.
+void test_corner_held_on_the_brightness_screen_into_sleep_sets_no_level() {
+  for (uint32_t releasedAfter : {WAIT_MS, WAIT_MS + FADE_MS, 10 * WAIT_MS}) {
+    for (bool isUpdated : {true, false}) {
+      SleepyToy t(0u - 3 * WAIT_MS, 2);
+      t.openMenu();
+      for (uint8_t i = 0; i < 50; i++) {
+        t.chooseBrightness(i % FULL + 1);
+        t.wait(9000);
+      }
+      t.chooseBrightness(3);
+      for (uint8_t corner : {0, 12, 15}) t.press(corner);
+      // Each release gives the screen another ten seconds.
+      t.wait(Toy::MENU_TIMEOUT_MS - 1);
+      t.release(15);
+      assertLit(t, 4);
+      t.wait(Toy::MENU_TIMEOUT_MS - 1);
+      t.release(0);  // does nothing
+      const uint32_t rest = releasedAfter - 2 * (Toy::MENU_TIMEOUT_MS - 1);
+      if (isUpdated) {
+        t.wait(rest);
+      } else {
+        t.now += rest;
+      }
+      t.release(12);
+      t.wait(FADE_MS);
+      assertAsleep(t);
+      assertPlaying(1, 0, t);
+      t.press(5);
+      assertLit(t, 4);
+      Settings toSave;
+      TEST_ASSERT_TRUE(t.toy.takeSaveRequest(toSave));
+      TEST_ASSERT_EQUAL_UINT8(4, toSave.brightness);
+    }
+  }
 }
 
 void test_menu_closes_in_time_if_its_corners_are_released_during_sleep() {
@@ -717,6 +799,8 @@ int main() {
   RUN_TEST(test_time_stands_still_from_when_the_fade_was_due);
   RUN_TEST(test_time_stands_still_each_time_the_toy_sleeps);
   RUN_TEST(test_menu_stands_still_and_goes_on_after_waking);
+  RUN_TEST(test_brightness_screen_stands_still_and_goes_on_after_waking);
+  RUN_TEST(test_corner_held_on_the_brightness_screen_into_sleep_sets_no_level);
   RUN_TEST(test_menu_closes_in_time_if_its_corners_are_released_during_sleep);
   RUN_TEST(test_every_shipped_mode_goes_on_as_without_sleep);
   RUN_TEST(test_choices_are_still_saved_during_sleep);

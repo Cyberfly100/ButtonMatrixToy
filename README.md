@@ -6,7 +6,7 @@ Sixteen light-up buttons, twelve small games, and no screen. You hold it in your
 
 | Menu | Snake | Pairs | Memory |
 |:---:|:---:|:---:|:---:|
-| ![The Menu, with twelve colored keys for the games and four white ones for the brightness](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
+| ![The Menu, with twelve colored keys for the games](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
 
 ## What you can play
 
@@ -29,7 +29,9 @@ The key that blinks there is your best score in that game: in its own color up t
 
 ## Switching games
 
-Hold all four corners, then let go. The colored keys at the top are the games, in the order above. The four white keys at the bottom set the brightness. Press the corners again to go back without choosing, or wait ten seconds.
+Hold all four corners, then let go. The colored keys at the top are the games, in the order above. Press the corners again to go back without choosing, or wait ten seconds.
+
+The white key in the bottom right corner is for the brightness. It leads to four white keys at the bottom, from dim on the left to bright on the right, and the one that breathes is the current level. Try as many as you like: each one applies at once. Then press the corners to go back to your game, or wait ten seconds. The level stays either way.
 
 The toy remembers your game, the brightness, your best scores and your picture when you switch it off. The browser version keeps its own. In the browser there is also a Menu button, because a mouse can't hold four corners at once.
 
@@ -67,7 +69,7 @@ The browser version needs [Emscripten](https://emscripten.org/) in the version g
 - `src` connects that to the board.
 - `simulator` connects it to a web page.
 
-To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. If it keeps a score, `Run.h` plays everything that follows the end of a run, up to the score screen, and the toy takes care of the best score. The menu has room for twelve games and is full now, so another one needs a new place first. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
+To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. If it keeps a score, `Run.h` plays everything that follows the end of a run, up to the score screen, and the toy takes care of the best score. The menu has room for fifteen games. From the thirteenth on, `BEST_SCORES` in `lib/Toy/src/Settings.h` has to grow as well; the saved format has room for that. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
 
 Every push to `main` runs the tests and, if they pass, updates the public page.
 

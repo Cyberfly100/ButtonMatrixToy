@@ -178,6 +178,9 @@ void Toy::heedMenu(const Menu::Outcome &outcome, uint32_t modeTime) {
       settings_.menuClosed();
       startCurrentMode(modeTime);
       break;
+    case Menu::Outcome::SCREEN_CHANGED:
+      drawMenu(modeTime);
+      break;
     case Menu::Outcome::LEVEL_CHOSEN:
       settings_.chooseBrightness(outcome.number);
       drawMenu(modeTime);

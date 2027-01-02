@@ -1,3 +1,5 @@
+#include <initializer_list>
+
 #include "../HandheldToy.h"
 
 void setUp() {}
@@ -92,31 +94,103 @@ void test_menu_timeout_requests_no_save() {
   assertNoSaveRequested(t);
 }
 
+// The ways out of the Brightness screen: the corners, and the time.
+static void leaveBrightness(bool byCorners, SavingToy &t) {
+  if (byCorners) {
+    t.settle();  // in case a corner has just been tapped
+    t.pressCorners();
+  } else {
+    t.wait(10000);
+  }
+  assertPlaying(3, 0, t);
+}
+
 void test_brightness_is_saved_once_when_the_menu_closes() {
-  // By choosing a Mode, by the timeout and by cancelling.
-  for (uint8_t way = 0; way < 3; way++) {
-    SavingToy t(3);
-    t.openMenu();
-    t.chooseBrightness(2);
-    t.wait(500);
-    t.chooseBrightness(3);
-    t.wait(500);
-    assertNoSaveRequested(t);
-    if (way == 0) t.choose(2);
-    if (way == 1) t.wait(10000);
-    if (way == 2) t.pressCorners();
-    assertOneSaveRequested(way == 0 ? 2 : 3, t, 3);
+  for (bool byCorners : {true, false}) {
+    for (uint8_t level = 1; level <= 3; level++) {
+      SavingToy t(3);
+      t.openMenu();
+      const uint8_t levels[] = {2, 1, 4, 3, level};
+      for (uint8_t tried : levels) {
+        t.chooseBrightness(tried);
+        assertNoSaveRequested(t);
+        t.wait(500);
+        assertNoSaveRequested(t);
+      }
+      leaveBrightness(byCorners, t);
+      assertOneSaveRequested(3, t, level);
+      t.settle();
+      t.releaseCorners();
+      t.wait(20000);
+      assertNoSaveRequested(t);
+      t.switchTo(2);  // saves the level along
+      assertOneSaveRequested(2, t, level);
+    }
   }
 }
 
 void test_returning_to_the_saved_brightness_requests_no_save() {
-  SavingToy t(3, 2);
-  t.openMenu();
-  t.chooseBrightness(3);
-  t.chooseBrightness(2);
-  t.wait(10000);
-  assertPlaying(3, 0, t);
-  assertNoSaveRequested(t);
+  for (bool byCorners : {true, false}) {
+    for (uint8_t level = 1; level <= 4; level++) {
+      SavingToy t(3, level);
+      t.openMenu();
+      t.chooseBrightness(level % 4 + 1);
+      t.chooseBrightness(level);
+      leaveBrightness(byCorners, t);
+      assertNoSaveRequested(t);
+    }
+  }
+}
+
+void test_leaving_the_brightness_screen_without_a_choice_requests_no_save() {
+  for (bool byCorners : {true, false}) {
+    SavingToy t(3, 2);
+    t.openMenu();
+    t.openBrightness();
+    t.wait(500);
+    leaveBrightness(byCorners, t);
+    assertNoSaveRequested(t);
+  }
+}
+
+// Finishes a Run with each press, always with the same score.
+class OnePress : public Mode {
+ public:
+  void start(ModeContext &) override {}
+  void update(ModeContext &) override {}
+  void keyPressed(uint8_t, ModeContext &context) override {
+    context.bestScore.report(SCORE, context.now, 0);
+  }
+  uint8_t highestPossibleScore() const override { return SCORE; }
+
+ private:
+  static const uint8_t SCORE = 5;
+};
+
+// The Menu has room for more Modes than there are Best Scores.
+void test_modes_beyond_the_best_scores_change_nothing_that_is_saved() {
+  OnePress onePress;
+  HandheldToy t(15, 0, 0);
+  for (uint8_t i = 0; i < 15; i++) t.modes[i] = &onePress;
+  Settings saved = onlySaved(13, 4);
+  for (uint8_t i = 0; i < 12; i++) saved.bestScores[i] = i % 5;
+  // Colors below and above that score, should they be taken for one.
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    saved.picture.keys[key] = key % 2 ? 8 : 1;
+  }
+  t.toy.start(t.now, saved);
+  for (uint8_t mode : {14, 15, 13}) {
+    t.switchTo(mode);
+    saved.mode = mode;
+    Settings toSave;
+    TEST_ASSERT_TRUE(t.toy.takeSaveRequest(toSave));
+    TEST_ASSERT_TRUE(toSave == saved);
+    t.settle();
+    t.settle();
+    t.tap(10);
+    t.wait(1000);
+    TEST_ASSERT_FALSE(t.toy.takeSaveRequest(toSave));
+  }
 }
 
 int main() {
@@ -131,5 +205,8 @@ int main() {
   RUN_TEST(test_menu_timeout_requests_no_save);
   RUN_TEST(test_brightness_is_saved_once_when_the_menu_closes);
   RUN_TEST(test_returning_to_the_saved_brightness_requests_no_save);
+  RUN_TEST(
+      test_leaving_the_brightness_screen_without_a_choice_requests_no_save);
+  RUN_TEST(test_modes_beyond_the_best_scores_change_nothing_that_is_saved);
   return UNITY_END();
 }

@@ -1,9 +1,7 @@
 #include "SettingsKeeper.h"
 
-#include "Menu.h"
-
 static const uint8_t FIRST_MODE = 1;
-static const uint8_t FULL_BRIGHTNESS = Menu::LEVELS;
+static const uint8_t FULL_BRIGHTNESS = Settings::BRIGHTNESS_LEVELS;
 
 SettingsKeeper::SettingsKeeper() : bestScore_(current_.bestScores[0]) {
   current_.mode = FIRST_MODE;
@@ -17,11 +15,11 @@ void SettingsKeeper::start(const Settings &saved, Mode *const *modes,
     current_.mode = FIRST_MODE;
   }
   if (current_.brightness == Settings::NO_BRIGHTNESS ||
-      current_.brightness > Menu::LEVELS) {
+      current_.brightness > Settings::BRIGHTNESS_LEVELS) {
     current_.brightness = FULL_BRIGHTNESS;
   }
   // Those of unknown Modes stay, as later firmware may have saved them.
-  for (uint8_t i = 0; i < modeCount; i++) {
+  for (uint8_t i = 0; i < modeCount && i < Settings::BEST_SCORES; i++) {
     if (current_.bestScores[i] > modes[i]->highestPossibleScore()) {
       current_.bestScores[i] = 0;
     }
@@ -72,7 +70,9 @@ bool SettingsKeeper::takeSaveRequest(Settings &toSave) {
 }
 
 void SettingsKeeper::startBestScore() {
-  bestScore_ = BestScore(current_.bestScores[current_.mode - 1]);
+  const bool isKept = current_.mode <= Settings::BEST_SCORES;
+  bestScore_ = BestScore(isKept ? current_.bestScores[current_.mode - 1]
+                                : scoreNotKept_);
 }
 
 void SettingsKeeper::saveIfChanged() {
