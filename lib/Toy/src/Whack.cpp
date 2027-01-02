@@ -106,7 +106,7 @@ bool Whack::handleNextPlayEvent(ModeContext &context) {
   }
   if (!isNewKeyDue) return false;
   litUpAt_ += intervalMs_;
-  intervalMs_ = shrunk(FIRST_INTERVAL_MS, LAST_INTERVAL_MS);
+  intervalMs_ = atCurrentPace(FIRST_INTERVAL_MS, LAST_INTERVAL_MS);
   lightUpKey(litUpAt_, context.random);
   return true;
 }
@@ -139,7 +139,7 @@ void Whack::endState(uint8_t index, ModeContext &context) {
   }
 }
 
-bool Whack::drawIsTrap(RandomSource &random) const {
+bool Whack::isNextATrap(RandomSource &random) const {
   if (hits_ <= HITS_WITHOUT_TRAPS) return false;
   const float progress = static_cast<float>(hits_ - HITS_WITHOUT_TRAPS) /
                          (MOLES - 1 - HITS_WITHOUT_TRAPS);
@@ -151,8 +151,7 @@ void Whack::lightUpKey(uint32_t now, RandomSource &random) {
   uint8_t restedCount = 0;
   uint8_t litCount = 0;
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    const State state = keys_[key].state;
-    if (state == State::MOLE || state == State::TRAP) {
+    if (isLit(keys_[key].state)) {
       litCount++;
     } else if (now - keys_[key].since >= REST_MS) {
       rested[restedCount++] = key;
@@ -160,12 +159,12 @@ void Whack::lightUpKey(uint32_t now, RandomSource &random) {
   }
   if (litCount >= MAXIMUM_LIT || restedCount == 0) return;
   const uint8_t key = rested[random.below(restedCount)];
-  const uint16_t litMs = shrunk(FIRST_LIT_MS, LAST_LIT_MS);
-  const State state = drawIsTrap(random) ? State::TRAP : State::MOLE;
+  const uint16_t litMs = atCurrentPace(FIRST_LIT_MS, LAST_LIT_MS);
+  const State state = isNextATrap(random) ? State::TRAP : State::MOLE;
   keys_[key] = {state, litMs, now};
 }
 
-uint32_t Whack::shrunk(uint32_t firstMs, uint32_t lastMs) const {
+uint32_t Whack::atCurrentPace(uint32_t firstMs, uint32_t lastMs) const {
   const float ratio = static_cast<float>(lastMs) / firstMs;
   const float progress = static_cast<float>(hits_) / (MOLES - 1);
   return lroundf(firstMs * powf(ratio, progress));
@@ -211,9 +210,8 @@ void Whack::drawKeys(ModeContext &context) const {
 Color Whack::colorOf(const KeyState &key, uint32_t now) const {
   const uint32_t elapsed = now - key.since;
   if (key.state == State::HIT && elapsed < HIT_FLASH_MS) return HIT_COLOR;
-  const bool isTrap = key.state == State::TRAP;
-  if (key.state != State::MOLE && !isTrap) return OFF;
+  if (!isLit(key.state)) return OFF;
   const float progress = static_cast<float>(elapsed) / key.litMs;
-  return scaled(isTrap ? TRAP_COLOR : MOLE_COLOR,
+  return scaled(key.state == State::TRAP ? TRAP_COLOR : MOLE_COLOR,
                 1 - (1 - DIMMEST_LEVEL) * progress);
 }

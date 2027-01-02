@@ -24,7 +24,7 @@
   ENTRY(Pairs, "Pairs")          \
   ENTRY(Memory, "Memory")        \
   ENTRY(LightsOut, "Lights Out") \
-  ENTRY(Ripples, "Ripples")     \
+  ENTRY(Ripples, "Ripples")      \
   ENTRY(Whack, "Whack")
 
 // One toy's own instances of all Modes in the list. Must outlive the Toy.

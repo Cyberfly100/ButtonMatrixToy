@@ -56,6 +56,9 @@ class Whack : public Mode {
     TRAP,
     HIT,        // flashes at first, and is dark then
   };
+  static bool isLit(State state) {
+    return state == State::MOLE || state == State::TRAP;
+  }
   struct KeyState {
     State state;
     uint16_t litMs;  // how long it stays lit, if it is
@@ -75,11 +78,12 @@ class Whack : public Mode {
   void escape(uint8_t key, uint32_t now, ModeContext &context);
   // Ends the Run because of this Key.
   void endRun(Phase phase, uint8_t key, uint32_t now, ModeContext &context);
-  bool drawIsTrap(RandomSource &random) const;
+  // Random, with the chance after the hits so far.
+  bool isNextATrap(RandomSource &random) const;
   void lightUpKey(uint32_t now, RandomSource &random);
   void hit(uint8_t key, ModeContext &context);
   // A time after the hits so far, on its way from the first to the last value.
-  uint32_t shrunk(uint32_t firstMs, uint32_t lastMs) const;
+  uint32_t atCurrentPace(uint32_t firstMs, uint32_t lastMs) const;
   bool glows(uint32_t now) const;
   void draw(ModeContext &context) const;
   void drawKeys(ModeContext &context) const;
