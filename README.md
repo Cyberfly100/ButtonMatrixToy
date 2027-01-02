@@ -1,12 +1,12 @@
 # Button Matrix Toy
 
-Sixteen light-up buttons, eleven small games, and no screen. You hold it in your hands, press things, and it lights up.
+Sixteen light-up buttons, twelve small games, and no screen. You hold it in your hands, press things, and it lights up.
 
 **[Play it in your browser](https://cyberfly100.github.io/ButtonMatrixToy/)**. The page runs the same C++ code as the real toy, compiled to WebAssembly. It works with a mouse, a keyboard or your fingers.
 
 | Menu | Snake | Pairs | Memory |
 |:---:|:---:|:---:|:---:|
-| ![The Menu, with eleven colored keys for the games and four white ones for the brightness](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
+| ![The Menu, with twelve colored keys for the games and four white ones for the brightness](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
 
 ## What you can play
 
@@ -21,6 +21,7 @@ Sixteen light-up buttons, eleven small games, and no screen. You hold it in your
 9. **Whack**: Press the green keys before they go dark, and leave the red ones alone. Two may slip away; the third ends the game, and so does a red one you press. Every fifth hit is a point, and it gets faster all the way to the last one, number 160.
 10. **Duel**: For two players, one on the left half of the keys and one on the right. Press one of yours when you are ready. Then wait in the dark until all keys turn green: whoever presses first gets a point. Other colors are only there to fool you, and if you press too early, the point goes to the other player. Five points win. If you both press at practically the same time, nobody gets one. In the browser, you need a keyboard or a touch screen for this.
 11. **Flood**: Turn the whole grid into one color. The keys that breathe are yours, starting from one corner. Press any key of a color next to them, and yours take on that color and swallow the keys of it that they touch. There is no way to lose, but use as few presses as possible and you get a rainbow. If you needed more, the same puzzle comes back once for a second try. It starts with three colors and goes up to six. If you are stuck, wait 30 seconds for a hint: a key of the best color to press next, which breathes white.
+12. **Paint**: Color the keys as you like. Press a key to give it the color you used last, and press it again for the next one. There are eight: red, orange, yellow, green, turquoise, blue, violet and white. You start with red. Your picture stays while you play something else, until you switch the toy off.
 
 Simon, Spot, Memory and Whack show your score on the keys: one colored key per point. Above 16, all keys are lit, and the ones that keep changing color count the extra points.
 
@@ -66,7 +67,7 @@ The browser version needs [Emscripten](https://emscripten.org/) in the version g
 - `src` connects that to the board.
 - `simulator` connects it to a web page.
 
-To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. If it keeps a score, `RunEnd.h` has the score screen, and the toy takes care of the best score. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
+To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. If it keeps a score, `RunEnd.h` has the score screen, and the toy takes care of the best score. The menu has room for twelve games and is full now, so another one needs a new place first. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
 
 Every push to `main` runs the tests and, if they pass, updates the public page.
 
