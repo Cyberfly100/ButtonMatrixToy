@@ -15,6 +15,8 @@ static const uint32_t BREATH_MS = 1500;
 static const uint32_t SPREAD_MS = 250;
 static const uint32_t NO_EFFECT_MS = 150;  // how long the pressed Key is dark
 static const uint32_t STILL_MS = 300;
+static const uint32_t HINT_AFTER_MS = 30000;
+static const uint32_t HINT_BREATH_MS = 1500;
 static const uint32_t GREEN_MS = 500;
 static const uint32_t PAUSE_MS = 500;
 // From the last press of a Shortest Solution until the next Puzzle appears.
@@ -157,10 +159,9 @@ struct FloodToy : ShippedToy {
   }
 };
 
-// How bright the Area is this long after it started to breathe. It goes as low
-// as 10%, and back up once per breath.
-inline double areaLevel(uint32_t elapsed) {
-  return 0.1 + 0.9 * (1 + cos(elapsed * 2 * M_PI / BREATH_MS)) / 2;
+// How bright the Area is, from 0 to 1, this long after its breath began.
+inline double breathLevel(uint32_t elapsed) {
+  return 0.1 + 0.9 * (1 + cos(elapsed % BREATH_MS * 2 * M_PI / BREATH_MS)) / 2;
 }
 
 // Checks that a grid is shown, with the Area at a brightness from 0 to 1.

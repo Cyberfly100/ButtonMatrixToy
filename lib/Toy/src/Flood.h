@@ -45,8 +45,9 @@ class Flood : public Mode {
 
  private:
   enum class Phase : uint8_t {
-    PLAYING,
-    SOLVED,  // the last color spreads, and then the grid stands still
+    PLAYING,  // since the last press or since the Puzzle appeared
+    HINT,     // until a press
+    SOLVED,   // the last color spreads, and then the grid stands still
     RAINBOW_RIPPLE,
     GREEN_RIPPLE,
     SOLVED_PAUSE,
@@ -70,6 +71,7 @@ class Flood : public Mode {
   const Difficulty &difficulty() const;
   void choosePuzzle(RandomSource &random);
   void chooseColors(RandomSource &random);
+  void showHint();
   void press(uint8_t key, uint32_t now);
   void draw(ModeContext &context);
   void drawGrid(Frame &frame, uint32_t now) const;
@@ -93,6 +95,8 @@ class Flood : public Mode {
   Spread spreads_[KEY_COUNT] = {};
   uint8_t presses_ = 0;      // that counted, on this Puzzle
   uint8_t lastPressed_ = 0;  // of those
+  uint8_t hinted_ = 0;       // the Key of the latest Hint
+  bool hadHint_ = false;     // on this Puzzle
 
   KeySet dark_ = 0;  // those pressed without effect a moment ago
   uint32_t darkSince_[KEY_COUNT] = {};  // only of these
