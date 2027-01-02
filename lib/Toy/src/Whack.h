@@ -13,21 +13,21 @@ class Whack : public Mode {
   static const uint32_t OPENING_PAUSE_MS = 1000;
   // Both shrink by the same percentage with every hit, from the first value
   // without any to the last one before the final hit.
-  static const uint32_t FIRST_INTERVAL_MS = 1200;  // between new Keys
-  static const uint32_t LAST_INTERVAL_MS = 250;
-  static const uint32_t FIRST_LIT_MS = 2000;
-  static const uint32_t LAST_LIT_MS = 600;
+  static const uint32_t FIRST_INTERVAL_MS = 700;  // between new Keys
+  static const uint32_t LAST_INTERVAL_MS = 90;
+  static const uint32_t FIRST_LIT_MS = 1400;
+  static const uint32_t LAST_LIT_MS = 500;
   // What a Key has dimmed to when it goes dark.
   static constexpr float DIMMEST_LEVEL = 0.2f;
 
   // From then on, the chance that a new Key is a Trap rises evenly with every
   // hit, up to this share before the final one.
-  static const uint8_t HITS_WITHOUT_TRAPS = 3;
-  static constexpr float HIGHEST_TRAP_SHARE = 1 / 3.0f;
+  static const uint8_t HITS_WITHOUT_TRAPS = 2;
+  static constexpr float HIGHEST_TRAP_SHARE = 0.5f;
 
   // How long a Key has to be dark before it can light up again.
   static const uint32_t REST_MS = 500;
-  static const uint8_t MAXIMUM_LIT = 5;  // Keys at once
+  static const uint8_t MAXIMUM_LIT = 8;  // Keys at once
 
   static const uint32_t HIT_FLASH_MS = 150;
   // How long a Mole that went dark can still be hit.

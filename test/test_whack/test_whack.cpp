@@ -64,27 +64,30 @@ void test_key_keeps_the_time_it_was_given_when_it_lit_up() {
 }
 
 // Checks that only this Key flashes, from right now on, and then is dark. The
-// Mole on another Key goes on.
-static void checkHitFlash(WhackToy &t, uint8_t hit, uint8_t other) {
+// Moles on other Keys go on.
+static void checkHitFlash(WhackToy &t, uint8_t hit) {
+  bool others[KEY_COUNT];
+  for (uint8_t i = 0; i < KEY_COUNT; i++) others[i] = t.isMole(i);
+  TEST_ASSERT_TRUE_MESSAGE(t.dimmestMole() != KEY_COUNT, "no other Mole");
   for (uint32_t elapsed = 0; elapsed < HIT_FLASH_MS; elapsed++) {
     checkBrightWhite(t.key(hit));
     for (uint8_t i = 0; i < KEY_COUNT; i++) {
       if (i == hit) continue;
-      TEST_ASSERT_EQUAL(i == other, t.isMole(i));
-      if (i != other) assertColor(OFF, t.key(i));
+      TEST_ASSERT_EQUAL(others[i], t.isMole(i));
+      if (!others[i]) assertColor(OFF, t.key(i));
     }
     t.wait(1);
   }
-  TEST_ASSERT_EQUAL_UINT8(other, t.litKey());
+  assertColor(OFF, t.key(hit));
 }
 
 void test_hit_mole_flashes_white_and_goes_dark() {
   for (uint32_t seed = 0; seed < 20; seed++) {
     WhackToy t(seed);
     const uint8_t first = t.waitForNextKey();
-    const uint8_t second = t.waitForNextKey();
+    t.waitForNextKey();
     t.tap(first);
-    checkHitFlash(t, first, second);
+    checkHitFlash(t, first);
   }
 }
 
@@ -92,12 +95,12 @@ void test_press_less_than_100_ms_after_a_mole_went_dark_is_a_hit() {
   for (uint32_t late : {0u, 1u, LATE_MS - 1}) {
     WhackToy t(1, 0u - OPENING_PAUSE_MS - FIRST_LIT_MS);
     const uint8_t first = t.waitForNextKey();
-    const uint8_t second = t.waitForNextKey();
+    t.waitForNextKey();
     t.wait(FIRST_LIT_MS - FIRST_INTERVAL_MS);
     if (late > 0) t.wait(late);
     assertColor(OFF, t.key(first));
     t.tap(first);
-    checkHitFlash(t, first, second);
+    checkHitFlash(t, first);
   }
 }
 
@@ -173,8 +176,8 @@ void test_keys_only_light_up_after_500_ms_of_darkness() {
                                        shortest[ESCAPED], "too long");
   TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(REST_MS + LATE_MS - 5,
                                        shortest[LEFT_ALONE], "too long");
-  TEST_ASSERT_GREATER_OR_EQUAL_UINT8_MESSAGE(3, mostLit, "never several");
-  TEST_ASSERT_LESS_OR_EQUAL_UINT8(5, mostLit);
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT8_MESSAGE(5, mostLit, "never several");
+  TEST_ASSERT_LESS_OR_EQUAL_UINT8(MAXIMUM_LIT, mostLit);
   for (uint16_t count : litUp) {
     TEST_ASSERT_UINT16_WITHIN(total / 16 / 4, total / 16, count);
   }
@@ -183,7 +186,8 @@ void test_keys_only_light_up_after_500_ms_of_darkness() {
 // Checks every moment of a Run that nobody plays, from its start right now up
 // to the third Escape.
 static uint8_t checkRunNobodyPlays(WhackToy &t) {
-  uint8_t moles[4];
+  static const uint8_t MOLES = 8;  // more than light up in that time
+  uint8_t moles[MOLES];
   const auto litUpAt = [](uint8_t i) {
     return OPENING_PAUSE_MS + i * FIRST_INTERVAL_MS;
   };
@@ -196,7 +200,7 @@ static uint8_t checkRunNobodyPlays(WhackToy &t) {
         elapsed - escapesAt(1) < SECOND_GLOW_MS;
     Color expected[KEY_COUNT];
     for (Color &color : expected) color = glows ? GLOW : OFF;
-    for (uint8_t i = 0; i < 4; i++) {
+    for (uint8_t i = 0; i < MOLES; i++) {
       if (elapsed < litUpAt(i)) break;
       const uint32_t since = elapsed - litUpAt(i);
       if (since == 0) {
@@ -243,17 +247,20 @@ void test_hit_during_the_glow_flashes_on_its_key_only() {
   t.wait(OPENING_PAUSE_MS + FIRST_LIT_MS + LATE_MS);
   const uint8_t mole = t.dimmestMole();
   t.tap(mole);
+  const uint8_t other = t.dimmestMole();
   for (uint32_t elapsed = 0; elapsed < FIRST_GLOW_MS; elapsed++) {
     for (uint8_t i = 0; i < KEY_COUNT; i++) {
       if (i == mole) {
         checkBrightWhite(t.key(i));
+      } else if (i == other) {
+        TEST_ASSERT_TRUE(t.isMole(i));
       } else {
         assertColor(GLOW, t.key(i));
       }
     }
     t.wait(1);
   }
-  TEST_ASSERT_TRUE(t.isDark());
+  TEST_ASSERT_EQUAL_UINT8(other, t.litKey());
 }
 
 void test_late_hit_prevents_the_third_escape() {

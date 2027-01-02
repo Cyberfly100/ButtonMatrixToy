@@ -8,15 +8,16 @@
 
 // What is likely to be tuned on the board, as the player is to experience it.
 static const uint32_t OPENING_PAUSE_MS = 1000;
-static const uint32_t FIRST_INTERVAL_MS = 1200;
-static const uint32_t LAST_INTERVAL_MS = 250;
-static const uint32_t FIRST_LIT_MS = 2000;
-static const uint32_t LAST_LIT_MS = 600;
+static const uint32_t FIRST_INTERVAL_MS = 700;
+static const uint32_t LAST_INTERVAL_MS = 90;
+static const uint32_t FIRST_LIT_MS = 1400;
+static const uint32_t LAST_LIT_MS = 500;
 static const double DIMMEST_LEVEL = 0.2;
 static const uint32_t LATE_MS = 100;  // for a hit after a Mole went dark
 static const uint32_t REST_MS = 500;
-static const uint8_t HITS_WITHOUT_TRAPS = 3;
-static const double HIGHEST_TRAP_SHARE = 1 / 3.0;
+static const uint8_t HITS_WITHOUT_TRAPS = 2;
+static const double HIGHEST_TRAP_SHARE = 0.5;
+static const uint8_t MAXIMUM_LIT = 8;
 static const uint32_t HIT_FLASH_MS = 150;
 static const uint32_t FIRST_GLOW_MS = 150;
 static const uint32_t SECOND_GLOW_MS = 300;
