@@ -2,6 +2,7 @@
 // on the lights, keeps the Settings through power loss, and saves power during
 // Sleep.
 
+#include <Adafruit_NeoPixel.h>
 #include <Adafruit_NeoTrellis.h>
 #include <Arduino.h>
 
@@ -24,12 +25,27 @@ static uint32_t randomSeed32() {
   TRNG->CTRLA.bit.ENABLE = 1;
   while (!TRNG->INTFLAG.bit.DATARDY) {
   }
-  return TRNG->DATA.reg;
+  const uint32_t seed = TRNG->DATA.reg;
+  // Not needed again, so it need not use power. Takes two writes to switch off
+  // (erratum 2.25.1 of the SAM D5x/E5x, DS80000748).
+  TRNG->CTRLA.bit.ENABLE = 0;
+  TRNG->CTRLA.bit.ENABLE = 0;
+  MCLK->APBCMASK.bit.TRNG_ = 0;
+  return seed;
 }
 
 static Toy &toy() {
   static Toy instance(modeList.modes(), ModeList::COUNT, randomSeed32());
   return instance;
+}
+
+// The light on the microcontroller's own board, which the bootloader may leave
+// on.
+static void switchOffOnboardLight() {
+  // Lives on, as it would let go of the pin otherwise.
+  static Adafruit_NeoPixel light(1, PIN_NEOPIXEL);
+  light.begin();
+  light.show();  // dark, as no color was set
 }
 
 static void onKeyEvent(keyEvent event) {
@@ -58,6 +74,7 @@ static void showFrame(bool everyKey = false) {
 void setup() {
   Serial.begin(115200);
   pinMode(INTERRUPT_PIN, INPUT);
+  switchOffOnboardLight();
 
   if (!trellis.begin()) {
     // Repeated, so that it is seen whenever the serial monitor is opened.
