@@ -23,6 +23,11 @@ void Flood::start(ModeContext &context) {
 void Flood::showNewPuzzle(uint32_t appearedAt, RandomSource &random) {
   choosePuzzle(random);
   chooseColors(random);
+  isSecondTry_ = false;
+  showPuzzle(appearedAt);
+}
+
+void Flood::showPuzzle(uint32_t appearedAt) {
   area_ = puzzle_.startingArea(corner_);
   // As if its color had just spread, so that it breathes from now on.
   spreads_[0] = {area_, puzzle_.colorOf(corner_), appearedAt - SPREAD_MS};
@@ -108,12 +113,21 @@ bool Flood::endPhaseIfOver(ModeContext &context) {
       if (!clock_.moveOnAfter(SOLVED_PAUSE_MS, Phase::PLAYING, context.now)) {
         return false;
       }
-      if (solved_ < UINT8_MAX) solved_++;
       // From when it was due, so that a late update does not delay its breath.
-      showNewPuzzle(context.now - clock_.elapsed(context.now), context.random);
+      showNext(context.now - clock_.elapsed(context.now), context.random);
       return true;
   }
   return false;
+}
+
+void Flood::showNext(uint32_t appearedAt, RandomSource &random) {
+  if (!isSecondTry_ && !hadHint_ && presses_ > length_) {
+    isSecondTry_ = true;
+    showPuzzle(appearedAt);
+    return;
+  }
+  if (solved_ < UINT8_MAX) solved_++;
+  showNewPuzzle(appearedAt, random);
 }
 
 void Flood::showHint() {

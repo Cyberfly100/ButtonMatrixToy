@@ -22,6 +22,9 @@ static const uint32_t PAUSE_MS = 500;
 // From the last press of a Shortest Solution until the next Puzzle appears.
 static const uint32_t NEXT_PUZZLE_AFTER_MS =
     SPREAD_MS + STILL_MS + RIPPLE_MS + PAUSE_MS;
+// The same for a Puzzle that was solved with a detour.
+static const uint32_t SECOND_TRY_AFTER_MS =
+    SPREAD_MS + STILL_MS + GREEN_MS + PAUSE_MS;
 
 // How many colors a Puzzle has, and the fewest and most presses that its
 // Shortest Solution may take.

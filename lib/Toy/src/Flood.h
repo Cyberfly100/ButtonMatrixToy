@@ -36,7 +36,7 @@ class Flood : public Mode {
   // How long a solved grid stands still before the ripple, once the last color
   // has spread.
   static const uint32_t SOLVED_MS = 300;
-  // Between the ripple and the next Puzzle.
+  // Between the ripple and the next Puzzle or the Second Try.
   static const uint32_t SOLVED_PAUSE_MS = 500;
 
   void start(ModeContext &context) override;
@@ -67,7 +67,11 @@ class Flood : public Mode {
   // Moves on from the phase if its time is over, and returns whether it was.
   bool endPhaseIfOver(ModeContext &context);
 
+  // After a solved Puzzle: the same one as a Second Try, or a new one.
+  void showNext(uint32_t appearedAt, RandomSource &random);
   void showNewPuzzle(uint32_t appearedAt, RandomSource &random);
+  // As it was first shown.
+  void showPuzzle(uint32_t appearedAt);
   const Difficulty &difficulty() const;
   void choosePuzzle(RandomSource &random);
   void chooseColors(RandomSource &random);
@@ -88,6 +92,7 @@ class Flood : public Mode {
   uint8_t corner_ = 0;  // where the Area started
   // What the colors of the Puzzle look like, as positions on the rainbow.
   uint8_t positions_[FloodPuzzle::MAXIMUM_COLORS] = {};
+  bool isSecondTry_ = false;
 
   KeySet area_ = 0;  // right now
   // The color it had at first, and then one for each press that counted. Each

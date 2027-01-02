@@ -350,28 +350,94 @@ void test_solving_with_the_fewest_presses_plays_a_rainbow_ripple() {
   }
 }
 
+// Keys that solve a Puzzle in too many presses, all of which count. Returns
+// none if there is no such way, as in a few of the easy Puzzles.
+static std::vector<uint8_t> detour(const Grid &grid) {
+  const size_t fewest = grid.solution().size();
+  // Rather with a press that brings the player no closer than with a later one.
+  for (bool isLater : {false, true}) {
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      Grid pressed = grid;
+      if (!pressed.press(key)) continue;
+      std::vector<uint8_t> keys =
+          isLater ? detour(pressed) : pressed.solution();
+      if (keys.empty() || keys.size() < fewest) continue;
+      keys.insert(keys.begin(), key);
+      return keys;
+    }
+  }
+  return {};
+}
+
 void test_solving_with_a_detour_plays_a_green_ripple() {
   uint8_t detours = 0;
   for (uint32_t seed = 0; seed < 60; seed++) {
     FloodToy t(seed);
     t.playOn(seed % 12);
-    Grid grid = t.read();
-    // The first press that counts and brings the player no closer.
-    const size_t fewest = grid.solution().size();
-    for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      Grid pressed = grid;
-      if (!pressed.press(key) || pressed.solution().size() < fewest) continue;
-      t.tap(key);
-      t.settle();
-      const uint8_t last = t.pressAll(pressed.solution());
-      checkSolved(t, last, grid.colors[last], false);
-      // Only for that Puzzle.
-      checkRainbow(t);
-      detours++;
-      break;
-    }
+    const Grid grid = t.read();
+    const std::vector<uint8_t> keys = detour(grid);
+    if (keys.empty()) continue;
+    const uint8_t last = t.pressAll(keys);
+    checkSolved(t, last, grid.colors[last], false);
+    // Only for that Puzzle.
+    checkRainbow(t);
+    detours++;
   }
   TEST_ASSERT_GREATER_THAN_UINT8(20, detours);
+}
+
+static bool isSame(const Grid &one, const Grid &other) {
+  return one.area == other.area &&
+         std::equal(one.colors, one.colors + KEY_COUNT, other.colors);
+}
+
+void test_puzzle_solved_with_a_detour_comes_back_once() {
+  uint8_t detours[2] = {};  // in the first try, by how the second one goes
+  for (uint32_t seed = 0; seed < 60; seed++) {
+    FloodToy t(seed, 0xFFFFF000u);  // the clock wraps in some of the first
+    t.playOn(seed / 2 % 12);
+    const Grid grid = t.read();
+    const std::vector<uint8_t> keys = detour(grid);
+    if (keys.empty()) continue;
+    uint8_t last = t.pressAll(keys);
+    checkSolved(t, last, grid.colors[last], false);
+    // As if it had just appeared for the first time.
+    const uint32_t appeared = t.now;
+    TEST_ASSERT_TRUE_MESSAGE(isSame(grid, t.read()), "not the same Puzzle");
+    checkGrid(t, grid, breathLevel(t.now - appeared));
+    const bool isPerfect = seed % 2;
+    last = t.pressAll(isPerfect ? grid.solution() : keys);
+    checkSolved(t, last, grid.colors[last], isPerfect);
+    TEST_ASSERT_FALSE_MESSAGE(isSame(grid, t.read()), "a third try");
+    detours[isPerfect]++;
+  }
+  TEST_ASSERT_GREATER_THAN_UINT8(10, detours[false]);
+  TEST_ASSERT_GREATER_THAN_UINT8(10, detours[true]);
+}
+
+void test_second_try_looks_exactly_like_the_first() {
+  // Many of the easy Puzzles, as some of their Areas start with two corners.
+  for (uint32_t seed = 0; seed < 100; seed++) {
+    FloodToy first(seed);
+    FloodToy second(seed);
+    for (FloodToy *toy : {&first, &second}) toy->playOn(seed % 4);
+    const std::vector<uint8_t> keys = detour(second.read());
+    if (keys.empty()) continue;
+    second.pressAll(keys);
+    second.wait(SECOND_TRY_AFTER_MS);
+    const std::vector<uint8_t> solution = first.read().solution();
+    second.wait(BREATH_MS / 2);
+    // This includes the corner from which the colors spread.
+    for (uint8_t key : solution) {
+      first.tap(key);
+      second.tap(key);
+      for (uint32_t elapsed = 0; elapsed < 2 * SPREAD_MS; elapsed++) {
+        assertSameFrame(first, second);
+        first.wait(1);
+        second.wait(1);
+      }
+    }
+  }
 }
 
 void test_presses_that_would_gain_nothing_are_not_counted() {
@@ -419,6 +485,32 @@ void test_puzzles_get_more_colors_and_longer_solutions() {
   for (uint8_t length = last.fewest; length <= last.most; length++) {
     TEST_ASSERT_UINT16_WITHIN(share / 5, share, lengths[length]);
   }
+}
+
+void test_second_tries_do_not_make_the_next_puzzles_harder() {
+  uint16_t detours = 0;
+  for (uint32_t seed = 0; seed < 20; seed++) {
+    FloodToy t(seed);
+    for (uint8_t solved = 0; solved < 14; solved++) {
+      const Grid grid = t.read();
+      const size_t fewest = grid.solution().size();
+      const Difficulty difficulty = difficultyAfter(solved);
+      TEST_ASSERT_EQUAL(difficulty.colors, grid.palette().size());
+      TEST_ASSERT_GREATER_OR_EQUAL(difficulty.fewest, fewest);
+      TEST_ASSERT_LESS_OR_EQUAL(difficulty.most, fewest);
+      const std::vector<uint8_t> keys = detour(grid);
+      if (keys.empty()) {
+        t.pressAll(grid.solution());
+        t.wait(NEXT_PUZZLE_AFTER_MS);
+        continue;
+      }
+      detours++;
+      t.pressAll(keys);
+      t.wait(SECOND_TRY_AFTER_MS);
+      t.playOn(1);
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_UINT16(200, detours);
 }
 
 void test_each_puzzle_has_new_colors_that_are_far_apart() {
@@ -486,14 +578,30 @@ void test_press_counts_before_an_update_has_shown_the_next_puzzle() {
   checkGrid(t, grid, 1);
 }
 
+void test_press_counts_before_an_update_has_shown_the_second_try() {
+  FloodToy t(1);
+  t.playOn(8);
+  Grid grid = t.read();
+  t.pressAll(detour(grid));
+  t.wait(SECOND_TRY_AFTER_MS - 1);
+  t.now++;
+  const uint8_t key = findKey(grid, true, 0);
+  t.tap(key);
+  grid.press(key);
+  t.wait(SPREAD_MS);
+  checkGrid(t, grid, 1);
+}
+
 void test_what_is_shown_does_not_depend_on_how_often_the_toy_is_updated() {
   for (uint32_t step : {7, 90, 299, 450, 1300, 2000, 5000}) {
     FloodToy often(step);
     FloodToy rarely(step);
     for (FloodToy *toy : {&often, &rarely}) {
+      toy->playOn(4);
       const Grid grid = toy->read();
       toy->tap(findKey(grid, false, 0));
-      toy->pressAll(grid.solution());
+      // Followed by a Second Try for some of the steps.
+      toy->pressAll(step % 2 ? grid.solution() : detour(grid));
     }
     for (uint32_t waited = 0; waited < 5000; waited += step) {
       for (uint32_t i = 0; i < step; i++) often.wait(1);
@@ -652,6 +760,49 @@ void test_hint_costs_the_rainbow_whether_followed_or_not() {
   }
 }
 
+void test_hint_in_the_first_try_costs_the_second_try() {
+  uint8_t detours = 0;
+  for (uint8_t i = 0; i < 24; i++) {
+    FloodToy t(i);
+    t.playOn(i / 2);
+    Since since = {t.now, t.now};
+    Grid grid = t.read();
+    const Grid first = grid;
+    const std::vector<uint8_t> keys = detour(grid);
+    if (keys.empty()) continue;
+    // The Hint comes before the first press or after it.
+    if (i % 2) awaitHint(t, grid, since);
+    pressAndNote(t, grid, since, keys[0]);
+    if (i % 2 == 0) awaitHint(t, grid, since);
+    t.settle();
+    const uint8_t last = t.pressAll({keys.begin() + 1, keys.end()});
+    checkSolved(t, last, grid.colors[last], false);
+    TEST_ASSERT_FALSE(isSame(first, t.read()));
+    detours++;
+  }
+  TEST_ASSERT_GREATER_THAN_UINT8(10, detours);
+}
+
+void test_hint_in_the_second_try_costs_its_rainbow() {
+  uint8_t detours = 0;
+  for (uint8_t i = 0; i < 12; i++) {
+    FloodToy t(i);
+    t.playOn(i);
+    const Grid grid = t.read();
+    const std::vector<uint8_t> keys = detour(grid);
+    if (keys.empty()) continue;
+    uint8_t last = t.pressAll(keys);
+    checkSolved(t, last, grid.colors[last], false);
+    const Since since = {t.now, t.now};
+    awaitHint(t, grid, since);
+    last = t.pressAll(grid.solution());
+    checkSolved(t, last, grid.colors[last], false);
+    TEST_ASSERT_FALSE(isSame(grid, t.read()));
+    detours++;
+  }
+  TEST_ASSERT_GREATER_THAN_UINT8(5, detours);
+}
+
 void test_no_hint_just_before_30_seconds_leaves_the_rainbow() {
   FloodToy t(1);
   const uint32_t appeared = t.now;
@@ -729,6 +880,41 @@ void test_corners_open_the_menu_at_any_moment_and_flood_starts_afresh() {
   }
 }
 
+void test_flood_starts_afresh_without_a_second_try_pending() {
+  // While the last color spreads, while the grid stands still, in the ripple,
+  // in the pause after it, and in the Second Try.
+  const uint32_t rippleAt = SPREAD_MS + STILL_MS;
+  for (uint32_t elapsed :
+       {SPREAD_MS / 5, SPREAD_MS + 50, rippleAt + 200,
+        rippleAt + GREEN_MS + 50, SECOND_TRY_AFTER_MS + 300}) {
+    FloodToy t(1);
+    t.playOn(8);
+    t.pressAll(detour(t.read()));
+    t.wait(elapsed);
+    checkMenuAndFreshStart(t);
+  }
+}
+
+void test_first_puzzle_after_starting_afresh_gets_its_own_second_try() {
+  uint8_t detours = 0;
+  for (uint32_t seed = 0; seed < 20; seed++) {
+    FloodToy t(seed);
+    t.playOn(8);
+    t.pressAll(detour(t.read()));
+    t.wait(SECOND_TRY_AFTER_MS);
+    t.openMenu();
+    t.tap(FLOOD - 1);
+    const Grid grid = t.read();
+    const std::vector<uint8_t> keys = detour(grid);
+    if (keys.empty()) continue;
+    const uint8_t last = t.pressAll(keys);
+    checkSolved(t, last, grid.colors[last], false);
+    TEST_ASSERT_TRUE(isSame(grid, t.read()));
+    detours++;
+  }
+  TEST_ASSERT_GREATER_THAN_UINT8(5, detours);
+}
+
 void test_flood_starts_afresh_after_the_menu_closes_without_a_choice() {
   FloodToy cancelled(1);
   cancelled.playOn(8);
@@ -769,20 +955,28 @@ int main() {
   RUN_TEST(test_press_without_effect_is_shown_while_a_color_is_spreading);
   RUN_TEST(test_solving_with_the_fewest_presses_plays_a_rainbow_ripple);
   RUN_TEST(test_solving_with_a_detour_plays_a_green_ripple);
+  RUN_TEST(test_puzzle_solved_with_a_detour_comes_back_once);
+  RUN_TEST(test_second_try_looks_exactly_like_the_first);
   RUN_TEST(test_presses_that_would_gain_nothing_are_not_counted);
   RUN_TEST(test_puzzles_get_more_colors_and_longer_solutions);
+  RUN_TEST(test_second_tries_do_not_make_the_next_puzzles_harder);
   RUN_TEST(test_each_puzzle_has_new_colors_that_are_far_apart);
   RUN_TEST(test_presses_are_ignored_until_the_next_puzzle_appears);
   RUN_TEST(test_press_counts_before_an_update_has_shown_the_next_puzzle);
+  RUN_TEST(test_press_counts_before_an_update_has_shown_the_second_try);
   RUN_TEST(test_what_is_shown_does_not_depend_on_how_often_the_toy_is_updated);
   RUN_TEST(test_hint_breathes_on_one_key_until_a_press);
   RUN_TEST(test_press_ends_the_hint_and_acts_as_usual);
   RUN_TEST(test_any_press_puts_off_the_hint);
   RUN_TEST(test_following_hints_solves_any_puzzle_in_the_fewest_presses);
   RUN_TEST(test_hint_costs_the_rainbow_whether_followed_or_not);
+  RUN_TEST(test_hint_in_the_first_try_costs_the_second_try);
+  RUN_TEST(test_hint_in_the_second_try_costs_its_rainbow);
   RUN_TEST(test_no_hint_just_before_30_seconds_leaves_the_rainbow);
   RUN_TEST(test_hint_does_not_depend_on_how_often_the_toy_is_updated);
   RUN_TEST(test_corners_open_the_menu_at_any_moment_and_flood_starts_afresh);
+  RUN_TEST(test_flood_starts_afresh_without_a_second_try_pending);
+  RUN_TEST(test_first_puzzle_after_starting_afresh_gets_its_own_second_try);
   RUN_TEST(test_flood_starts_afresh_after_the_menu_closes_without_a_choice);
   RUN_TEST(test_flood_can_be_chosen_from_another_mode);
   return UNITY_END();
