@@ -4,9 +4,6 @@
 #include "KeySet.h"
 #include "RandomSource.h"
 
-// All 16 Keys.
-static const KeySet WHOLE_GRID = 0xFFFF;
-
 // The grid of a Puzzle in Flood: which of a few colors is on which Key. What
 // these look like is up to the Mode. They are numbered from 0.
 //

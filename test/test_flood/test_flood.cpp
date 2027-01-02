@@ -713,8 +713,11 @@ void test_any_press_puts_off_the_hint() {
   t.playOn(8);
   Since since = {t.now, t.now};
   Grid grid = t.read();
+  // So that a Hint the press did not put off would be at its whitest when the
+  // grid is checked before the next press.
+  const uint32_t pause = HINT_AFTER_MS - HINT_BREATH_MS / 4;
   for (bool counts : {false, true, false, false, true}) {
-    t.wait(since.lastPress + HINT_AFTER_MS - 1 - t.now);
+    t.wait(since.lastPress + pause - t.now);
     checkGrid(t, grid, breathLevel(t.now - since.breath));
     pressAndNote(t, grid, since, findKey(grid, counts, 0));
   }

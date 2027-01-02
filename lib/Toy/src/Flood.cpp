@@ -46,7 +46,7 @@ void Flood::choosePuzzle(RandomSource &random) {
   const Difficulty &wanted = difficulty();
   length_ = wanted.minimumLength +
             random.below(wanted.maximumLength - wanted.minimumLength + 1);
-  corner_ = CORNERS_OF_GRID[random.below(4)];
+  corner_ = CORNERS_OF_GRID[random.below(sizeof(CORNERS_OF_GRID))];
   do {
     puzzle_.fill(wanted.colors, random);
   } while (!puzzle_.hasEveryColor() ||
