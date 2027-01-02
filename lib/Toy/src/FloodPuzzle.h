@@ -31,6 +31,9 @@ class FloodPuzzle {
   // that color touches it, which also goes for its own color.
   KeySet grown(KeySet area, uint8_t color) const;
 
+  // The Keys of this color that touch the Area. None if it is its own color.
+  KeySet touching(KeySet area, uint8_t color) const;
+
  private:
   uint8_t colors_ = 0;                  // how many
   KeySet keysOf_[MAXIMUM_COLORS] = {};  // of each color

@@ -23,8 +23,7 @@ void test_area_breathes_from_a_corner_and_all_other_keys_are_steady() {
     TEST_ASSERT_TRUE(hasCorner);
     for (uint16_t elapsed = BREATH_MS / 2; elapsed < 3 * BREATH_MS; elapsed++) {
       // As deep as 10%, and once per breath.
-      const double swell = (1 + cos(elapsed * 2 * M_PI / BREATH_MS)) / 2;
-      checkGrid(t, grid, 0.1 + 0.9 * swell);
+      checkGrid(t, grid, breathLevel(elapsed));
       t.wait(1);
     }
   }
@@ -308,6 +307,182 @@ void test_what_is_shown_does_not_depend_on_how_often_the_toy_is_updated() {
   }
 }
 
+// What the wait for a Hint counts from, and what the breath of the Area does.
+// At first, both are when the Puzzle appeared.
+struct Since {
+  uint32_t lastPress;
+  uint32_t breath;
+};
+
+// Waits until half a breath into the Hint, where it is white. Checks that the
+// grid is as usual until it begins, and returns its Key.
+static uint8_t awaitHint(FloodToy &t, const Grid &grid, const Since &since) {
+  const uint32_t begin = since.lastPress + HINT_AFTER_MS;
+  t.settle();  // the last press may still show for a moment
+  while (begin - t.now > 500) {
+    t.wait(500);
+    checkGrid(t, grid, breathLevel(t.now - since.breath));
+  }
+  while (true) {
+    checkGrid(t, grid, breathLevel(t.now - since.breath));
+    if (t.now == begin) break;  // it begins with the color of the Key
+    t.wait(1);
+  }
+  t.wait(HINT_BREATH_MS / 2);
+  Grid shown = grid;
+  uint8_t hinted = KEY_COUNT;
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    if (has(grid.area, key) || t.key(key) == grid.colors[key]) continue;
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(KEY_COUNT, hinted, "a second Hint");
+    hinted = key;
+    shown.colors[key] = t.key(key);
+  }
+  TEST_ASSERT_TRUE_MESSAGE(hinted != KEY_COUNT, "no Hint");
+  checkGrid(t, shown, breathLevel(t.now - since.breath));
+  TEST_ASSERT_TRUE_MESSAGE(grid.touches(hinted, grid.colors[hinted]),
+                           "does not touch the Area");
+  Grid pressed = grid;
+  pressed.press(hinted);
+  TEST_ASSERT_EQUAL_MESSAGE(grid.solution().size() - 1,
+                            pressed.solution().size(), "not the fewest");
+  const Color white = t.key(hinted);
+  assertColor({white.r, white.r, white.r}, white);
+  TEST_ASSERT_GREATER_THAN_UINT8_MESSAGE(85, white.r, "not the brightest");
+  TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(150, white.r, "draws too much current");
+  return hinted;
+}
+
+void test_hint_breathes_on_one_key_until_a_press() {
+  for (uint32_t seed = 0; seed < 12; seed++) {
+    FloodToy t(seed, 0xFFFF0000u);  // the clock wraps in the last Puzzles
+    t.playOn(seed);
+    const Since since = {t.now, t.now};
+    Grid grid = t.read();
+    const uint8_t hinted = awaitHint(t, grid, since);
+    const Color look = grid.colors[hinted];
+    const Color white = t.key(hinted);
+    Color previous = white;
+    for (uint32_t elapsed = HINT_BREATH_MS / 2 + 1; elapsed < 40000;
+         elapsed++) {
+      t.wait(1);
+      const Color shown = t.key(hinted);
+      if (elapsed % HINT_BREATH_MS == 0) assertColor(look, shown);
+      if (elapsed % HINT_BREATH_MS == HINT_BREATH_MS / 2) {
+        assertColor(white, shown);
+      }
+      TEST_ASSERT_UINT8_WITHIN_MESSAGE(2, previous.r, shown.r, "abrupt");
+      TEST_ASSERT_UINT8_WITHIN_MESSAGE(2, previous.g, shown.g, "abrupt");
+      TEST_ASSERT_UINT8_WITHIN_MESSAGE(2, previous.b, shown.b, "abrupt");
+      previous = shown;
+      grid.colors[hinted] = shown;  // as all other Keys look as usual
+      checkGrid(t, grid, breathLevel(t.now - since.breath));
+    }
+  }
+}
+
+// Presses a Key while playing, or while there is a Hint.
+static void pressAndNote(FloodToy &t, Grid &grid, Since &since, uint8_t key) {
+  t.tap(key);
+  since.lastPress = t.now;
+  if (grid.press(key)) since.breath = t.now;
+}
+
+void test_press_ends_the_hint_and_acts_as_usual() {
+  uint8_t withoutEffect = 0;
+  for (uint8_t pressed = 0; pressed < KEY_COUNT; pressed++) {
+    FloodToy t(pressed);
+    t.playOn(5);
+    Since since = {t.now, t.now};
+    Grid grid = t.read();
+    awaitHint(t, grid, since);
+    withoutEffect += !Grid(grid).press(pressed);
+    pressAndNote(t, grid, since, pressed);
+    // Which checks that the grid is as usual for 30 seconds from here on.
+    awaitHint(t, grid, since);
+  }
+  TEST_ASSERT_GREATER_THAN_UINT8(2, withoutEffect);
+  TEST_ASSERT_LESS_THAN_UINT8(KEY_COUNT - 2, withoutEffect);
+}
+
+void test_any_press_puts_off_the_hint() {
+  FloodToy t(1);
+  t.playOn(8);
+  Since since = {t.now, t.now};
+  Grid grid = t.read();
+  for (bool counts : {false, true, false, false, true}) {
+    t.wait(since.lastPress + HINT_AFTER_MS - 1 - t.now);
+    checkGrid(t, grid, breathLevel(t.now - since.breath));
+    pressAndNote(t, grid, since, findKey(grid, counts, 0));
+  }
+  awaitHint(t, grid, since);
+}
+
+void test_following_hints_solves_any_puzzle_in_the_fewest_presses() {
+  for (uint32_t seed = 0; seed < 60; seed++) {
+    FloodToy t(seed);
+    t.playOn(seed % 15);
+    Since since = {t.now, t.now};
+    Grid grid = t.read();
+    for (uint8_t detour = 0; detour < seed % 4; detour++) {
+      const uint8_t key = findKey(grid, true, seed + 5 * detour);
+      Grid pressed = grid;
+      pressed.press(key);
+      if (pressed.area == ALL) break;
+      t.settle();
+      pressAndNote(t, grid, since, key);
+    }
+    // Each is checked to bring the player one press closer.
+    while (grid.area != ALL) {
+      pressAndNote(t, grid, since, awaitHint(t, grid, since));
+    }
+  }
+}
+
+void test_hint_costs_the_rainbow_whether_followed_or_not() {
+  for (uint8_t i = 0; i < 24; i++) {
+    FloodToy t(i);
+    t.playOn(i / 2);
+    Since since = {t.now, t.now};
+    Grid grid = t.read();
+    const uint8_t hinted = awaitHint(t, grid, since);
+    if (i % 2) {
+      pressAndNote(t, grid, since, hinted);
+      t.settle();
+    }
+    // Ends it with the fewest presses either way.
+    const uint8_t last = t.pressAll(grid.solution());
+    checkSolved(t, last, grid.colors[last], false);
+    checkRainbow(t);  // only for that Puzzle
+  }
+}
+
+void test_no_hint_just_before_30_seconds_leaves_the_rainbow() {
+  FloodToy t(1);
+  const uint32_t appeared = t.now;
+  const Grid grid = t.read();
+  t.wait(appeared + HINT_AFTER_MS - 1 - t.now);
+  const uint8_t last = t.pressAll(grid.solution());
+  checkSolved(t, last, grid.colors[last], true);
+}
+
+void test_hint_does_not_depend_on_how_often_the_toy_is_updated() {
+  for (uint32_t step : {7, 450, 1999, 31000, 47000}) {
+    FloodToy often(step);
+    FloodToy rarely(step);
+    for (uint32_t waited = 0; waited < 50000; waited += step) {
+      for (uint32_t i = 0; i < step; i++) often.wait(1);
+      rarely.wait(step);
+      assertSameFrame(often, rarely);
+    }
+  }
+  // It costs the rainbow even if no update has shown it before the press.
+  FloodToy t(1);
+  const Grid grid = t.read();
+  t.now += HINT_AFTER_MS;
+  const uint8_t last = t.pressAll(grid.solution());
+  checkSolved(t, last, grid.colors[last], false);
+}
+
 // Checks that Flood has just started afresh, by solving three Puzzles.
 static void checkFreshStart(FloodToy &t) {
   for (uint8_t solved = 0; solved < 3; solved++) {
@@ -338,6 +513,12 @@ void test_corners_open_the_menu_at_any_moment_and_flood_starts_afresh() {
   begun.playOn(8);
   begun.tap(findKey(begun.read(), true, 0));
   checkMenuAndFreshStart(begun);
+
+  FloodToy hinted(1);
+  hinted.playOn(8);
+  const Since since = {hinted.now, hinted.now};
+  awaitHint(hinted, hinted.read(), since);
+  checkMenuAndFreshStart(hinted);
 
   // While the grid stands still, in the ripple and in the pause after it.
   for (uint16_t elapsed : {50, 600, 1500}) {
@@ -391,6 +572,13 @@ int main() {
   RUN_TEST(test_presses_are_ignored_until_the_next_puzzle_appears);
   RUN_TEST(test_press_counts_before_an_update_has_shown_the_next_puzzle);
   RUN_TEST(test_what_is_shown_does_not_depend_on_how_often_the_toy_is_updated);
+  RUN_TEST(test_hint_breathes_on_one_key_until_a_press);
+  RUN_TEST(test_press_ends_the_hint_and_acts_as_usual);
+  RUN_TEST(test_any_press_puts_off_the_hint);
+  RUN_TEST(test_following_hints_solves_any_puzzle_in_the_fewest_presses);
+  RUN_TEST(test_hint_costs_the_rainbow_whether_followed_or_not);
+  RUN_TEST(test_no_hint_just_before_30_seconds_leaves_the_rainbow);
+  RUN_TEST(test_hint_does_not_depend_on_how_often_the_toy_is_updated);
   RUN_TEST(test_corners_open_the_menu_at_any_moment_and_flood_starts_afresh);
   RUN_TEST(test_flood_starts_afresh_after_the_menu_closes_without_a_choice);
   RUN_TEST(test_flood_can_be_chosen_from_another_mode);

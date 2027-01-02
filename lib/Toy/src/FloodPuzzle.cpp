@@ -45,6 +45,10 @@ KeySet FloodPuzzle::grown(KeySet area, uint8_t color) const {
   }
 }
 
+KeySet FloodPuzzle::touching(KeySet area, uint8_t color) const {
+  return nextTo(area) & keysOf_[color] & ~area;
+}
+
 // Goes on from all Areas that take some number of presses to all that take one
 // more.
 uint8_t FloodSolver::fewestPresses(const FloodPuzzle &puzzle, KeySet area,

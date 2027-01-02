@@ -38,7 +38,8 @@ class Flood : public Mode {
 
  private:
   enum class Phase : uint8_t {
-    PLAYING,
+    PLAYING,  // since the last press or since the Puzzle appeared
+    HINT,     // until a press
     SOLVED,
     RAINBOW_RIPPLE,
     GREEN_RIPPLE,
@@ -54,6 +55,7 @@ class Flood : public Mode {
   const Difficulty &difficulty() const;
   void choosePuzzle(RandomSource &random);
   void chooseColors(RandomSource &random);
+  void showHint();
   void press(uint8_t key, uint32_t now);
   void draw(ModeContext &context);
   void drawGrid(Frame &frame, float areaLevel) const;
@@ -73,6 +75,8 @@ class Flood : public Mode {
   uint32_t breathingSince_ = 0;
   uint8_t presses_ = 0;      // that counted, on this Puzzle
   uint8_t lastPressed_ = 0;  // of those
+  uint8_t hinted_ = 0;       // the Key of the latest Hint
+  bool hadHint_ = false;     // on this Puzzle
 
   FloodSolver solver_;
 };

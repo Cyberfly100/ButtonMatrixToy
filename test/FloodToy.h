@@ -13,6 +13,8 @@ static const uint8_t FLOOD = 11;  // its number as a Mode
 
 static const uint32_t BREATH_MS = 1500;
 static const uint32_t STILL_MS = 300;
+static const uint32_t HINT_AFTER_MS = 30000;
+static const uint32_t HINT_BREATH_MS = 1500;
 static const uint32_t GREEN_MS = 500;
 static const uint32_t PAUSE_MS = 500;
 
@@ -151,6 +153,11 @@ struct FloodToy : ShippedToy {
     }
   }
 };
+
+// How bright the Area is, from 0 to 1, this long after its breath began.
+inline double breathLevel(uint32_t elapsed) {
+  return 0.1 + 0.9 * (1 + cos(elapsed % BREATH_MS * 2 * M_PI / BREATH_MS)) / 2;
+}
 
 // Checks that a grid is shown, with the Area at a brightness from 0 to 1.
 inline void checkGrid(const FloodToy &t, const Grid &grid, double level) {

@@ -2,8 +2,10 @@
 
 #include "Brightness.h"
 #include "GreenRipple.h"
+#include "Hint.h"
 #include "RainbowLooks.h"
 #include "RainbowRipple.h"
+#include "RunEnd.h"
 
 // Needed in C++11, as it is not only used at compile time.
 constexpr Flood::Difficulty Flood::DIFFICULTIES[];
@@ -25,6 +27,7 @@ void Flood::showNewPuzzle(uint32_t appearedAt, RandomSource &random) {
   areaColor_ = puzzle_.colorOf(corner_);
   breathingSince_ = appearedAt;
   presses_ = 0;
+  hadHint_ = false;
 }
 
 const Flood::Difficulty &Flood::difficulty() const {
@@ -78,11 +81,18 @@ bool Flood::endPhaseIfOver(ModeContext &context) {
   // Without a default, so that the compiler warns about a missing phase.
   switch (clock_.phase()) {
     case Phase::PLAYING:
+      if (!clock_.moveOnAfter(HINT_AFTER_MS, Phase::HINT, context.now)) {
+        return false;
+      }
+      showHint();
+      return true;
+    case Phase::HINT:
       return false;  // only ends by a Key press
     case Phase::SOLVED:
       return clock_.moveOnAfter(
           SOLVED_MS,
-          presses_ == length_ ? Phase::RAINBOW_RIPPLE : Phase::GREEN_RIPPLE,
+          presses_ == length_ && !hadHint_ ? Phase::RAINBOW_RIPPLE
+                                           : Phase::GREEN_RIPPLE,
           context.now);
     case Phase::RAINBOW_RIPPLE:
       return clock_.moveOnAfter(RAINBOW_RIPPLE_MS, Phase::SOLVED_PAUSE,
@@ -102,9 +112,26 @@ bool Flood::endPhaseIfOver(ModeContext &context) {
   return false;
 }
 
+void Flood::showHint() {
+  uint8_t fewest = KEY_COUNT;  // more than any Puzzle takes
+  for (uint8_t color = 0; color < puzzle_.colors(); color++) {
+    const KeySet touching = puzzle_.touching(area_, color);
+    if (touching == 0) continue;
+    // Gives up at as many presses as the best color so far needs.
+    const uint8_t presses = solver_.fewestPresses(
+        puzzle_, puzzle_.grown(area_, color), fewest - 1);
+    if (presses >= fewest) continue;
+    hinted_ = firstOf(touching);
+    fewest = presses;
+  }
+  hadHint_ = true;
+}
+
 void Flood::press(uint8_t key, uint32_t now) {
-  // A Key in the Area shows its color, not the one it had at first. From when
-  // the Puzzle is solved until the next one appears, that goes for all Keys.
+  // From when the Puzzle is solved until the next one appears.
+  if (area_ == WHOLE_GRID) return;
+  clock_.begin(Phase::PLAYING, now);  // even if the press has no effect
+  // A Key in the Area shows its color, not the one it had at first.
   if (area_ & keyBit(key)) return;
   const uint8_t color = puzzle_.colorOf(key);
   const KeySet grown = puzzle_.grown(area_, color);
@@ -123,8 +150,13 @@ void Flood::draw(ModeContext &context) {
   frame.clear();
   switch (clock_.phase()) {
     case Phase::PLAYING:
+    case Phase::HINT:
       drawGrid(frame, breath(context.now - breathingSince_, BREATH_MS,
                              BREATH_MINIMUM));
+      // In the white of flashes, to outshine the colors of the other Keys.
+      if (clock_.phase() == Phase::HINT) {
+        drawHint(frame, elapsed, hinted_, RunEnd::WHITE);
+      }
       break;
     case Phase::SOLVED:
       drawGrid(frame, 1);
