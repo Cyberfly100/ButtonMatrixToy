@@ -18,27 +18,29 @@ static const Menu::Outcome NOTHING = {Menu::Outcome::NOTHING, 0};
 // color of the Modes.
 static const uint8_t BRIGHTNESS_KEY = Menu::MODE_LIMIT;
 static const uint8_t BRIGHTNESS_KEY_WHITE = 85;
-// On that screen, the bottom row has a Key for each level, from left to right.
-static const uint8_t FIRST_LEVEL_KEY = KEY_COUNT - Settings::BRIGHTNESS_LEVELS;
+// On that screen, the top row has a Key for each level, from left to right. So
+// it does not look like the Menu, and pressing BRIGHTNESS_KEY twice by accident
+// only leads back.
+static const uint8_t LEVEL_KEYS = Settings::BRIGHTNESS_LEVELS;
 
 static Color white(uint8_t brightness) {
   return {brightness, brightness, brightness};
 }
 
-// The other Keys of that screen go once around the rainbow: from red at the top
-// left over green and blue, which start the other rows, back towards red. Each
-// gives as much light as the color of a Mode.
+// The other Keys of that screen go once around the rainbow: from red below the
+// first level over green and blue, which start the other rows, back towards
+// red. Each gives as much light as the color of a Mode.
 static Color previewColor(uint8_t key) {
   static const uint8_t RED = 85;
-  const uint8_t steps = key * RAINBOW_COLORS / FIRST_LEVEL_KEY;
+  const uint8_t steps =
+      (key - LEVEL_KEYS) * RAINBOW_COLORS / (KEY_COUNT - LEVEL_KEYS);
   return rainbow((RED + RAINBOW_COLORS - steps) % RAINBOW_COLORS);
 }
 
 Menu::Outcome Menu::meaningOf(uint8_t key) const {
   if (state_ == State::CHOOSING_LEVEL) {
-    if (key < FIRST_LEVEL_KEY) return {Outcome::SCREEN_CHANGED, 0};
-    return {Outcome::LEVEL_CHOSEN,
-            static_cast<uint8_t>(key - FIRST_LEVEL_KEY + 1)};
+    if (key >= LEVEL_KEYS) return {Outcome::SCREEN_CHANGED, 0};
+    return {Outcome::LEVEL_CHOSEN, static_cast<uint8_t>(key + 1)};
   }
   if (key == BRIGHTNESS_KEY) return {Outcome::SCREEN_CHANGED, 0};
   if (key < modeCount_) {

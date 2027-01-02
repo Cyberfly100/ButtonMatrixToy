@@ -17,7 +17,7 @@ static uint8_t whiteOf(const StandInToy &t, uint8_t key) {
   return color.r;
 }
 
-// The Keys above the levels: once around the rainbow from red, and the same
+// The Keys below the levels: once around the rainbow from red, and the same
 // amount of light from each.
 static const Color PREVIEW[12] = {
     {255, 0, 0}, {192, 63, 0},  {129, 126, 0}, {66, 189, 0},
@@ -26,8 +26,8 @@ static const Color PREVIEW[12] = {
 };
 
 static void assertScreen(const StandInToy &t) {
-  for (uint8_t key = 0; key < 12; key++) assertColor(PREVIEW[key], t.key(key));
-  for (uint8_t key = 12; key < 16; key++) {
+  for (uint8_t i = 0; i < 12; i++) assertColor(PREVIEW[i], t.key(4 + i));
+  for (uint8_t key = 0; key < 4; key++) {
     TEST_ASSERT_NOT_EQUAL_MESSAGE(0, whiteOf(t, key), "level lit");
   }
 }
@@ -36,12 +36,12 @@ static void assertScreen(const StandInToy &t) {
 // breathes, having been chosen or first shown right now, while the others are
 // steady and get brighter to the right, and the rainbow stands still.
 static void checkScreen(StandInToy &t, uint8_t level) {
-  const uint8_t current = 12 + level - 1;
+  const uint8_t current = level - 1;
   uint8_t steady[KEY_COUNT];
   uint8_t previous = 0;
   assertScreen(t);
-  for (uint8_t key = 12; key < 16; key++) steady[key] = whiteOf(t, key);
-  for (uint8_t key = 12; key < 16; key++) {
+  for (uint8_t key = 0; key < 4; key++) steady[key] = whiteOf(t, key);
+  for (uint8_t key = 0; key < 4; key++) {
     if (key == current) continue;
     TEST_ASSERT_GREATER_THAN_UINT8(previous, steady[key]);
     TEST_ASSERT_GREATER_THAN_UINT8(steady[key], steady[current]);
@@ -50,7 +50,7 @@ static void checkScreen(StandInToy &t, uint8_t level) {
   for (uint16_t elapsed = 1; elapsed <= 1500; elapsed++) {
     t.wait(1);
     assertScreen(t);
-    for (uint8_t key = 12; key < 16; key++) {
+    for (uint8_t key = 0; key < 4; key++) {
       const uint8_t white = whiteOf(t, key);
       if (key != current) TEST_ASSERT_EQUAL_UINT8(steady[key], white);
     }
@@ -103,18 +103,18 @@ void test_choosing_a_level_applies_at_once_and_keeps_the_screen_open() {
   BrightnessToy t;
   t.settle();
   for (uint8_t level : {2, 3}) {  // on press
-    t.press(12 + level - 1);
+    t.press(level - 1);
     assertLevel(level, t);
     checkScreen(t, level);
-    t.release(12 + level - 1);
+    t.release(level - 1);
     assertScreen(t);
   }
   for (uint8_t level : {1, 4}) {  // corners, on release
     const float before = t.toy.brightness();
-    t.press(12 + level - 1);
+    t.press(level - 1);
     t.settle();
     TEST_ASSERT_EQUAL_FLOAT(before, t.toy.brightness());
-    t.release(12 + level - 1);
+    t.release(level - 1);
     assertLevel(level, t);
     checkScreen(t, level);
   }
@@ -123,7 +123,7 @@ void test_choosing_a_level_applies_at_once_and_keeps_the_screen_open() {
 void test_current_level_can_be_chosen_again() {
   BrightnessToy t(2);
   t.wait(500);
-  t.press(13);
+  t.press(1);
   assertLevel(2, t);
   checkScreen(t, 2);
 }
@@ -143,7 +143,7 @@ void test_rainbow_draws_no_more_current_than_the_whole_grid_in_colors() {
 
 void test_each_key_of_the_rainbow_leads_back_to_the_menu() {
   for (uint8_t modeCount : {2, 12, 15}) {
-    for (uint8_t key = 0; key < 12; key++) {
+    for (uint8_t key = 4; key < 16; key++) {
       StandInToy t(modeCount, 0xFFFFE000u, 1, 3);  // wraps around after 8192 ms
       t.openMenu();
       const Frame menu = t.toy.frame();
@@ -151,7 +151,7 @@ void test_each_key_of_the_rainbow_leads_back_to_the_menu() {
       t.wait(9000);
       t.press(key);
       uint32_t elapsed = 0;  // since it led back
-      if (key == 0 || key == 3) {  // corners, on release
+      if (key == 12 || key == 15) {  // corners, on release
         t.wait(500);
         assertScreen(t);
         t.release(key);
@@ -284,7 +284,7 @@ void test_corner_held_through_the_timeout_does_nothing() {
 }
 
 void test_key_events_after_the_timeout_go_to_the_mode() {
-  for (uint8_t key : {5, 14}) {
+  for (uint8_t key : {5, 2}) {
     BrightnessToy t(2);
     t.now += 10000;  // the Key event arrives before the next update
     t.press(key);
@@ -312,6 +312,7 @@ void test_corners_held_since_the_menu_do_nothing() {
   assertScreen(t);
   t.settle();
   t.release(12);
+  assertScreen(t);
   assertLevel(3, t);
   t.settle();
   for (uint8_t corner : {3, 12, 15}) t.press(corner);
@@ -326,16 +327,17 @@ void test_corners_held_since_the_menu_do_nothing() {
   for (uint8_t corner : {15, 0, 3}) {
     other.release(corner);
     assertScreen(other);
+    assertLevel(3, other);
   }
 }
 
 void test_corners_held_since_the_screen_choose_nothing_in_the_menu() {
-  for (uint8_t back : {0, 3, 6}) {  // on release, or press for the last one
+  for (uint8_t back : {12, 15, 6}) {  // on release, or press for the last one
     StandInToy t(12, 0, 1, 3);
     t.openMenu();
     t.openBrightness();
     t.settle();
-    for (uint8_t corner : {0, 3, 15}) t.press(corner);
+    for (uint8_t corner : {3, 12, 15}) t.press(corner);
     t.settle();
     if (isCorner(back)) {
       t.release(back);
@@ -345,16 +347,16 @@ void test_corners_held_since_the_screen_choose_nothing_in_the_menu() {
     TEST_ASSERT_TRUE(t.showsMenu());
     t.settle();
     t.release(6);
-    for (uint8_t corner : {0, 3, 15}) {
+    for (uint8_t corner : {3, 12, 15}) {
       t.release(corner);
       t.settle();
       TEST_ASSERT_TRUE(t.showsMenu());
     }
     assertLevel(3, t);
-    t.press(back);  // now on purpose
+    t.press(3);  // now on purpose
     t.settle();
-    t.release(back);
-    assertPlaying(back + 1, 0, t);
+    t.release(3);
+    assertPlaying(4, 0, t);
   }
 }
 
@@ -380,15 +382,17 @@ void test_bouncing_keys_choose_nothing_by_accident() {
   assertScreen(t);
   assertLevel(2, t);
 
-  bounce(15);  // now on purpose
+  bounce(3);  // now on purpose
   assertLevel(4, t);
   t.wait(1000);
   assertScreen(t);
 
-  for (uint8_t key : {0, 6}) {
+  // The first is the Key that led here, so that a second press changes nothing.
+  for (uint8_t key : {15, 6}) {
     bounce(key);
     t.wait(1000);
     TEST_ASSERT_TRUE(t.showsMenu());
+    assertLevel(4, t);
     t.openBrightness();
   }
 }
@@ -431,9 +435,9 @@ void test_opening_and_cancelling_the_menu_keep_the_level() {
   assertLevel(3, t);
 }
 
-void test_bottom_row_does_not_set_the_level_in_a_mode() {
+void test_keys_do_not_set_the_level_in_a_mode() {
   StandInToy t(2);
-  for (uint8_t key = 12; key < 16; key++) {
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
     t.tap(key);
     t.settle();
     assertLevel(4, t);
@@ -461,6 +465,6 @@ int main() {
   RUN_TEST(test_menu_shows_the_modes_again_after_the_screen);
   RUN_TEST(test_keys_beside_the_last_one_do_not_set_the_level_in_the_menu);
   RUN_TEST(test_opening_and_cancelling_the_menu_keep_the_level);
-  RUN_TEST(test_bottom_row_does_not_set_the_level_in_a_mode);
+  RUN_TEST(test_keys_do_not_set_the_level_in_a_mode);
   return UNITY_END();
 }

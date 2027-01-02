@@ -555,7 +555,7 @@ void test_brightness_screen_stands_still_and_goes_on_after_waking() {
   t.wait(10 * WAIT_MS);
   assertSameFrame(before, t);
 
-  const uint8_t waking[] = {0, 5, t.levelKey(2), t.levelKey(4)};
+  const uint8_t waking[] = {12, 5, t.levelKey(2), t.levelKey(4)};
   for (uint8_t key : waking) t.press(key);
   t.wait(0);
   assertSameFrame(before, t);
@@ -568,7 +568,7 @@ void test_brightness_screen_stands_still_and_goes_on_after_waking() {
 
   // Only what was left of the ten seconds goes by.
   t.wait(3000);
-  t.press(0);  // keeps the toy awake, and only leads back when released
+  t.press(12);  // keeps the toy awake, and only leads back when released
   t.wait(Toy::MENU_TIMEOUT_MS - Sleepyhead::WAIT_MS - Toy::DEBOUNCE_MS - 3000 -
          1);
   TEST_ASSERT_TRUE(t.showsBrightness());
@@ -592,14 +592,14 @@ void test_corner_held_on_the_brightness_screen_into_sleep_does_nothing() {
           if (i % 3 == 0) t.returnToMenu();
         }
         t.chooseBrightness(3);
-        for (uint8_t corner : {0, 12, 15}) t.press(corner);
+        for (uint8_t corner : {0, 3, 12}) t.press(corner);
         // Each release gives the Menu another ten seconds.
         t.wait(Toy::MENU_TIMEOUT_MS - 1);
-        t.release(15);
+        t.release(3);
         assertLit(t, 4);
         t.wait(Toy::MENU_TIMEOUT_MS - 1);
         if (goesBack) {
-          t.release(0);
+          t.release(12);
           TEST_ASSERT_TRUE(t.showsMenu());
         }
         const uint32_t rest = releasedAfter - 2 * (Toy::MENU_TIMEOUT_MS - 1);

@@ -113,9 +113,7 @@ struct HandheldToy {
   // Sleep and bouncing Keys know the layout.
   static uint8_t menuKey(uint8_t mode) { return mode - 1; }
   static uint8_t brightnessKey() { return Toy::MODE_LIMIT; }
-  static uint8_t levelKey(uint8_t level) {
-    return KEY_COUNT - Toy::BRIGHTNESS_LEVELS + level - 1;
-  }
+  static uint8_t levelKey(uint8_t level) { return level - 1; }
   // Chooses a Mode in the open Menu or from the Brightness screen. It starts at
   // the current time.
   void choose(uint8_t mode) {
@@ -151,7 +149,7 @@ struct HandheldToy {
   // Whether the Keys of the levels are lit in white and all others in colors.
   bool showsBrightness() const {
     for (uint8_t i = 0; i < KEY_COUNT; i++) {
-      if (key(i) == OFF || isWhite(i) != (i >= levelKey(1))) return false;
+      if (key(i) == OFF || isWhite(i) != (i <= levelKey(Toy::BRIGHTNESS_LEVELS))) return false;
     }
     return true;
   }

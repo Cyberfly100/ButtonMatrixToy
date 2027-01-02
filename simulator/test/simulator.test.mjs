@@ -75,10 +75,10 @@ test('the last Key of the Menu leads to the Brightness, which applies at once an
   simulator.keyPressed(15, now);
   now += SETTLING_MS;
   simulator.keyReleased(15, now);
-  assert.equal(litKeys().length, 16);  // the levels below a rainbow
+  assert.equal(litKeys().length, 16);  // the levels above a rainbow
   assert.equal(simulator.brightness(), 1);
   now += 5000;
-  simulator.keyPressed(13, now);
+  simulator.keyPressed(1, now);
   simulator.update(now + 9999);
   assert.equal(litKeys().length, 16);
   assert.equal(simulator.brightness(), 0.25);
@@ -93,17 +93,17 @@ test('the last Key of the Menu leads to the Brightness, which applies at once an
   assert.equal(simulator.takeSaveRequest(), undefined);
 });
 
-test('the rainbow above the levels stands still and leads back to the Menu', () => {
+test('the rainbow below the levels stands still and leads back to the Menu', () => {
   simulator.start(SEED, NOTHING_SAVED, 1000);
   let now = openMenu(1000);
   const menu = [...simulator.frame()];
   simulator.keyPressed(15, now);
   now += SETTLING_MS;
   simulator.keyReleased(15, now);
-  const rainbow = () => [...simulator.frame().subarray(0, 3 * 12)];
+  const rainbow = () => [...simulator.frame().subarray(3 * 4)];
   const shown = rainbow();
-  simulator.keyPressed(13, now + 100);
-  simulator.keyReleased(13, now + 200);
+  simulator.keyPressed(1, now + 100);
+  simulator.keyReleased(1, now + 200);
   simulator.update(now + 900);
   assert.deepEqual(rainbow(), shown);
   simulator.keyPressed(6, now + 1000);

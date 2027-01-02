@@ -16,7 +16,7 @@ _Avoid_: Selection mode, mode switch
 How strongly all lights shine, in any Mode and in the Menu. There are four levels.
 
 **Brightness screen**:
-The part of the Menu in which the player tries and picks a level of Brightness, with one lit Key for each and a rainbow above them that shows how bright it is. It leads back to the Menu or straight to the Mode.
+The part of the Menu in which the player tries and picks a level of Brightness, with one lit Key for each and a rainbow below them that shows how bright it is. It leads back to the Menu or straight to the Mode.
 _Avoid_: Brightness menu, Brightness mode
 
 **Settings**:
