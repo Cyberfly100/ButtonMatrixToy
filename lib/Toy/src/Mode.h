@@ -5,6 +5,7 @@
 #include "BestScore.h"
 #include "Frame.h"
 #include "Picture.h"
+#include "PictureChange.h"
 #include "RandomSource.h"
 #include "Sleep.h"
 
@@ -18,6 +19,7 @@ struct ModeContext {
   RandomSource &random;
   BestScore &bestScore;  // of this Mode, if it keeps a score
   Picture &picture;      // for Paint, which changes it. The Toy keeps it
+  PictureChange &pictureChange;  // has to be told of every change
 };
 
 // One of the self-contained programs the toy can run. Nothing here may block.

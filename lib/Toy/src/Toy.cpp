@@ -36,6 +36,7 @@ void Toy::start(uint32_t now, const Settings &saved) {
     if (color > Picture::COLORS) color = Picture::DARK;
   }
   picture_ = saved_.picture;
+  pictureChange_.settle();
   saveRequested_ = false;
   reported_ = 0;
   down_ = 0;
@@ -124,13 +125,12 @@ void Toy::handlePress(uint8_t key, uint32_t modeTime) {
     return;
   }
 
-  // Even if no update came in time, so that it is saved without this press.
-  requestPictureSaveIfDue(modeTime);
-  const Picture before = picture_;
+  // If no update came in time, the Picture still has to be saved without this
+  // press, but with what holding Keys did to it before.
+  if (pictureChange_.isPending()) updateModeOrMenu(modeTime);
   toldOf_ |= keyBit(key);
   ModeContext context = contextAt(modeTime);
   modes_[currentIndex_]->keyPressed(key, context);
-  notePictureChange(before, modeTime);
   if (isCorner(key) && allCornersDown) openMenu(modeTime);
 }
 
@@ -171,11 +171,11 @@ void Toy::updateModeOrMenu(uint32_t modeTime) {
     drawMenu(modeTime);
     return;
   }
-  const Picture before = picture_;
   ModeContext context = contextAt(modeTime);
   modes_[currentIndex_]->update(context);
-  notePictureChange(before, modeTime);
-  requestPictureSaveIfDue(modeTime);
+  if (pictureChange_.isOlderThan(PICTURE_SAVE_MS, modeTime)) {
+    requestPictureSaveIfChanged();
+  }
   // Not before, as saving would interrupt the animation of the Mistake or the
   // celebration.
   if (bestScore_.isScreenDue(modeTime)) requestBestScoreSaveIfNew();
@@ -207,17 +207,8 @@ void Toy::requestBestScoreSaveIfNew() {
   requestSave();
 }
 
-void Toy::notePictureChange(const Picture &before, uint32_t modeTime) {
-  if (!(picture_ == before)) pictureChangedAt_ = modeTime;
-}
-
-void Toy::requestPictureSaveIfDue(uint32_t modeTime) {
-  if (modeTime - pictureChangedAt_ >= PICTURE_SAVE_MS) {
-    requestPictureSaveIfChanged();
-  }
-}
-
 void Toy::requestPictureSaveIfChanged() {
+  pictureChange_.settle();
   if (!(picture_ == saved_.picture)) requestSave();
 }
 
@@ -227,7 +218,7 @@ void Toy::requestSave() {
 }
 
 ModeContext Toy::contextAt(uint32_t modeTime) {
-  return {modeTime, frame_, random_, bestScore_, picture_};
+  return {modeTime, frame_, random_, bestScore_, picture_, pictureChange_};
 }
 
 void Toy::startCurrentMode(uint32_t modeTime) {

@@ -6,6 +6,7 @@
 #include "KeySet.h"
 #include "Mode.h"
 #include "Picture.h"
+#include "PictureChange.h"
 #include "RandomSource.h"
 #include "Sleep.h"
 
@@ -83,10 +84,11 @@ class Toy {
     return isAsleep() && !settling_ && !saveRequested_;
   }
 
-  // Returns whether there is something to save, and if so, sets it. That is once
-  // after the Menu has closed with another Mode or Brightness than before, once
-  // per new Best Score, and once the Picture has stayed different from the saved
-  // one for PICTURE_SAVE_MS, or the Menu opens or the toy falls asleep earlier.
+  // Returns whether there is something to save, and if so, sets it. That is
+  // once after the Menu has closed with another Mode or Brightness than before,
+  // and once per new Best Score. If the Picture is not as saved, it is also once
+  // PICTURE_SAVE_MS have gone by without a change, the Menu opens or the toy has
+  // gone to Sleep.
   bool takeSaveRequest(Settings &toSave);
 
  private:
@@ -125,10 +127,7 @@ class Toy {
   void choose(uint8_t key, uint32_t modeTime);
   void requestSaveIfChanged();
   void requestBestScoreSaveIfNew();
-  // To be called with the Picture from before each call of the Mode that may
-  // have changed it.
-  void notePictureChange(const Picture &before, uint32_t modeTime);
-  void requestPictureSaveIfDue(uint32_t modeTime);
+  // Deals with the latest change, however long ago it was.
   void requestPictureSaveIfChanged();
   // Every save goes through this, so that none brings back an old Picture.
   void requestSave();
@@ -142,8 +141,7 @@ class Toy {
   bool saveRequested_ = false;
   BestScore bestScore_{0};  // of the current Mode
   Picture picture_ = {};  // as it is now, unlike the one in `saved_`
-  // In `modeTime`. Only matters while the Picture differs from the saved one.
-  uint32_t pictureChangedAt_ = 0;
+  PictureChange pictureChange_;  // in `modeTime`
 
   // One bit per Key. A Key settles for DEBOUNCE_MS after an accepted change.
   KeySet reported_ = 0;  // down according to the latest event

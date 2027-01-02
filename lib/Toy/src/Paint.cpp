@@ -54,6 +54,7 @@ void Paint::keyPressed(uint8_t key, ModeContext &context) {
   beforePress_.keys[key] = painted;
   if (painted == brush_) brush_ = brush_ % Picture::COLORS + 1;
   painted = brush_;
+  context.pictureChange.report(context.now);
   draw(context);
 }
 
@@ -93,6 +94,7 @@ void Paint::endHolding(ModeContext &context) {
 void Paint::erase(uint8_t key, ModeContext &context) {
   toErase_ &= ~keyBit(key);
   context.picture.keys[key] = Picture::DARK;
+  context.pictureChange.report(pressedAt_[key] + ERASE_AFTER_MS);
   if (pressNumber_[key] == presses_) brush_ = brushBefore_[key];
   for (uint8_t other = 0; other < KEY_COUNT; other++) {
     if (pressNumber_[other] == pressNumber_[key] + 1) {
@@ -108,6 +110,9 @@ void Paint::clear(uint8_t key, ModeContext &context) {
     beforeClear_ = context.picture;
     beforeClear_.keys[key] = beforePress_.keys[key];
     paintedSinceClear_ = 0;
+  }
+  if (!context.picture.isEmpty()) {
+    context.pictureChange.report(pressedAt_[key] + CLEAR_AFTER_MS);
   }
   context.picture = {};
   beforePress_ = {};
