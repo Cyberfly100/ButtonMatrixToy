@@ -135,7 +135,11 @@ void test_keys_only_light_up_after_500_ms_of_darkness() {
   bool wasLit[KEY_COUNT] = {};
   uint16_t litUp[KEY_COUNT] = {};
   uint32_t total = 0;
-  uint32_t shortest = 100000;
+  // After a hit, a Mole that was not hit, and a Trap.
+  enum { HIT, ESCAPED, LEFT_ALONE, ENDINGS };
+  uint8_t ending[KEY_COUNT] = {};
+  bool wasMole[KEY_COUNT] = {};
+  uint32_t shortest[ENDINGS] = {100000, 100000, 100000};
   uint8_t mostLit = 0;
   watchManyRuns([&](const WhackToy &t, bool starts) {
     uint8_t litCount = 0;
@@ -144,21 +148,32 @@ void test_keys_only_light_up_after_500_ms_of_darkness() {
       if (starts) {
         litUntil[i] = t.now - 100000;
       } else if (isLit && !wasLit[i]) {
-        shortest = std::min(shortest, t.now - litUntil[i]);
+        uint32_t &rest = shortest[ending[i]];
+        rest = std::min(rest, t.now - litUntil[i]);
         litUp[i]++;
         total++;
       } else if (!isLit && wasLit[i]) {
         litUntil[i] = t.now;
+        ending[i] = t.key(i).b > 0 ? HIT : wasMole[i] ? ESCAPED : LEFT_ALONE;
       }
       wasLit[i] = isLit;
+      wasMole[i] = t.isMole(i);
       if (isLit) litCount++;
     }
     mostLit = std::max(mostLit, litCount);
   });
   // The player only looks every 5 ms.
-  TEST_ASSERT_GREATER_OR_EQUAL_UINT32(REST_MS - 5, shortest);
-  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(REST_MS + 20, shortest, "too long");
-  TEST_ASSERT_GREATER_THAN_UINT8(1, mostLit);
+  for (uint32_t rest : shortest) {
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(REST_MS - 5, rest);
+  }
+  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(REST_MS + 20, shortest[HIT], "too long");
+  // These are rarer, but it has to count from when the Key went dark, not from
+  // the Escape.
+  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(REST_MS + LATE_MS - 5,
+                                       shortest[ESCAPED], "too long");
+  TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(REST_MS + LATE_MS - 5,
+                                       shortest[LEFT_ALONE], "too long");
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT8_MESSAGE(3, mostLit, "never several");
   TEST_ASSERT_LESS_OR_EQUAL_UINT8(5, mostLit);
   for (uint16_t count : litUp) {
     TEST_ASSERT_UINT16_WITHIN(total / 16 / 4, total / 16, count);
@@ -316,6 +331,7 @@ void test_traps_get_more_common_after_the_first_hits() {
     bool wasLit[KEY_COUNT] = {};
     for (uint8_t hits = 0; hits < 32;) {
       t.wait(10);
+      TEST_ASSERT_FALSE_MESSAGE(t.isOver(), "ended by itself");
       uint8_t mole = KEY_COUNT;
       for (uint8_t i = 0; i < KEY_COUNT; i++) {
         if (t.isLit(i) && !wasLit[i]) {
@@ -375,6 +391,34 @@ void test_trap_left_alone_dims_like_a_mole_and_has_no_consequences() {
     }
     letEscape(t);  // checks that it still takes three
   }
+}
+
+void test_traps_keep_dimming_while_dark_keys_glow() {
+  uint32_t checked = 0;
+  for (uint32_t seed = 0; seed < 50; seed++) {
+    WhackToy t(seed);
+    const uint8_t hits = 20;
+    playTo(t, hits);
+    uint32_t litUpAt[KEY_COUNT] = {};
+    bool wasTrap[KEY_COUNT];
+    for (uint8_t i = 0; i < KEY_COUNT; i++) wasTrap[i] = t.isTrap(i);
+    // Nothing is hit from here on, so that Moles escape while Traps are lit.
+    while (!t.isOver()) {
+      bool glows = false;
+      for (const Color &color : t.toy.frame().keys) glows |= color == GLOW;
+      for (uint8_t i = 0; i < KEY_COUNT; i++) {
+        if (t.isTrap(i) && !wasTrap[i]) litUpAt[i] = t.now;
+        wasTrap[i] = t.isTrap(i);
+        // Those from before are not checked, as they have other lit times.
+        if (!glows || !t.isTrap(i) || litUpAt[i] == 0) continue;
+        assertSimilarColor(
+            dimmed(TRAP, t.now - litUpAt[i], litMsAfter(hits)), t.key(i));
+        checked++;
+      }
+      t.wait(1);
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_UINT32(1000, checked);
 }
 
 void test_pressed_trap_ends_the_run_and_blinks_red() {
@@ -595,6 +639,7 @@ int main() {
   RUN_TEST(test_presses_are_ignored_until_the_score_screen);
   RUN_TEST(test_traps_get_more_common_after_the_first_hits);
   RUN_TEST(test_trap_left_alone_dims_like_a_mole_and_has_no_consequences);
+  RUN_TEST(test_traps_keep_dimming_while_dark_keys_glow);
   RUN_TEST(test_pressed_trap_ends_the_run_and_blinks_red);
   RUN_TEST(test_pressing_dark_and_flashing_keys_has_no_effect);
   RUN_TEST(test_it_does_not_matter_how_often_the_toy_is_updated);
