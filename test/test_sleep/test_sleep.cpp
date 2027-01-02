@@ -266,6 +266,36 @@ void test_releasing_a_key_does_not_wake_the_toy() {
   assertAsleep(t);
 }
 
+void test_clock_may_stop_once_the_toy_is_asleep() {
+  SleepyToy t;
+  t.wait(WAIT_MS);
+  TEST_ASSERT_FALSE(t.toy.canStandStill());
+  t.wait(FADE_MS - 1);
+  TEST_ASSERT_FALSE(t.toy.canStandStill());
+  t.wait(1);
+  TEST_ASSERT_TRUE(t.toy.canStandStill());
+  t.press(5);
+  TEST_ASSERT_FALSE(t.toy.canStandStill());
+}
+
+void test_clock_goes_on_until_a_key_released_during_sleep_has_settled() {
+  SleepyToy t;
+  t.press(5);
+  t.wait(WAIT_MS + FADE_MS);
+  TEST_ASSERT_TRUE(t.toy.canStandStill());
+  t.release(5);
+  t.wait(Toy::DEBOUNCE_MS - 1);
+  t.press(5);  // put off, so it needs the clock to wake the toy
+  t.wait(0);
+  TEST_ASSERT_FALSE(t.toy.canStandStill());
+  t.release(5);
+  t.wait(1);
+  TEST_ASSERT_TRUE(t.toy.canStandStill());
+  // The clock stands still until the next press, which wakes the toy at once.
+  t.press(5);
+  assertLit(t);
+}
+
 void test_contacts_that_bounce_while_the_toy_is_woken_press_nothing() {
   for (uint32_t heldFor : {0u, 5u, 29u, 30u, 200u}) {
     SleepyToy t;
@@ -569,7 +599,9 @@ void test_best_score_is_saved_once_asleep_if_its_screen_is_not_due_yet() {
   TEST_ASSERT_FALSE(toy.takeSaveRequest(toSave));  // would interrupt the fade
   toy.update(WAIT_MS + FADE_MS);
   TEST_ASSERT_TRUE(toy.isAsleep());
+  TEST_ASSERT_FALSE(toy.canStandStill());
   TEST_ASSERT_TRUE(toy.takeSaveRequest(toSave));
+  TEST_ASSERT_TRUE(toy.canStandStill());
   TEST_ASSERT_EQUAL_UINT8(LateScore::SCORE, toSave.bestScores[0]);
   toy.keyPressed(5, 2 * WAIT_MS);
   toy.update(2 * WAIT_MS + 1000);
@@ -594,6 +626,8 @@ int main() {
   RUN_TEST(test_keys_released_during_sleep_need_no_further_release);
   RUN_TEST(test_presses_without_effect_after_waking_restart_the_wait);
   RUN_TEST(test_releasing_a_key_does_not_wake_the_toy);
+  RUN_TEST(test_clock_may_stop_once_the_toy_is_asleep);
+  RUN_TEST(test_clock_goes_on_until_a_key_released_during_sleep_has_settled);
   RUN_TEST(test_contacts_that_bounce_while_the_toy_is_woken_press_nothing);
   RUN_TEST(test_press_that_is_put_off_while_others_are_held_does_not_count);
   RUN_TEST(test_waking_with_all_corners_does_not_open_the_menu);

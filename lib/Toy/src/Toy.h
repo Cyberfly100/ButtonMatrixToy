@@ -70,6 +70,13 @@ class Toy {
   // Whether the lights are dark and stay so until a Key is pressed.
   bool isAsleep() const { return sleep_.isAsleep(); }
 
+  // Whether nothing happens until the next Key event, so that the clock may
+  // stop until then. Not while a Key settles, as a press that is put off needs
+  // the clock, nor while there is something to save. Valid after an update.
+  bool canStandStill() const {
+    return isAsleep() && !settling_ && !saveRequested_;
+  }
+
   // Returns whether there is something to save, and if so, sets it. That is once
   // after the Menu has closed with another Mode or Brightness than before, and
   // once per new Best Score.
