@@ -187,3 +187,16 @@ _Avoid_: Zone, territory, blob
 **Second Try**:
 The same Puzzle again, offered once after it was solved in more presses than its Shortest Solution.
 _Avoid_: Retry, restart
+
+## Paint
+
+**Paint**:
+The Mode in which the player colors the Keys as they like. There is nothing to win.
+
+**Picture**:
+What the player has painted: for each of the 16 Keys its color, or dark. The toy keeps it, even without power.
+_Avoid_: Drawing, image, canvas
+
+**Brush**:
+The color the next painted Key gets. It is the one painted last, and red at first.
+_Avoid_: Selected color, pen
