@@ -409,7 +409,7 @@ void test_invalid_best_score_counts_as_none() {
 // As after going back to firmware with fewer Modes.
 void test_best_scores_of_unknown_modes_are_kept() {
   StandInToy t(2);
-  Settings saved = {1, 4, {}};
+  Settings saved = {1, 4, {}, {}};
   saved.bestScores[5] = 12;
   saved.bestScores[11] = 32;
   t.toy.start(t.now, saved);

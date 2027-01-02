@@ -5,6 +5,7 @@
 #include "Frame.h"
 #include "KeySet.h"
 #include "Mode.h"
+#include "Picture.h"
 #include "RandomSource.h"
 #include "Sleep.h"
 
@@ -18,6 +19,8 @@ struct Settings {
   // Of each Mode in order. 0 if it has none, be it yet or because it keeps no
   // score.
   uint8_t bestScores[BEST_SCORES];
+  // Not kept by the firmware and the Simulator yet, so it is dark there.
+  Picture picture;
 };
 
 // The hardware-independent core of the toy: Key events and the current time
@@ -52,7 +55,7 @@ class Toy {
   // Starts directly in the saved Mode and at the saved Brightness, or in Mode 1
   // and at full Brightness if they do not exist.
   void start(uint32_t now,
-             const Settings &saved = {NO_MODE, NO_BRIGHTNESS, {}});
+             const Settings &saved = {NO_MODE, NO_BRIGHTNESS, {}, {}});
   // Lets the toy go to Sleep, which it otherwise never does. To be called
   // before the first update.
   void turnOnSleep() { sleep_.turnOn(); }
@@ -124,9 +127,11 @@ class Toy {
   uint8_t modeCount_;
   uint8_t currentIndex_ = 0;  // one less than the Mode number
   uint8_t brightness_ = BRIGHTNESS_LEVELS;  // the level
-  Settings saved_ = {NO_MODE, NO_BRIGHTNESS, {}};  // or about to be
+  Settings saved_ = {NO_MODE, NO_BRIGHTNESS, {}, {}};  // or about to be
   bool saveRequested_ = false;
   BestScore bestScore_{0};  // of the current Mode
+  // As it is now. The one in `saved_` is as it was at the start.
+  Picture picture_ = {};
 
   // One bit per Key. A Key settles for DEBOUNCE_MS after an accepted change.
   KeySet reported_ = 0;  // down according to the latest event

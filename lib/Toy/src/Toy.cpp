@@ -15,10 +15,6 @@ static const uint8_t CURRENT_LEVEL_WHITE = 120;
 static const uint32_t CURRENT_LEVEL_BREATH_MS = 1500;
 static const float CURRENT_LEVEL_BREATH_MINIMUM = 0.1f;
 
-static const KeySet ALL_CORNERS = 1 << 0 | 1 << 3 | 1 << 12 | 1 << 15;
-
-static bool isCorner(uint8_t key) { return keyBit(key) & ALL_CORNERS; }
-
 Toy::Toy(Mode *const *modes, uint8_t modeCount, uint32_t seed)
     : modes_(modes), modeCount_(modeCount), random_(seed) {}
 
@@ -36,6 +32,10 @@ void Toy::start(uint32_t now, const Settings &saved) {
       saved_.bestScores[i] = 0;
     }
   }
+  for (uint8_t &color : saved_.picture.keys) {
+    if (color > Picture::COLORS) color = Picture::DARK;
+  }
+  picture_ = saved_.picture;
   saveRequested_ = false;
   reported_ = 0;
   down_ = 0;
@@ -191,7 +191,7 @@ void Toy::requestBestScoreSaveIfNew() {
 }
 
 ModeContext Toy::contextAt(uint32_t modeTime) {
-  return {modeTime, frame_, random_, bestScore_};
+  return {modeTime, frame_, random_, bestScore_, picture_};
 }
 
 void Toy::startCurrentMode(uint32_t modeTime) {
@@ -206,6 +206,8 @@ void Toy::startCurrentMode(uint32_t modeTime) {
 }
 
 void Toy::openMenu(uint32_t modeTime) {
+  ModeContext context = contextAt(modeTime);
+  modes_[currentIndex_]->menuOpening(context);
   requestBestScoreSaveIfNew();  // as the Mode will not go on
   menu_ = Menu::AWAITING_RELEASE;
   menuShownSince_ = modeTime;

@@ -46,6 +46,7 @@ static bool isNewer(const SettingsCopy &a, const SettingsCopy &b) {
 static Settings settingsOf(const SettingsCopy &copy) {
   Settings settings = {static_cast<uint8_t>(copy.words[2]),
                        static_cast<uint8_t>(copy.words[3]),
+                       {},
                        {}};
   for (uint8_t i = 0; i < Settings::BEST_SCORES; i++) {
     settings.bestScores[i] = copy.words[SCORES_AT + i / 4] >> i % 4 * 8;
@@ -65,7 +66,7 @@ StoredSettings findNewest(const SettingsCopy (&copies)[SETTINGS_COPIES]) {
   }
   // The first place, so that what earlier firmware saved in the last one stays
   // until the new copy is complete.
-  StoredSettings stored = {{Toy::NO_MODE, Toy::NO_BRIGHTNESS, {}}, 0, 0};
+  StoredSettings stored = {{Toy::NO_MODE, Toy::NO_BRIGHTNESS, {}, {}}, 0, 0};
   if (isFromEarlierFirmware(copies[1])) {
     stored.settings.mode = copies[1].words[1];
     stored.settings.brightness = copies[1].words[1] >> 8;

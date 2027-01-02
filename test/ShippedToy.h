@@ -16,7 +16,7 @@ struct ShippedToy : HandheldToy {
     for (uint8_t i = 0; i < ModeList::COUNT; i++) {
       modes[i] = modeList.modes()[i];
     }
-    Settings saved = {savedMode, Toy::NO_BRIGHTNESS, {}};
+    Settings saved = {savedMode, Toy::NO_BRIGHTNESS, {}, {}};
     saved.bestScores[savedMode - 1] = bestScore;
     toy.start(now, saved);
   }

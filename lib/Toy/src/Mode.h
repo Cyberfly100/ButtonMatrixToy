@@ -4,6 +4,7 @@
 
 #include "BestScore.h"
 #include "Frame.h"
+#include "Picture.h"
 #include "RandomSource.h"
 
 // What a Mode is given on every call. The frame keeps its contents between
@@ -15,6 +16,7 @@ struct ModeContext {
   Frame &frame;
   RandomSource &random;
   BestScore &bestScore;  // of this Mode, if it keeps a score
+  Picture &picture;      // for Paint, which changes it. The Toy keeps it
 };
 
 // One of the self-contained programs the toy can run. Nothing here may block.
@@ -27,6 +29,10 @@ class Mode {
   virtual void update(ModeContext &context) = 0;
 
   virtual void keyPressed(uint8_t key, ModeContext &context) = 0;
+
+  // The Menu is about to be shown, as all corners are down. Comes after the
+  // press of the last one. The Mode does not go on, but may be started again.
+  virtual void menuOpening(ModeContext &) {}
 
   // 0 if the Mode keeps no score. Otherwise it has to report each finished Run
   // to the Best Score.
