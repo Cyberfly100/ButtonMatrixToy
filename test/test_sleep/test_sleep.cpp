@@ -506,12 +506,6 @@ void test_time_stands_still_each_time_the_toy_sleeps() {
   }
 }
 
-static void assertSameFrame(const Frame &expected, const HandheldToy &t) {
-  for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    assertColor(expected.keys[key], t.key(key));
-  }
-}
-
 void test_menu_stands_still_and_goes_on_after_waking() {
   SleepyToy t;
   const uint8_t modeKey = t.menuKey(2);

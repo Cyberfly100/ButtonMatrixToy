@@ -128,12 +128,6 @@ void test_current_level_can_be_chosen_again() {
   checkScreen(t, 2);
 }
 
-static void assertSameFrame(const Frame &expected, const StandInToy &t) {
-  for (uint8_t key = 0; key < KEY_COUNT; key++) {
-    assertColor(expected.keys[key], t.key(key));
-  }
-}
-
 void test_rainbow_draws_no_more_current_than_the_whole_grid_in_colors() {
   uint32_t limit = 0;
   for (const Color &color : GRADIENT) limit += color.r + color.g + color.b;

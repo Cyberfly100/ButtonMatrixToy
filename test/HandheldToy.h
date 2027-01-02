@@ -109,8 +109,8 @@ struct HandheldToy {
     releaseCorners();
   }
   // The Keys for a Mode and for the Brightness in the Menu, and for a level on
-  // the Brightness screen. Only these and the tests of the Menu, Brightness and
-  // bouncing Keys know the layout.
+  // the Brightness screen. Only these and the tests of the Menu, Brightness,
+  // Sleep and bouncing Keys know the layout.
   static uint8_t menuKey(uint8_t mode) { return mode - 1; }
   static uint8_t brightnessKey() { return Toy::MODE_LIMIT; }
   static uint8_t levelKey(uint8_t level) {
@@ -168,6 +168,12 @@ struct HandheldToy {
     release(key);
   }
 };
+
+inline void assertSameFrame(const Frame &expected, const HandheldToy &t) {
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    assertColor(expected.keys[key], t.key(key));
+  }
+}
 
 // A stand-in Mode that shows its number and how often a Key was pressed since
 // it started, in a color the Menu never uses.

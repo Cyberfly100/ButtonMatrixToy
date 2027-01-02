@@ -52,6 +52,10 @@ void test_last_key_of_the_menu_is_white_and_nothing_moves() {
   const Frame opened = t.toy.frame();
   const Color last = opened.keys[15];
   TEST_ASSERT_TRUE(last.r == last.g && last.r == last.b);
+  // At least half as much light as from a Mode, so that it is easy to find.
+  const Color mode = opened.keys[0];
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT16((mode.r + mode.g + mode.b) / 2,
+                                      last.r + last.g + last.b);
   for (uint16_t elapsed = 0; elapsed < 3000; elapsed++) {
     t.wait(1);
     for (uint8_t key = 0; key < KEY_COUNT; key++) {

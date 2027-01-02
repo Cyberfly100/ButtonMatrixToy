@@ -223,9 +223,7 @@ inline void checkCelebration(HandheldToy &t, uint8_t center) {
 }
 
 inline void assertSameFrame(const HandheldToy &expected, const HandheldToy &t) {
-  for (uint8_t i = 0; i < KEY_COUNT; i++) {
-    assertColor(expected.key(i), t.key(i));
-  }
+  assertSameFrame(expected.toy.frame(), t);
 }
 
 // Presses all Keys but one corner, as all four would open the Menu, over and

@@ -69,7 +69,7 @@ The browser version needs [Emscripten](https://emscripten.org/) in the version g
 - `src` connects that to the board.
 - `simulator` connects it to a web page.
 
-To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. If it keeps a score, `Run.h` plays everything that follows the end of a run, up to the score screen, and the toy takes care of the best score. The menu has room for fifteen games. From the thirteenth on, `BEST_SCORES` in `lib/Toy/src/Settings.h` has to grow as well; the saved format has room for that. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
+To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. If it keeps a score, `Run.h` plays everything that follows the end of a run, up to the score screen, and the toy takes care of the best score. The menu has room for fifteen games. From the thirteenth on, `BEST_SCORES` in `lib/Toy/src/Settings.h` has to grow as well. The saved format has room for that, but `SettingsCopy.cpp` then has to read only the first twelve from copies that earlier firmware saved. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
 
 Every push to `main` runs the tests and, if they pass, updates the public page.
 
