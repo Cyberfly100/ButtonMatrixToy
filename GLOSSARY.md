@@ -15,6 +15,10 @@ _Avoid_: Selection mode, mode switch
 **Brightness**:
 How strongly all lights shine, in any Mode and in the Menu. The player picks one of four levels in the Menu.
 
+**Settings**:
+Everything the toy remembers without power: the chosen Mode, the Brightness, the Best Scores and the Picture.
+_Avoid_: Configuration, options, save data
+
 **Key**:
 One of the 16 positions on the grid, consisting of a button and the light beneath it.
 _Avoid_: Pixel, LED, cell, pad
