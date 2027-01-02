@@ -7,17 +7,19 @@
 #include "ShippedToy.h"
 
 // What is likely to be tuned on the board, as the player is to experience it.
+static const uint8_t MOLES = 160;  // in a complete Run
+static const uint8_t MOLES_PER_POINT = 5;
 static const uint32_t OPENING_PAUSE_MS = 1000;
-static const uint32_t FIRST_INTERVAL_MS = 700;
-static const uint32_t LAST_INTERVAL_MS = 90;
-static const uint32_t FIRST_LIT_MS = 1400;
-static const uint32_t LAST_LIT_MS = 500;
+static const uint32_t FIRST_INTERVAL_MS = 600;
+static const uint32_t LAST_INTERVAL_MS = 70;
+static const uint32_t FIRST_LIT_MS = 1300;
+static const uint32_t LAST_LIT_MS = 450;
 static const double DIMMEST_LEVEL = 0.2;
 static const uint32_t LATE_MS = 100;  // for a hit after a Mole went dark
 static const uint32_t REST_MS = 500;
-static const uint8_t HITS_WITHOUT_TRAPS = 2;
+static const uint8_t HITS_WITHOUT_TRAPS = 10;
 static const double HIGHEST_TRAP_SHARE = 0.5;
-static const uint8_t MAXIMUM_LIT = 8;
+static const uint8_t MAXIMUM_LIT = 9;
 static const uint32_t HIT_FLASH_MS = 150;
 static const uint32_t FIRST_GLOW_MS = 150;
 static const uint32_t SECOND_GLOW_MS = 300;
@@ -28,7 +30,8 @@ static const Color GLOW = {20, 0, 0};
 
 // Between the first and the last value, shrinking by the same share per hit.
 inline uint32_t valueAfter(uint8_t hits, uint32_t first, uint32_t last) {
-  return lround(first * pow(static_cast<double>(last) / first, hits / 31.0));
+  const double progress = hits / (MOLES - 1.0);
+  return lround(first * pow(static_cast<double>(last) / first, progress));
 }
 inline uint32_t intervalAfter(uint8_t hits) {
   return valueAfter(hits, FIRST_INTERVAL_MS, LAST_INTERVAL_MS);
@@ -112,7 +115,7 @@ inline uint8_t playToATrap(WhackToy &t, uint8_t hits) {
     if (mole != KEY_COUNT) {
       t.tap(mole);
       hits++;
-      TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(32, hits, "no Trap");
+      TEST_ASSERT_LESS_THAN_UINT8_MESSAGE(MOLES, hits, "no Trap");
     }
     t.wait(1);
   }
@@ -144,14 +147,14 @@ inline uint8_t letEscape(WhackToy &t, uint8_t escapes = 3) {
 // Plays a Run that ends after this many hits, and waits until the toy has
 // finished showing the Mistake.
 inline void playToScore(WhackToy &t, uint8_t score) {
-  playTo(t, score);
+  playTo(t, score * MOLES_PER_POINT);
   letEscape(t);
   t.wait(MISTAKE_DISPLAY_MS);
 }
 
-// Hits all 32 Moles, and returns the Key of the last one.
+// Hits all Moles of a Run, and returns the Key of the last one.
 inline uint8_t playToTheEnd(WhackToy &t) {
-  playTo(t, 31);
+  playTo(t, MOLES - 1);
   const uint8_t last = t.waitForMole();
   t.tap(last);
   return last;

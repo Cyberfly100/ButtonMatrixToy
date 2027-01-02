@@ -8,26 +8,27 @@
 // they go dark, and leaves the Traps alone.
 class Whack : public Mode {
  public:
-  static const uint8_t MOLES = 32;  // to hit in a complete Run
+  static const uint8_t MOLES = 160;  // to hit in a complete Run
+  static const uint8_t MOLES_PER_POINT = 5;
 
   static const uint32_t OPENING_PAUSE_MS = 1000;
   // Both shrink by the same percentage with every hit, from the first value
   // without any to the last one before the final hit.
-  static const uint32_t FIRST_INTERVAL_MS = 700;  // between new Keys
-  static const uint32_t LAST_INTERVAL_MS = 90;
-  static const uint32_t FIRST_LIT_MS = 1400;
-  static const uint32_t LAST_LIT_MS = 500;
+  static const uint32_t FIRST_INTERVAL_MS = 600;  // between new Keys
+  static const uint32_t LAST_INTERVAL_MS = 70;
+  static const uint32_t FIRST_LIT_MS = 1300;
+  static const uint32_t LAST_LIT_MS = 450;
   // What a Key has dimmed to when it goes dark.
   static constexpr float DIMMEST_LEVEL = 0.2f;
 
   // From then on, the chance that a new Key is a Trap rises evenly with every
   // hit, up to this share before the final one.
-  static const uint8_t HITS_WITHOUT_TRAPS = 2;
+  static const uint8_t HITS_WITHOUT_TRAPS = 10;
   static constexpr float HIGHEST_TRAP_SHARE = 0.5f;
 
   // How long a Key has to be dark before it can light up again.
   static const uint32_t REST_MS = 500;
-  static const uint8_t MAXIMUM_LIT = 8;  // Keys at once
+  static const uint8_t MAXIMUM_LIT = 9;  // Keys at once
 
   static const uint32_t HIT_FLASH_MS = 150;
   // How long a Mole that went dark can still be hit.
@@ -42,7 +43,9 @@ class Whack : public Mode {
   void start(ModeContext &context) override;
   void update(ModeContext &context) override;
   void keyPressed(uint8_t key, ModeContext &context) override;
-  uint8_t highestPossibleScore() const override { return MOLES; }
+  uint8_t highestPossibleScore() const override {
+    return MOLES / MOLES_PER_POINT;
+  }
 
  private:
   static const uint8_t NO_KEY = KEY_COUNT;
@@ -76,6 +79,7 @@ class Whack : public Mode {
   // How long a Key's state lasts, or 0 if nothing will end it.
   uint32_t durationOf(const KeyState &key) const;
   void escape(uint8_t key, uint32_t now, ModeContext &context);
+  uint8_t score() const { return hits_ / MOLES_PER_POINT; }
   // Ends the Run because of this Key.
   void endRun(Phase phase, uint8_t key, uint32_t now, ModeContext &context);
   // Random, with the chance after the hits so far.
@@ -92,7 +96,7 @@ class Whack : public Mode {
   PhaseClock<Phase> clock_;
 
   KeyState keys_[KEY_COUNT] = {};
-  uint8_t hits_ = 0;  // in this Run, which is the score
+  uint8_t hits_ = 0;  // in this Run
   // When a Key last lit up, and how long after that the next one does.
   uint32_t litUpAt_ = 0;
   uint32_t intervalMs_ = 0;

@@ -72,7 +72,7 @@ struct WhackPlayer {
       playToTheEnd(t);
       return CELEBRATION_MS;
     }
-    playTo(t, score);
+    playTo(t, score * MOLES_PER_POINT);
     letEscape(t);
     return MISTAKE_DISPLAY_MS;
   }
@@ -348,7 +348,9 @@ static void playUnfinishedRun(SimonToy &t) {
 static void playUnfinishedRun(SpotToy &t) {
   for (uint8_t i = 0; i < 3; i++) find(t, watch(t));
 }
-static void playUnfinishedRun(WhackToy &t) { playTo(t, 3); }
+static void playUnfinishedRun(WhackToy &t) {
+  playTo(t, 3 * MOLES_PER_POINT);
+}
 static void playUnfinishedRun(MemoryToy &t) {
   const Look look = firstPanel(1);
   t.tap(5);

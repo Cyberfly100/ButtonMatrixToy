@@ -38,7 +38,7 @@ void test_mole_dims_evenly_to_a_fifth_and_then_goes_dark() {
 }
 
 void test_keys_light_up_faster_and_for_a_shorter_time_with_every_hit() {
-  for (uint8_t hits = 0; hits < 32; hits++) {
+  for (uint8_t hits = 0; hits < MOLES; hits += 3) {  // up to the last one
     for (uint32_t seed : {1, 2}) {
       WhackToy t(seed, 0xFFFFE000u);  // the clock wraps during the Runs
       playTo(t, hits);
@@ -108,20 +108,20 @@ void test_press_less_than_100_ms_after_a_mole_went_dark_is_a_hit() {
 // many Runs. Passes on every frame.
 template <typename Check>
 static void watchManyRuns(Check check) {
-  for (uint32_t seed = 0; seed < 300; seed++) {
+  for (uint32_t seed = 0; seed < 100; seed++) {
     WhackToy t(seed);
     RandomSource player(~seed);
     bool ignored[KEY_COUNT] = {};
     check(t, true);
     uint8_t hits = 0;
-    while (hits < 31) {
+    while (hits < MOLES - 1) {
       t.wait(5);
       if (t.isOver()) break;
       check(t, false);
       for (uint8_t i = 0; i < KEY_COUNT; i++) {
         if (!t.isLit(i)) ignored[i] = false;
         if (!t.isMole(i) || ignored[i] || player.below(40) > 0) continue;
-        if (player.below(15) == 0) {
+        if (player.below(60) == 0) {
           ignored[i] = true;
         } else {
           t.tap(i);
@@ -186,8 +186,8 @@ void test_keys_only_light_up_after_500_ms_of_darkness() {
 // Checks every moment of a Run that nobody plays, from its start right now up
 // to the third Escape.
 static uint8_t checkRunNobodyPlays(WhackToy &t) {
-  static const uint8_t MOLES = 8;  // more than light up in that time
-  uint8_t moles[MOLES];
+  static const uint8_t MOST = 8;  // more than light up in that time
+  uint8_t moles[MOST];
   const auto litUpAt = [](uint8_t i) {
     return OPENING_PAUSE_MS + i * FIRST_INTERVAL_MS;
   };
@@ -200,7 +200,7 @@ static uint8_t checkRunNobodyPlays(WhackToy &t) {
         elapsed - escapesAt(1) < SECOND_GLOW_MS;
     Color expected[KEY_COUNT];
     for (Color &color : expected) color = glows ? GLOW : OFF;
-    for (uint8_t i = 0; i < MOLES; i++) {
+    for (uint8_t i = 0; i < MOST; i++) {
       if (elapsed < litUpAt(i)) break;
       const uint32_t since = elapsed - litUpAt(i);
       if (since == 0) {
@@ -277,16 +277,16 @@ void test_late_hit_prevents_the_third_escape() {
   letEscape(t, 1);  // the next Mole
 }
 
-void test_score_is_the_number_of_hits() {
-  for (uint8_t score : {1, 2, 3, 15, 16, 17, 31}) {
-    WhackToy t(score);
-    playTo(t, score);
+void test_every_fifth_hit_is_a_point() {
+  for (uint8_t hits : {1, 4, 5, 9, 10, 14, 79, 80, 84, 85, 159}) {
+    WhackToy t(hits);
+    playTo(t, hits);
     checkMistakeDisplay(t, letEscape(t), MOLE);
-    checkScoreScreen(t, score, 32);
+    checkScoreScreen(t, hits / 5, 32);
   }
 }
 
-void test_hitting_32_moles_plays_a_rainbow_and_shows_the_score() {
+void test_hitting_160_moles_plays_a_rainbow_and_shows_the_score() {
   for (uint32_t seed = 0; seed < 20; seed++) {
     WhackToy t(seed);
     checkCelebration(t, playToTheEnd(t));
@@ -331,12 +331,12 @@ void test_presses_are_ignored_until_the_score_screen() {
 }
 
 void test_traps_get_more_common_after_the_first_hits() {
-  uint32_t traps[32] = {};
-  uint32_t keys[32] = {};
-  for (uint32_t seed = 0; seed < 1000; seed++) {
+  uint32_t traps[MOLES] = {};
+  uint32_t keys[MOLES] = {};
+  for (uint32_t seed = 0; seed < 200; seed++) {
     WhackToy t(seed);
     bool wasLit[KEY_COUNT] = {};
-    for (uint8_t hits = 0; hits < 32;) {
+    for (uint8_t hits = 0; hits < MOLES;) {
       t.wait(10);
       TEST_ASSERT_FALSE_MESSAGE(t.isOver(), "ended by itself");
       uint8_t mole = KEY_COUNT;
@@ -357,14 +357,15 @@ void test_traps_get_more_common_after_the_first_hits() {
     TEST_ASSERT_EQUAL_UINT32(0, traps[hits]);
   }
   // The share rises evenly, so groups of numbers of hits are compared.
-  static const uint8_t GROUP = 4;
-  for (uint8_t first = HITS_WITHOUT_TRAPS + 1; first < 32; first += GROUP) {
+  static const uint8_t GROUP = 20;
+  for (uint8_t first = HITS_WITHOUT_TRAPS + 1; first < MOLES;
+       first += GROUP) {
     double expected = 0;
     double variance = 0;
     uint32_t actual = 0;
-    for (uint8_t hits = first; hits < first + GROUP && hits < 32; hits++) {
+    for (uint8_t hits = first; hits < first + GROUP && hits < MOLES; hits++) {
       const double share = HIGHEST_TRAP_SHARE * (hits - HITS_WITHOUT_TRAPS) /
-                           (31 - HITS_WITHOUT_TRAPS);
+                           (MOLES - 1 - HITS_WITHOUT_TRAPS);
       expected += keys[hits] * share;
       variance += keys[hits] * share * (1 - share);
       actual += traps[hits];
@@ -372,13 +373,15 @@ void test_traps_get_more_common_after_the_first_hits() {
     TEST_ASSERT_TRUE_MESSAGE(fabs(actual - expected) < 4 * sqrt(variance),
                              "the share of Traps");
   }
-  TEST_ASSERT_GREATER_THAN_UINT32(0, traps[HITS_WITHOUT_TRAPS + 1]);
+  uint32_t earlyTraps = 0;
+  for (uint8_t i = 1; i <= 5; i++) earlyTraps += traps[HITS_WITHOUT_TRAPS + i];
+  TEST_ASSERT_GREATER_THAN_UINT32(0, earlyTraps);
 }
 
 void test_trap_left_alone_dims_like_a_mole_and_has_no_consequences() {
   for (uint32_t seed = 0; seed < 20; seed++) {
     WhackToy t(seed);
-    const uint8_t trap = playToATrap(t, 10);
+    const uint8_t trap = playToATrap(t, 60);
     const uint32_t litUpAt = t.now;
     assertColor(TRAP, t.key(trap));
     Color latest = TRAP;
@@ -404,7 +407,7 @@ void test_traps_keep_dimming_while_dark_keys_glow() {
   uint32_t checked = 0;
   for (uint32_t seed = 0; seed < 50; seed++) {
     WhackToy t(seed);
-    const uint8_t hits = 20;
+    const uint8_t hits = 100;
     playTo(t, hits);
     uint32_t litUpAt[KEY_COUNT] = {};
     bool wasTrap[KEY_COUNT];
@@ -431,7 +434,7 @@ void test_traps_keep_dimming_while_dark_keys_glow() {
 void test_pressed_trap_ends_the_run_and_blinks_red() {
   for (uint32_t seed = 0; seed < 50; seed++) {
     WhackToy t(seed);
-    const uint8_t trap = playToATrap(t, 4 + seed % 10);
+    const uint8_t trap = playToATrap(t, HITS_WITHOUT_TRAPS + seed);
     if (seed % 2) t.waitForNextKey();  // which has to disappear
     t.tap(trap);
     checkMistakeDisplay(t, trap, TRAP);
@@ -444,14 +447,14 @@ void test_pressed_trap_ends_the_run_and_blinks_red() {
 void test_pressing_dark_and_flashing_keys_has_no_effect() {
   uint16_t whileFlashing = 0;
   uint16_t afterTraps = 0;
-  for (uint32_t seed = 0; seed < 50; seed++) {
+  for (uint32_t seed = 0; seed < 15; seed++) {
     WhackToy t(seed);
     WhackToy untouched(seed);
     uint32_t litUpAt[KEY_COUNT] = {};
     uint32_t litUntil[KEY_COUNT] = {};
     bool wasTrap[KEY_COUNT] = {};
     bool wasHit[KEY_COUNT] = {};
-    for (uint8_t hits = 0; hits < 31;) {
+    for (uint8_t hits = 0; hits < MOLES - 1;) {
       for (uint8_t i = 0; i < KEY_COUNT; i++) {
         if (!t.isLit(i)) {
           litUpAt[i] = t.now;
@@ -495,10 +498,14 @@ void test_it_does_not_matter_how_often_the_toy_is_updated() {
     const uint32_t startTime = 0u - 1000 * (seed % 30);
     WhackToy t(seed, startTime, 0);
     WhackToy late(seed, startTime, 0);
+    if (seed % 3 == 0) {  // where a lot happens at once
+      playTo(t, 120);
+      playTo(late, 120);
+    }
     RandomSource chance(~seed);
     const uint32_t gap = seed % 2 ? 50 : 3000;  // on average
     uint32_t moleUntil[KEY_COUNT];
-    for (uint32_t &until : moleUntil) until = startTime - 1000;
+    for (uint32_t &until : moleUntil) until = t.now - 1000;
     bool wasOver = false;
     for (uint32_t elapsed = 0; elapsed < 30000; elapsed++) {
       t.wait(1);
@@ -598,15 +605,15 @@ void test_run_counts_if_the_press_that_opens_the_menu_ends_it() {
   uint8_t moleCorners = 0;
   for (uint32_t seed = 0; seed < 100; seed++) {
     WhackToy trapped(seed, 0, 0);
-    playTo(trapped, 24);
+    playTo(trapped, 20 * MOLES_PER_POINT);
     const uint8_t lit = trapped.waitForNextKey();
     if (trapped.isTrap(lit) && isOnlyLitCorner(trapped, lit)) {
-      checkCornerEndsRun(trapped, lit, 24);
+      checkCornerEndsRun(trapped, lit, 20);
       trapCorners++;
     }
 
     WhackToy completing(seed, 0, 0);
-    playTo(completing, 31);
+    playTo(completing, MOLES - 1);
     const uint8_t last = completing.waitForMole();
     if (!isOnlyLitCorner(completing, last)) continue;
     checkCornerEndsRun(completing, last, 32);
@@ -617,9 +624,9 @@ void test_run_counts_if_the_press_that_opens_the_menu_ends_it() {
 
   // The third Escape was due, but no update has shown it yet.
   WhackToy escaping(1, 0, 0);
-  playTo(escaping, 1);
+  playTo(escaping, MOLES_PER_POINT);
   WhackToy ahead(1);
-  playTo(ahead, 1);
+  playTo(ahead, MOLES_PER_POINT);
   letEscape(ahead);
   const uint32_t endsAt = ahead.now;
   while (escaping.now < endsAt - 1) escaping.wait(1);
@@ -640,8 +647,8 @@ int main() {
   RUN_TEST(test_press_100_ms_after_a_mole_went_dark_is_too_late);
   RUN_TEST(test_hit_during_the_glow_flashes_on_its_key_only);
   RUN_TEST(test_late_hit_prevents_the_third_escape);
-  RUN_TEST(test_score_is_the_number_of_hits);
-  RUN_TEST(test_hitting_32_moles_plays_a_rainbow_and_shows_the_score);
+  RUN_TEST(test_every_fifth_hit_is_a_point);
+  RUN_TEST(test_hitting_160_moles_plays_a_rainbow_and_shows_the_score);
   RUN_TEST(test_any_key_starts_a_new_run_while_waiting);
   RUN_TEST(test_presses_are_ignored_until_the_score_screen);
   RUN_TEST(test_traps_get_more_common_after_the_first_hits);

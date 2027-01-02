@@ -59,7 +59,7 @@ void Whack::endRun(Phase phase, uint8_t key, uint32_t now,
                    ModeContext &context) {
   clock_.begin(phase, now);
   lastKey_ = key;
-  context.bestScore.report(hits_, now,
+  context.bestScore.report(score(), now,
                            phase == Phase::CELEBRATION ? RunEnd::CELEBRATION_MS
                                                        : RunEnd::MISTAKE_MS);
 }
@@ -176,7 +176,7 @@ bool Whack::glows(uint32_t now) const {
 }
 
 void Whack::draw(ModeContext &context) const {
-  static_assert(MOLES <= RunEnd::HIGHEST_SCORE,
+  static_assert(MOLES / MOLES_PER_POINT <= RunEnd::HIGHEST_SCORE,
                 "The score would not fit on the Keys");
   Frame &frame = context.frame;
   const uint32_t elapsed = clock_.elapsed(context.now);
@@ -194,7 +194,7 @@ void Whack::draw(ModeContext &context) const {
                                                                : MOLE_COLOR);
       break;
     case Phase::WAITING:
-      RunEnd::drawScoreScreen(context, elapsed, hits_);
+      RunEnd::drawScoreScreen(context, elapsed, score());
       break;
   }
 }
