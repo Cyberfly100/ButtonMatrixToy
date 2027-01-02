@@ -1,0 +1,78 @@
+#pragma once
+
+#include "FloodPuzzle.h"
+#include "Mode.h"
+#include "PhaseClock.h"
+
+// The player brings the grid of one Puzzle after another to a single color, by
+// growing the Area.
+class Flood : public Mode {
+ public:
+  // What a Puzzle is like: its number of colors, and the length of its Shortest
+  // Solution, where each from the minimum to the maximum is equally likely.
+  struct Difficulty {
+    uint8_t colors;
+    uint8_t minimumLength;
+    uint8_t maximumLength;
+  };
+  // Each goes for this many Puzzles, and the last one for all after them. Check
+  // how rare a length is before using it, as Puzzles are drawn until one fits.
+  static const uint8_t PUZZLES_PER_DIFFICULTY = 2;
+  static constexpr Difficulty DIFFICULTIES[] = {
+      {3, 3, 3}, {3, 4, 4}, {4, 5, 5}, {5, 6, 6}, {6, 7, 7}, {6, 7, 8},
+  };
+
+  static const uint32_t BREATH_MS = 1500;  // of the Area
+  // Of the color's full brightness. Deep enough to stand out, as the eye hardly
+  // notices a drop to a third.
+  static constexpr float BREATH_MINIMUM = 0.1f;
+
+  // How long a solved grid stands still before the ripple.
+  static const uint32_t SOLVED_MS = 300;
+  // Between the ripple and the next Puzzle.
+  static const uint32_t SOLVED_PAUSE_MS = 500;
+
+  void start(ModeContext &context) override;
+  void update(ModeContext &context) override;
+  void keyPressed(uint8_t key, ModeContext &context) override;
+
+ private:
+  enum class Phase : uint8_t {
+    PLAYING,
+    SOLVED,
+    RAINBOW_RIPPLE,
+    GREEN_RIPPLE,
+    SOLVED_PAUSE,
+  };
+
+  // Moves on from every phase whose time is over.
+  void endTimedPhases(ModeContext &context);
+  // Moves on from the phase if its time is over, and returns whether it was.
+  bool endPhaseIfOver(ModeContext &context);
+
+  void showNewPuzzle(uint32_t appearedAt, RandomSource &random);
+  const Difficulty &difficulty() const;
+  void choosePuzzle(RandomSource &random);
+  void chooseColors(RandomSource &random);
+  void press(uint8_t key, uint32_t now);
+  void draw(ModeContext &context);
+  void drawGrid(Frame &frame, float areaLevel) const;
+
+  PhaseClock<Phase> clock_;
+
+  uint8_t solved_ = 0;  // how many Puzzles, as far as it can count
+
+  FloodPuzzle puzzle_;
+  uint8_t length_ = 0;  // of its Shortest Solution
+  uint8_t corner_ = 0;  // where the Area started
+  // What the colors of the Puzzle look like, as positions on the rainbow.
+  uint8_t positions_[FloodPuzzle::MAXIMUM_COLORS] = {};
+
+  KeySet area_ = 0;  // right now
+  uint8_t areaColor_ = 0;
+  uint32_t breathingSince_ = 0;
+  uint8_t presses_ = 0;      // that counted, on this Puzzle
+  uint8_t lastPressed_ = 0;  // of those
+
+  FloodSolver solver_;
+};
