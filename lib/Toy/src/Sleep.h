@@ -4,8 +4,9 @@
 
 #include "Brightness.h"
 
-// When the toy goes to Sleep, and how its lights fade out before. Takes the time
-// the Toy is given.
+// When the toy goes to Sleep, how its lights fade out before, and how time
+// stands still meanwhile. `now` is always the time the Toy is given, which may
+// go on or stop during Sleep.
 class Sleep {
  public:
   // How long after the last press the lights start to fade.
@@ -16,8 +17,16 @@ class Sleep {
 
   void turnOn() { isOn_ = true; }
 
-  // Wakes up if necessary, and waits from now on.
-  void restartWait(uint32_t now) {
+  void start(uint32_t now) {
+    state_ = State::AWAKE;
+    level_ = 1;
+    waitingSince_ = now;
+    stoodStillFor_ = 0;
+  }
+
+  // Ends Sleep or the fade, if it has begun. The wait starts again.
+  void keyPressed(uint32_t now) {
+    if (!isAwake()) stoodStillFor_ += now - fadingSince_;
     state_ = State::AWAKE;
     level_ = 1;
     waitingSince_ = now;
@@ -29,6 +38,12 @@ class Sleep {
   bool isAsleep() const { return state_ == State::ASLEEP; }
   // How much of the chosen Brightness is left, up to 1.
   float level() const { return level_; }
+
+  // The time for the Mode and the Menu. It stands still while the toy is not
+  // awake, and then goes on from there.
+  uint32_t modeTime(uint32_t now) const {
+    return (isAwake() ? now : fadingSince_) - stoodStillFor_;
+  }
 
   // Starts the fade if it is due, and returns whether it does.
   bool beginIfDue(uint32_t now) {
@@ -57,4 +72,5 @@ class Sleep {
   float level_ = 1;
   uint32_t waitingSince_ = 0;  // the last press, or the start of the toy
   uint32_t fadingSince_ = 0;
+  uint32_t stoodStillFor_ = 0;  // in total, until the toy was last woken
 };

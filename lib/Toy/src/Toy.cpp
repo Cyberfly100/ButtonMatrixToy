@@ -41,8 +41,8 @@ void Toy::start(uint32_t now, const Settings &saved) {
   down_ = 0;
   settling_ = 0;
   ignoresPresses_ = false;
-  sleep_.restartWait(now);
-  startCurrentMode(now);
+  sleep_.start(now);
+  startCurrentMode(sleep_.modeTime(now));
 }
 
 void Toy::keyPressed(uint8_t key, uint32_t now) { keyReported(key, true, now); }
@@ -86,18 +86,22 @@ void Toy::acceptChange(uint8_t key, uint32_t now) {
   down_ ^= keyBit(key);
   settling_ |= keyBit(key);
   changedAt_[key] = now;
-  closeMenuIfTimedOut(now);
-  if (down_ & keyBit(key)) {
-    sleep_.restartWait(now);
-    handlePress(key, now);
+  const bool isPress = down_ & keyBit(key);
+  if (isPress) sleep_.keyPressed(now);
+  const uint32_t modeTime = sleep_.modeTime(now);
+  closeMenuIfTimedOut(modeTime);
+  if (isPress) {
+    handlePress(key, modeTime);
   } else {
-    handleRelease(key, now);
+    handleRelease(key, modeTime);
     countPressesIfAllReleased();
   }
 }
 
 void Toy::goToSleepIfDue(uint32_t now) {
-  if (sleep_.beginIfDue(now)) ignoresPresses_ = true;
+  if (!sleep_.beginIfDue(now)) return;
+  ignoresPresses_ = true;
+  updateModeOrMenu(sleep_.modeTime(now));
 }
 
 void Toy::countPressesIfAllReleased() {
@@ -106,49 +110,56 @@ void Toy::countPressesIfAllReleased() {
   if (sleep_.isAwake() && !(down_ | reported_)) ignoresPresses_ = false;
 }
 
-void Toy::handlePress(uint8_t key, uint32_t now) {
+void Toy::handlePress(uint8_t key, uint32_t modeTime) {
   if (ignoresPresses_) return;
   const bool allCornersDown = (down_ & ALL_CORNERS) == ALL_CORNERS;
   if (menu_ == Menu::AWAITING_RELEASE) return;
   if (menu_ == Menu::OPEN) {
     // A corner may be the start of a cancel, so it only chooses at release.
     if (!isCorner(key)) {
-      choose(key, now);
+      choose(key, modeTime);
     } else if (allCornersDown) {
-      startCurrentMode(now);
+      startCurrentMode(modeTime);
     }
     return;
   }
 
-  ModeContext context = contextAt(now);
+  ModeContext context = contextAt(modeTime);
   modes_[currentIndex_]->keyPressed(key, context);
-  if (isCorner(key) && allCornersDown) openMenu(now);
+  if (isCorner(key) && allCornersDown) openMenu(modeTime);
 }
 
-void Toy::handleRelease(uint8_t key, uint32_t now) {
+void Toy::handleRelease(uint8_t key, uint32_t modeTime) {
   if (!isCorner(key)) return;
   if (menu_ == Menu::OPEN) {
-    choose(key, now);
+    if (!ignoresPresses_) choose(key, modeTime);
   } else if (menu_ == Menu::AWAITING_RELEASE && !(down_ & ALL_CORNERS)) {
     menu_ = Menu::OPEN;
-    menuWaitingSince_ = now;
+    menuWaitingSince_ = modeTime;
   }
 }
 
 void Toy::update(uint32_t now) {
   endSettling(now);
   goToSleepIfDue(now);
-  sleep_.updateFade(now);
-  closeMenuIfTimedOut(now);
+  if (sleep_.isAwake()) {
+    updateModeOrMenu(sleep_.modeTime(now));
+  } else {
+    sleep_.updateFade(now);
+  }
+}
+
+void Toy::updateModeOrMenu(uint32_t modeTime) {
+  closeMenuIfTimedOut(modeTime);
   if (menu_ != Menu::CLOSED) {
-    drawMenu(now);
+    drawMenu(modeTime);
     return;
   }
-  ModeContext context = contextAt(now);
+  ModeContext context = contextAt(modeTime);
   modes_[currentIndex_]->update(context);
   // Not before, as saving would interrupt the animation of the Mistake or the
   // celebration.
-  if (bestScore_.isScreenDue(now)) requestBestScoreSaveIfNew();
+  if (bestScore_.isScreenDue(modeTime)) requestBestScoreSaveIfNew();
 }
 
 float Toy::brightness() const {
@@ -177,29 +188,29 @@ void Toy::requestBestScoreSaveIfNew() {
   saveRequested_ = true;
 }
 
-ModeContext Toy::contextAt(uint32_t now) {
-  return {now, frame_, random_, bestScore_};
+ModeContext Toy::contextAt(uint32_t modeTime) {
+  return {modeTime, frame_, random_, bestScore_};
 }
 
-void Toy::startCurrentMode(uint32_t now) {
+void Toy::startCurrentMode(uint32_t modeTime) {
   menu_ = Menu::CLOSED;
   // Not while the Menu is open, as the player may try several levels, and
   // saving takes time and wears the memory.
   requestSaveIfChanged();
   frame_.clear();
   bestScore_ = BestScore(saved_.bestScores[currentIndex_]);
-  ModeContext context = contextAt(now);
+  ModeContext context = contextAt(modeTime);
   modes_[currentIndex_]->start(context);
 }
 
-void Toy::openMenu(uint32_t now) {
+void Toy::openMenu(uint32_t modeTime) {
   requestBestScoreSaveIfNew();  // as the Mode will not go on
   menu_ = Menu::AWAITING_RELEASE;
-  menuShownSince_ = now;
-  drawMenu(now);
+  menuShownSince_ = modeTime;
+  drawMenu(modeTime);
 }
 
-void Toy::drawMenu(uint32_t now) {
+void Toy::drawMenu(uint32_t modeTime) {
   frame_.clear();
   // Spread over the whole rainbow, so that few Modes get very different colors.
   for (uint8_t i = 0; i < modeCount_; i++) {
@@ -209,28 +220,29 @@ void Toy::drawMenu(uint32_t now) {
     const uint8_t white = LEVEL_WHITES[i];
     frame_.keys[MODE_LIMIT + i] = {white, white, white};
   }
-  const float level = breath(now - menuShownSince_, CURRENT_LEVEL_BREATH_MS,
-                             CURRENT_LEVEL_BREATH_MINIMUM);
+  const float level =
+      breath(modeTime - menuShownSince_, CURRENT_LEVEL_BREATH_MS,
+             CURRENT_LEVEL_BREATH_MINIMUM);
   const Color current = {CURRENT_LEVEL_WHITE, CURRENT_LEVEL_WHITE,
                          CURRENT_LEVEL_WHITE};
   frame_.keys[MODE_LIMIT + brightness_ - 1] = scaled(current, level);
 }
 
-void Toy::choose(uint8_t key, uint32_t now) {
+void Toy::choose(uint8_t key, uint32_t modeTime) {
   if (key >= MODE_LIMIT) {
     brightness_ = key - MODE_LIMIT + 1;
-    menuShownSince_ = now;  // so that the new level is bright at once
-    menuWaitingSince_ = now;
-    drawMenu(now);
+    menuShownSince_ = modeTime;  // so that the new level is bright at once
+    menuWaitingSince_ = modeTime;
+    drawMenu(modeTime);
     return;
   }
   if (key >= modeCount_) return;
   currentIndex_ = key;
-  startCurrentMode(now);
+  startCurrentMode(modeTime);
 }
 
-void Toy::closeMenuIfTimedOut(uint32_t now) {
-  if (menu_ == Menu::OPEN && now - menuWaitingSince_ >= MENU_TIMEOUT_MS) {
-    startCurrentMode(now);
+void Toy::closeMenuIfTimedOut(uint32_t modeTime) {
+  if (menu_ == Menu::OPEN && modeTime - menuWaitingSince_ >= MENU_TIMEOUT_MS) {
+    startCurrentMode(modeTime);
   }
 }

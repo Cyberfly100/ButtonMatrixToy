@@ -319,6 +319,209 @@ void test_waking_with_all_corners_does_not_open_the_menu() {
   TEST_ASSERT_TRUE(t.showsMenu());
 }
 
+// Shows the time it is given, counted from its start.
+class Clock : public Mode {
+ public:
+  void start(ModeContext &context) override {
+    startedAt_ = context.now;
+    draw(context);
+  }
+  void update(ModeContext &context) override { draw(context); }
+  void keyPressed(uint8_t, ModeContext &context) override { draw(context); }
+
+ private:
+  void draw(ModeContext &context) {
+    const uint32_t elapsed = context.now - startedAt_;
+    context.frame.keys[0] = {static_cast<uint8_t>(elapsed >> 16),
+                             static_cast<uint8_t>(elapsed >> 8),
+                             static_cast<uint8_t>(elapsed)};
+  }
+
+  uint32_t startedAt_ = 0;
+};
+
+struct ClockToy : HandheldToy {
+  Clock clock;
+
+  explicit ClockToy(uint32_t startTime = 0) : HandheldToy(1, 0, startTime) {
+    modes[0] = &clock;
+    toy.start(now);
+    toy.turnOnSleep();
+  }
+  uint32_t shownTime() const {
+    return key(0).r << 16 | key(0).g << 8 | key(0).b;
+  }
+};
+
+void test_time_stands_still_for_the_mode_from_the_fade_until_waking() {
+  // The clock wraps around during the wait, during Sleep, or not at all.
+  for (uint32_t startTime : {0u, 0u - WAIT_MS / 2, 0u - WAIT_MS - FADE_MS}) {
+    for (uint32_t time : WAKING_TIMES) {
+      ClockToy t(startTime);
+      t.wait(WAIT_MS);
+      TEST_ASSERT_EQUAL_UINT32(WAIT_MS, t.shownTime());
+      t.wait((time - WAIT_MS) / 2);
+      TEST_ASSERT_EQUAL_UINT32(WAIT_MS, t.shownTime());
+      t.wait(time - WAIT_MS - (time - WAIT_MS) / 2);
+      t.press(5);
+      t.wait(0);
+      TEST_ASSERT_EQUAL_UINT32(WAIT_MS, t.shownTime());
+      t.wait(100);
+      TEST_ASSERT_EQUAL_UINT32(WAIT_MS + 100, t.shownTime());
+      t.release(5);
+      t.now += 50;
+      t.press(5);
+      TEST_ASSERT_EQUAL_UINT32(WAIT_MS + 150, t.shownTime());
+    }
+  }
+}
+
+void test_time_stands_still_from_when_the_fade_was_due() {
+  ClockToy updatedLate;
+  updatedLate.wait(WAIT_MS + 700);
+  TEST_ASSERT_EQUAL_UINT32(WAIT_MS, updatedLate.shownTime());
+  updatedLate.press(5);
+  updatedLate.wait(1);
+  TEST_ASSERT_EQUAL_UINT32(WAIT_MS + 1, updatedLate.shownTime());
+
+  ClockToy wokenFirst;
+  wokenFirst.now += WAIT_MS + 700;
+  wokenFirst.press(5);
+  TEST_ASSERT_EQUAL_UINT32(WAIT_MS, wokenFirst.shownTime());
+  wokenFirst.wait(1);
+  TEST_ASSERT_EQUAL_UINT32(WAIT_MS + 1, wokenFirst.shownTime());
+}
+
+void test_time_stands_still_each_time_the_toy_sleeps() {
+  ClockToy t;
+  for (uint8_t times = 1; times <= 3; times++) {
+    t.wait(WAIT_MS + 5000);
+    TEST_ASSERT_EQUAL_UINT32(times * WAIT_MS, t.shownTime());
+    t.tap(5);
+  }
+}
+
+static void assertSameFrame(const Frame &expected, const HandheldToy &t) {
+  for (uint8_t key = 0; key < KEY_COUNT; key++) {
+    assertColor(expected.keys[key], t.key(key));
+  }
+}
+
+void test_menu_stands_still_and_goes_on_after_waking() {
+  SleepyToy t;
+  t.wait(500);  // so that the current level is not at its brightest
+  t.pressCorners();
+  t.wait(WAIT_MS);
+  const Frame before = t.toy.frame();
+  TEST_ASSERT_TRUE(t.showsMenu());
+  t.wait(FADE_MS + 400);
+  assertSameFrame(before, t);
+  t.press(1);  // would choose Mode 2
+  t.wait(0);
+  assertSameFrame(before, t);
+  t.releaseCorners();
+  t.settle();
+  t.press(13);  // would choose a level, but the other Key is still down
+  t.settle();
+  assertLit(t);
+  t.release(1);
+  t.release(13);
+  t.settle();
+  TEST_ASSERT_TRUE(t.showsMenu());
+  t.press(1);
+  assertPlaying(2, 0, t);
+}
+
+void test_menu_closes_in_time_if_its_corners_are_released_during_sleep() {
+  SleepyToy t;
+  t.pressCorners();
+  t.wait(WAIT_MS + FADE_MS);
+  t.releaseCorners();
+  t.wait(5 * Toy::MENU_TIMEOUT_MS);
+  TEST_ASSERT_TRUE(t.showsMenu());
+  t.press(0);  // a corner, which would choose at release
+  t.settle();
+  t.release(0);
+  t.wait(Toy::MENU_TIMEOUT_MS - Toy::DEBOUNCE_MS - 1);
+  TEST_ASSERT_TRUE(t.showsMenu());
+  t.wait(1);
+  assertPlaying(1, 0, t);  // started again, as always after the Menu
+}
+
+// Two toys of the same Mode and seed in the same hands, of which only one goes
+// to Sleep. Their times differ once it has.
+struct Pair {
+  ShippedToy sleepy;
+  ShippedToy awake;
+  RandomSource random;
+
+  Pair(uint8_t mode, uint32_t seed, uint32_t startTime)
+      : sleepy(mode, seed, startTime),
+        awake(mode, seed, startTime),
+        random(seed) {
+    sleepy.toy.turnOnSleep();
+  }
+  void wait(uint32_t duration) {
+    sleepy.wait(duration);
+    awake.wait(duration);
+  }
+  void check() {
+    assertSameFrame(awake.toy.frame(), sleepy);
+    assertLit(sleepy);
+  }
+  void playAtRandom(uint16_t presses) {
+    for (uint16_t i = 0; i < presses; i++) {
+      const uint8_t key = random.below(KEY_COUNT);
+      sleepy.tap(key);
+      awake.tap(key);
+      check();
+      const uint32_t pause = 2 * Toy::DEBOUNCE_MS + random.below(1500);
+      for (uint32_t elapsed = 0; elapsed < pause; elapsed += 5) {
+        wait(5);
+        check();
+      }
+    }
+  }
+};
+
+void test_every_shipped_mode_goes_on_as_without_sleep() {
+  static const uint32_t STEP_MS = 10;
+  for (uint8_t mode = 1; mode <= ModeList::COUNT; mode++) {
+    for (uint32_t seed = 1; seed <= 4; seed++) {
+      const uint32_t sleepTime = WAKING_TIMES[seed - 1] - WAIT_MS;
+      const bool isUpdatedLate = seed % 2 == 0;
+      Pair pair(mode, seed, 0u - seed * WAIT_MS / 2);
+      pair.playAtRandom(30);
+      const uint8_t lastKey = pair.random.below(KEY_COUNT);
+      pair.sleepy.press(lastKey);
+      pair.awake.press(lastKey);
+      for (uint32_t elapsed = STEP_MS; elapsed < WAIT_MS; elapsed += STEP_MS) {
+        pair.wait(STEP_MS);
+        pair.check();
+      }
+      pair.awake.wait(STEP_MS);
+      if (isUpdatedLate) {
+        pair.sleepy.wait(STEP_MS + sleepTime);
+      } else {
+        pair.sleepy.wait(STEP_MS);
+        pair.sleepy.wait(sleepTime);
+      }
+      assertSameFrame(pair.awake.toy.frame(), pair.sleepy);
+
+      pair.sleepy.press(otherKey(lastKey));
+      pair.check();
+      pair.sleepy.release(lastKey);
+      pair.sleepy.release(otherKey(lastKey));
+      pair.awake.release(lastKey);
+      for (uint32_t elapsed = 0; elapsed < 3000; elapsed += STEP_MS) {
+        pair.wait(STEP_MS);
+        pair.check();
+      }
+      pair.playAtRandom(30);
+    }
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_lights_fade_after_the_wait_and_then_the_toy_is_asleep);
@@ -340,5 +543,11 @@ int main() {
   RUN_TEST(test_contacts_that_bounce_while_the_toy_is_woken_press_nothing);
   RUN_TEST(test_press_that_is_put_off_while_others_are_held_does_not_count);
   RUN_TEST(test_waking_with_all_corners_does_not_open_the_menu);
+  RUN_TEST(test_time_stands_still_for_the_mode_from_the_fade_until_waking);
+  RUN_TEST(test_time_stands_still_from_when_the_fade_was_due);
+  RUN_TEST(test_time_stands_still_each_time_the_toy_sleeps);
+  RUN_TEST(test_menu_stands_still_and_goes_on_after_waking);
+  RUN_TEST(test_menu_closes_in_time_if_its_corners_are_released_during_sleep);
+  RUN_TEST(test_every_shipped_mode_goes_on_as_without_sleep);
   return UNITY_END();
 }
