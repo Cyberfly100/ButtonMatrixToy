@@ -43,6 +43,18 @@ _Avoid_: Twin, match
 Picking two Keys of different colors, one after the other. It does not end anything.
 _Avoid_: Mistake, Miss, error
 
+**Puzzle**:
+A starting grid that the player has to bring to a goal, in as few presses as possible. Lights Out and Flood each have their own kind.
+_Avoid_: Panel, level, board
+
+**Shortest Solution**:
+The fewest presses that solve a Puzzle from how it was first shown. It determines how hard the Puzzle is.
+_Avoid_: Optimal solution, par
+
+**Hint**:
+A Key the toy points out to a player who has stopped pressing, because pressing it leads to the goal of the Puzzle in the fewest presses.
+_Avoid_: Help, tip
+
 **Simulator**:
 The toy on a web page, playing the same Modes as the handheld one.
 _Avoid_: Emulator, web version, demo
@@ -110,19 +122,7 @@ A Mismatch the player could have prevented by remembering: the Partner of the fi
 ## Lights Out
 
 **Lights Out**:
-The Mode in which the player solves one Puzzle after another.
-
-**Puzzle**:
-A grid of lit and dark Keys that the player has to turn completely dark, where each press flips a Key and its direct neighbors.
-_Avoid_: Panel, level, board
-
-**Shortest Solution**:
-The fewest presses that solve a Puzzle from how it was first shown. It determines how hard the Puzzle is.
-_Avoid_: Optimal solution, par
-
-**Hint**:
-A Key the toy points out to a player who has stopped pressing, because pressing it leads to the dark grid in the fewest presses.
-_Avoid_: Help, tip
+The Mode in which the player turns one Puzzle of lit and dark Keys after another completely dark. Each press flips a Key and its direct neighbors.
 
 ## Ripples
 
@@ -174,3 +174,16 @@ _Avoid_: Trap, which belongs to Whack
 **False Start**:
 A press before the Signal. It gives the point to the other player.
 _Avoid_: Mistake, which ends a Run
+
+## Flood
+
+**Flood**:
+The Mode in which the player brings the whole grid of a Puzzle to a single color, by growing the Area.
+
+**Area**:
+The connected Keys of one color that belong to the player. It starts in a corner, changes color with each counted press, and takes in every Key of that color it touches.
+_Avoid_: Zone, territory, blob
+
+**Second Try**:
+The same Puzzle again, offered once after it was solved in more presses than its Shortest Solution.
+_Avoid_: Retry, restart
