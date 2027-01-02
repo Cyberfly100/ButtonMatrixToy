@@ -43,8 +43,13 @@ static Toy &toy() {
 // on.
 static void switchOffOnboardLight() {
   // Lives on, as it would let go of the pin otherwise.
-  static Adafruit_NeoPixel light(1, PIN_NEOPIXEL);
+  // Sends enough for two lights, as the library may cut the first bit too short
+  // to be seen, and the light only changes once it has all of its bits.
+  static Adafruit_NeoPixel light(2, PIN_NEOPIXEL);
   light.begin();
+  // The pin was floating until now. Being low for a while makes the light
+  // forget anything it took for the start of a color.
+  delay(1);
   light.show();  // dark, as no color was set
 }
 
