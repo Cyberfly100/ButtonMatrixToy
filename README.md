@@ -1,12 +1,12 @@
 # Button Matrix Toy
 
-Sixteen light-up buttons, ten small games, and no screen. You hold it in your hands, press things, and it lights up.
+Sixteen light-up buttons, eleven small games, and no screen. You hold it in your hands, press things, and it lights up.
 
 **[Play it in your browser](https://cyberfly100.github.io/ButtonMatrixToy/)**. The page runs the same C++ code as the real toy, compiled to WebAssembly. It works with a mouse, a keyboard or your fingers.
 
 | Menu | Snake | Pairs | Memory |
 |:---:|:---:|:---:|:---:|
-| ![The Menu, with ten colored keys for the games and four white ones for the brightness](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
+| ![The Menu, with eleven colored keys for the games and four white ones for the brightness](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
 
 ## What you can play
 
@@ -20,6 +20,7 @@ Sixteen light-up buttons, ten small games, and no screen. You hold it in your ha
 8. **Ripples**: Every press sends a ring of color across the grid, and the colors mix where rings meet. There is nothing to win here either.
 9. **Whack**: Press the green keys before they go dark, and leave the red ones alone. Two may slip away; the third ends the game, and so does a red one you press. Every fifth hit is a point, and it gets faster all the way to the last one, number 160.
 10. **Duel**: For two players, one on the left half of the keys and one on the right. Press one of yours when you are ready. Then wait in the dark until all keys turn green: whoever presses first gets a point. Other colors are only there to fool you, and if you press too early, the point goes to the other player. Five points win. If you both press at practically the same time, nobody gets one. In the browser, you need a keyboard or a touch screen for this.
+11. **Flood**: Turn the whole grid into one color. The keys that breathe are yours, starting from one corner. Press any key of a color next to them, and yours take on that color and swallow the keys of it that they touch. There is no way to lose, but use as few presses as possible and you get a rainbow. It starts with three colors and goes up to six.
 
 Simon, Spot, Memory and Whack show your score on the keys: one colored key per point. Above 16, all keys are lit, and the ones that keep changing color count the extra points.
 
