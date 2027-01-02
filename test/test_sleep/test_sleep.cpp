@@ -522,6 +522,60 @@ void test_every_shipped_mode_goes_on_as_without_sleep() {
   }
 }
 
+void test_choices_are_still_saved_during_sleep() {
+  SleepyToy t;
+  t.openMenu();
+  t.settle();
+  t.press(13);
+  t.press(1);
+  t.wait(WAIT_MS + FADE_MS);
+  assertAsleep(t);
+  Settings toSave;
+  TEST_ASSERT_TRUE(t.toy.takeSaveRequest(toSave));
+  TEST_ASSERT_EQUAL_UINT8(2, toSave.mode);
+  TEST_ASSERT_EQUAL_UINT8(2, toSave.brightness);
+  TEST_ASSERT_FALSE(t.toy.takeSaveRequest(toSave));
+}
+
+// Ends a Run by itself just before the toy goes to Sleep, so that its score
+// screen is only due after waking.
+class LateScore : public Mode {
+ public:
+  static const uint8_t SCORE = 7;
+
+  void start(ModeContext &context) override { startedAt_ = context.now; }
+  void update(ModeContext &context) override {
+    if (reported_ || context.now - startedAt_ < WAIT_MS - 1) return;
+    context.bestScore.report(SCORE, context.now, 1000);
+    reported_ = true;
+  }
+  void keyPressed(uint8_t, ModeContext &) override {}
+  uint8_t highestPossibleScore() const override { return SCORE; }
+
+ private:
+  uint32_t startedAt_ = 0;
+  bool reported_ = false;
+};
+
+void test_best_score_is_saved_once_asleep_if_its_screen_is_not_due_yet() {
+  LateScore mode;
+  Mode *modes[] = {&mode};
+  Toy toy(modes, 1, 0);
+  toy.start(0);
+  toy.turnOnSleep();
+  Settings toSave;
+  toy.update(WAIT_MS - 1);
+  toy.update(WAIT_MS + FADE_MS - 1);
+  TEST_ASSERT_FALSE(toy.takeSaveRequest(toSave));  // would interrupt the fade
+  toy.update(WAIT_MS + FADE_MS);
+  TEST_ASSERT_TRUE(toy.isAsleep());
+  TEST_ASSERT_TRUE(toy.takeSaveRequest(toSave));
+  TEST_ASSERT_EQUAL_UINT8(LateScore::SCORE, toSave.bestScores[0]);
+  toy.keyPressed(5, 2 * WAIT_MS);
+  toy.update(2 * WAIT_MS + 1000);
+  TEST_ASSERT_FALSE(toy.takeSaveRequest(toSave));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_lights_fade_after_the_wait_and_then_the_toy_is_asleep);
@@ -549,5 +603,7 @@ int main() {
   RUN_TEST(test_menu_stands_still_and_goes_on_after_waking);
   RUN_TEST(test_menu_closes_in_time_if_its_corners_are_released_during_sleep);
   RUN_TEST(test_every_shipped_mode_goes_on_as_without_sleep);
+  RUN_TEST(test_choices_are_still_saved_during_sleep);
+  RUN_TEST(test_best_score_is_saved_once_asleep_if_its_screen_is_not_due_yet);
   return UNITY_END();
 }

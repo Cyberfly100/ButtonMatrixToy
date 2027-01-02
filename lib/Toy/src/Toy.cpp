@@ -146,6 +146,8 @@ void Toy::update(uint32_t now) {
     updateModeOrMenu(sleep_.modeTime(now));
   } else {
     sleep_.updateFade(now);
+    // Even if its score screen is not due yet, as the battery may run out.
+    if (sleep_.isAsleep()) requestBestScoreSaveIfNew();
   }
 }
 
