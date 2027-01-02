@@ -54,6 +54,7 @@ The firmware expects the button board's interrupt line on pin 10.
 The browser version needs [Emscripten](https://emscripten.org/) in the version given in `simulator/EMSCRIPTEN_VERSION`. Add `?seed=123` to its address to get the same random numbers every time, which helps when chasing a bug.
 
 - `lib/Toy` holds the games and the menu. It knows nothing about the hardware: key presses and the time go in, colors come out.
+- `lib/SettingsCopy` is the format in which the toy saves the game, the brightness and the best scores.
 - `src` connects that to the board.
 - `simulator` connects it to a web page.
 
