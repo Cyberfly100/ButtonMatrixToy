@@ -1,22 +1,11 @@
 #include "Toy.h"
 
-#include "Brightness.h"
-#include "KeySet.h"
-#include "Rainbow.h"
-
 // Of each level. The eye sees much smaller differences than these suggest.
 static const float BRIGHTNESSES[Toy::BRIGHTNESS_LEVELS] = {0.1f, 0.25f, 0.5f,
                                                            1.0f};
 
-// The white of the Keys for the levels in the Menu, of 255. The current one
-// breathes, and outshines the others so that it stands out at any level.
-static const uint8_t LEVEL_WHITES[Toy::BRIGHTNESS_LEVELS] = {10, 20, 35, 60};
-static const uint8_t CURRENT_LEVEL_WHITE = 120;
-static const uint32_t CURRENT_LEVEL_BREATH_MS = 1500;
-static const float CURRENT_LEVEL_BREATH_MINIMUM = 0.1f;
-
 Toy::Toy(Mode *const *modes, uint8_t modeCount, uint32_t seed)
-    : modes_(modes), modeCount_(modeCount), random_(seed) {}
+    : modes_(modes), modeCount_(modeCount), menu_(modeCount), random_(seed) {}
 
 void Toy::start(uint32_t now, const Settings &saved) {
   const bool modeExists = saved.mode != NO_MODE && saved.mode <= modeCount_;
@@ -42,6 +31,7 @@ void Toy::start(uint32_t now, const Settings &saved) {
   down_ = 0;
   settling_ = 0;
   ignoresPresses_ = false;
+  menu_ = Menu(modeCount_);
   sleep_.start(now);
   startCurrentMode(sleep_.modeTime(now));
 }
@@ -90,7 +80,7 @@ void Toy::acceptChange(uint8_t key, uint32_t now) {
   const bool isPress = down_ & keyBit(key);
   if (isPress) sleep_.keyPressed(now);
   const uint32_t modeTime = sleep_.modeTime(now);
-  closeMenuIfTimedOut(modeTime);
+  heedMenu(menu_.update(modeTime), modeTime);
   if (isPress) {
     handlePress(key, modeTime);
   } else {
@@ -113,25 +103,16 @@ void Toy::heedPressesIfAllReleased() {
 
 void Toy::handlePress(uint8_t key, uint32_t modeTime) {
   if (ignoresPresses_) return;
-  const bool allCornersDown = (down_ & ALL_CORNERS) == ALL_CORNERS;
-  if (menu_ == Menu::AWAITING_RELEASE) return;
-  if (menu_ == Menu::OPEN) {
-    // A corner may be the start of a cancel, so it only chooses at release.
-    if (!isCorner(key)) {
-      choose(key, modeTime);
-    } else if (allCornersDown) {
-      startCurrentMode(modeTime);
-    }
-    return;
+  if (!menu_.isOpen()) {
+    // If no update came in time, the Picture still has to be saved without this
+    // press, but with what holding Keys did to it before.
+    if (pictureChange_.isPending()) updateModeOrMenu(modeTime);
+    toldOf_ |= keyBit(key);
+    ModeContext context = contextAt(modeTime);
+    modes_[currentIndex_]->keyPressed(key, context);
   }
-
-  // If no update came in time, the Picture still has to be saved without this
-  // press, but with what holding Keys did to it before.
-  if (pictureChange_.isPending()) updateModeOrMenu(modeTime);
-  toldOf_ |= keyBit(key);
-  ModeContext context = contextAt(modeTime);
-  modes_[currentIndex_]->keyPressed(key, context);
-  if (isCorner(key) && allCornersDown) openMenu(modeTime);
+  // Only now, as the Mode is also told of the press that opens the Menu.
+  heedMenu(menu_.keyPressed(key, down_, modeTime), modeTime);
 }
 
 void Toy::handleRelease(uint8_t key, uint32_t modeTime) {
@@ -141,13 +122,7 @@ void Toy::handleRelease(uint8_t key, uint32_t modeTime) {
     modes_[currentIndex_]->keyReleased(key, context);
     return;
   }
-  if (!isCorner(key)) return;
-  if (menu_ == Menu::OPEN) {
-    if (!ignoresPresses_) choose(key, modeTime);
-  } else if (menu_ == Menu::AWAITING_RELEASE && !(down_ & ALL_CORNERS)) {
-    menu_ = Menu::OPEN;
-    menuWaitingSince_ = modeTime;
-  }
+  heedMenu(menu_.keyReleased(key, down_, modeTime), modeTime);
 }
 
 void Toy::update(uint32_t now) {
@@ -166,8 +141,8 @@ void Toy::update(uint32_t now) {
 }
 
 void Toy::updateModeOrMenu(uint32_t modeTime) {
-  closeMenuIfTimedOut(modeTime);
-  if (menu_ != Menu::CLOSED) {
+  heedMenu(menu_.update(modeTime), modeTime);
+  if (menu_.isOpen()) {
     drawMenu(modeTime);
     return;
   }
@@ -221,7 +196,6 @@ ModeContext Toy::contextAt(uint32_t modeTime) {
 }
 
 void Toy::startCurrentMode(uint32_t modeTime) {
-  menu_ = Menu::CLOSED;
   toldOf_ = 0;
   // Not while the Menu is open, as the player may try several levels, and
   // saving takes time and wears the memory.
@@ -232,51 +206,34 @@ void Toy::startCurrentMode(uint32_t modeTime) {
   modes_[currentIndex_]->start(context);
 }
 
-void Toy::openMenu(uint32_t modeTime) {
-  ModeContext context = contextAt(modeTime);
-  modes_[currentIndex_]->menuOpening(context);
-  // Only now, as that took back the presses for the Menu.
-  requestPictureSaveIfChanged();
-  requestBestScoreSaveIfNew();  // as the Mode will not go on
-  menu_ = Menu::AWAITING_RELEASE;
-  toldOf_ = 0;
-  menuShownSince_ = modeTime;
-  drawMenu(modeTime);
-}
-
 void Toy::drawMenu(uint32_t modeTime) {
-  frame_.clear();
-  // Spread over the whole rainbow, so that few Modes get very different colors.
-  for (uint8_t i = 0; i < modeCount_; i++) {
-    frame_.keys[i] = rainbow(i * 255 / modeCount_);
-  }
-  for (uint8_t i = 0; i < BRIGHTNESS_LEVELS; i++) {
-    const uint8_t white = LEVEL_WHITES[i];
-    frame_.keys[MODE_LIMIT + i] = {white, white, white};
-  }
-  const float level =
-      breath(modeTime - menuShownSince_, CURRENT_LEVEL_BREATH_MS,
-             CURRENT_LEVEL_BREATH_MINIMUM);
-  const Color current = {CURRENT_LEVEL_WHITE, CURRENT_LEVEL_WHITE,
-                         CURRENT_LEVEL_WHITE};
-  frame_.keys[MODE_LIMIT + brightness_ - 1] = scaled(current, level);
+  menu_.draw(frame_, brightness_, modeTime);
 }
 
-void Toy::choose(uint8_t key, uint32_t modeTime) {
-  if (key >= MODE_LIMIT) {
-    brightness_ = key - MODE_LIMIT + 1;
-    menuShownSince_ = modeTime;  // so that the new level is bright at once
-    menuWaitingSince_ = modeTime;
-    drawMenu(modeTime);
-    return;
-  }
-  if (key >= modeCount_) return;
-  currentIndex_ = key;
-  startCurrentMode(modeTime);
-}
-
-void Toy::closeMenuIfTimedOut(uint32_t modeTime) {
-  if (menu_ == Menu::OPEN && modeTime - menuWaitingSince_ >= MENU_TIMEOUT_MS) {
-    startCurrentMode(modeTime);
+void Toy::heedMenu(const Menu::Outcome &outcome, uint32_t modeTime) {
+  switch (outcome.kind) {
+    case Menu::Outcome::NOTHING:
+      break;
+    case Menu::Outcome::OPENED: {
+      ModeContext context = contextAt(modeTime);
+      modes_[currentIndex_]->menuOpening(context);
+      // Only now, as that took back the presses for the Menu.
+      requestPictureSaveIfChanged();
+      requestBestScoreSaveIfNew();  // as the Mode will not go on
+      toldOf_ = 0;
+      drawMenu(modeTime);
+      break;
+    }
+    case Menu::Outcome::MODE_CHOSEN:
+      currentIndex_ = outcome.number - 1;
+      startCurrentMode(modeTime);
+      break;
+    case Menu::Outcome::CLOSED:
+      startCurrentMode(modeTime);
+      break;
+    case Menu::Outcome::LEVEL_CHOSEN:
+      brightness_ = outcome.number;
+      drawMenu(modeTime);
+      break;
   }
 }

@@ -4,6 +4,7 @@
 
 #include "Frame.h"
 #include "KeySet.h"
+#include "Menu.h"
 #include "Mode.h"
 #include "Picture.h"
 #include "PictureChange.h"
@@ -27,9 +28,8 @@ struct Settings {
 // go in, the colors of the Keys and the Brightness come out.
 class Toy {
  public:
-  // How long the Menu waits once its opening corners are released, and
-  // again after each choice of a Brightness.
-  static const uint32_t MENU_TIMEOUT_MS = 10000;
+  // How long the Menu waits for a choice before it closes.
+  static const uint32_t MENU_TIMEOUT_MS = Menu::TIMEOUT_MS;
 
   // How long a Key's contact may bounce after it was pressed or released.
   static const uint32_t DEBOUNCE_MS = 30;
@@ -41,13 +41,12 @@ class Toy {
   // Stands for the absence of a Mode number, as those start at 1.
   static const uint8_t NO_MODE = 0;
 
-  // The levels of Brightness, numbered from 1. The bottom row of the Menu has
-  // one Key for each, from left to right.
-  static const uint8_t BRIGHTNESS_LEVELS = 4;
+  // The levels of Brightness, numbered from 1.
+  static const uint8_t BRIGHTNESS_LEVELS = Menu::LEVELS;
   // Stands for the absence of a level, and means full Brightness.
   static const uint8_t NO_BRIGHTNESS = 0;
-  // The other Keys of the Menu are for Modes.
-  static const uint8_t MODE_LIMIT = KEY_COUNT - BRIGHTNESS_LEVELS;
+  // How many Modes the Menu has room for.
+  static const uint8_t MODE_LIMIT = Menu::MODE_LIMIT;
   static_assert(MODE_LIMIT == Settings::BEST_SCORES,
                 "Each Mode needs a place for its Best Score");
 
@@ -96,12 +95,6 @@ class Toy {
   bool takeSaveRequest(Settings &toSave);
 
  private:
-  enum class Menu {
-    CLOSED,
-    AWAITING_RELEASE,  // shown, but the corners that opened it are still down
-    OPEN,
-  };
-
   // There are two times. `now` is what the Toy is given. Keys settle by it, and
   // it determines when the toy goes to Sleep. `modeTime` is for the Mode and
   // the Menu, and stands still from the start of the fade until a Key wakes the
@@ -125,17 +118,15 @@ class Toy {
   // What the current Mode is given at this time.
   ModeContext contextAt(uint32_t modeTime);
   void startCurrentMode(uint32_t modeTime);
-  void openMenu(uint32_t modeTime);
   void drawMenu(uint32_t modeTime);
-  // Starts the Mode or sets the Brightness of a Key in the Menu, if it has one.
-  void choose(uint8_t key, uint32_t modeTime);
+  // Does what came of a Key event or of the time in the Menu.
+  void heedMenu(const Menu::Outcome &outcome, uint32_t modeTime);
   void requestSaveIfChanged();
   void requestBestScoreSaveIfNew();
   // Deals with the latest change, however long ago it was.
   void requestPictureSaveIfChanged();
   // Every save goes through this, so that none brings back an old Picture.
   void requestSave();
-  void closeMenuIfTimedOut(uint32_t modeTime);
 
   Mode *const *modes_;
   uint8_t modeCount_;
@@ -157,14 +148,10 @@ class Toy {
   // From the start of the fade until all Keys are released after waking.
   bool ignoresPresses_ = false;
 
-  // Down since a press the Mode was told of. None while the Menu is shown.
+  // Down since a press the Mode was told of. None while the Menu is open.
   KeySet toldOf_ = 0;
 
-  Menu menu_ = Menu::CLOSED;
-  // Both of these in `modeTime`.
-  uint32_t menuShownSince_ = 0;
-  // When the opening corners were released or a Brightness was last chosen.
-  uint32_t menuWaitingSince_ = 0;
+  Menu menu_;  // in `modeTime`
   Frame frame_ = {};
   RandomSource random_;
 };
