@@ -94,9 +94,23 @@ void test_menu_timeout_requests_no_save() {
   assertNoSaveRequested(t);
 }
 
-// The ways out of the Brightness screen: the corners, and the time.
-static void leaveBrightness(bool byCorners, SavingToy &t) {
-  if (byCorners) {
+// The ways from the Brightness screen to the Mode: by the corners or the time,
+// straight or through the Menu.
+struct WayOut {
+  bool throughMenu;
+  bool byCorners;
+};
+static const WayOut WAYS_OUT[] = {
+    {false, true}, {false, false}, {true, true}, {true, false}};
+
+static void leaveBrightness(const WayOut &way, SavingToy &t) {
+  if (way.throughMenu) {
+    t.returnToMenu();
+    TEST_ASSERT_TRUE(t.showsMenu());
+    t.wait(500);
+    assertNoSaveRequested(t);
+  }
+  if (way.byCorners) {
     t.settle();  // in case a corner has just been tapped
     t.pressCorners();
   } else {
@@ -106,7 +120,7 @@ static void leaveBrightness(bool byCorners, SavingToy &t) {
 }
 
 void test_brightness_is_saved_once_when_the_menu_closes() {
-  for (bool byCorners : {true, false}) {
+  for (const WayOut &way : WAYS_OUT) {
     for (uint8_t level = 1; level <= 3; level++) {
       SavingToy t(3);
       t.openMenu();
@@ -117,7 +131,7 @@ void test_brightness_is_saved_once_when_the_menu_closes() {
         t.wait(500);
         assertNoSaveRequested(t);
       }
-      leaveBrightness(byCorners, t);
+      leaveBrightness(way, t);
       assertOneSaveRequested(3, t, level);
       t.settle();
       t.releaseCorners();
@@ -130,27 +144,54 @@ void test_brightness_is_saved_once_when_the_menu_closes() {
 }
 
 void test_returning_to_the_saved_brightness_requests_no_save() {
-  for (bool byCorners : {true, false}) {
+  for (const WayOut &way : WAYS_OUT) {
     for (uint8_t level = 1; level <= 4; level++) {
       SavingToy t(3, level);
       t.openMenu();
       t.chooseBrightness(level % 4 + 1);
       t.chooseBrightness(level);
-      leaveBrightness(byCorners, t);
+      leaveBrightness(way, t);
       assertNoSaveRequested(t);
     }
   }
 }
 
 void test_leaving_the_brightness_screen_without_a_choice_requests_no_save() {
-  for (bool byCorners : {true, false}) {
+  for (const WayOut &way : WAYS_OUT) {
     SavingToy t(3, 2);
     t.openMenu();
     t.openBrightness();
     t.wait(500);
-    leaveBrightness(byCorners, t);
+    leaveBrightness(way, t);
     assertNoSaveRequested(t);
   }
+}
+
+void test_brightness_is_saved_once_after_going_back_and_forth() {
+  SavingToy t(3, 2);
+  t.openMenu();
+  for (uint8_t level : {1, 4, 3}) {
+    t.chooseBrightness(level);
+    t.returnToMenu();
+    t.wait(500);
+    assertNoSaveRequested(t);
+  }
+  t.choose(2);  // both as one
+  assertOneSaveRequested(2, t, 3);
+
+  t.openMenu();
+  t.chooseBrightness(1);
+  t.returnToMenu();
+  t.choose(2);  // only the level is another one
+  assertOneSaveRequested(2, t, 1);
+
+  t.openMenu();
+  t.chooseBrightness(4);
+  t.returnToMenu();
+  t.chooseBrightness(1);
+  t.returnToMenu();
+  t.choose(2);
+  assertNoSaveRequested(t);
 }
 
 // Finishes a Run with each press, always with the same score.
@@ -207,6 +248,7 @@ int main() {
   RUN_TEST(test_returning_to_the_saved_brightness_requests_no_save);
   RUN_TEST(
       test_leaving_the_brightness_screen_without_a_choice_requests_no_save);
+  RUN_TEST(test_brightness_is_saved_once_after_going_back_and_forth);
   RUN_TEST(test_modes_beyond_the_best_scores_change_nothing_that_is_saved);
   return UNITY_END();
 }

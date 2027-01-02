@@ -116,17 +116,10 @@ struct HandheldToy {
   static uint8_t levelKey(uint8_t level) {
     return KEY_COUNT - Toy::BRIGHTNESS_LEVELS + level - 1;
   }
-  // Chooses a Mode in the open Menu. It starts at the current time. If the
-  // Brightness screen is open, this goes through its Mode to the Menu first.
+  // Chooses a Mode in the open Menu or from the Brightness screen. It starts at
+  // the current time.
   void choose(uint8_t mode) {
-    if (!showsMenu()) {
-      settle();
-      settle();
-      pressCorners();
-      settle();
-      releaseCorners();
-      openMenu();
-    }
+    if (!showsMenu()) returnToMenu();
     tapInMenu(menuKey(mode));
   }
   // Opens the Brightness screen from the Menu.
@@ -137,22 +130,37 @@ struct HandheldToy {
     if (showsMenu()) openBrightness();
     tapInMenu(levelKey(level));
   }
+  // Leads from the Brightness screen back to the Menu.
+  void returnToMenu() { tapInMenu(5); }
   // Opens the Menu and chooses a Mode.
   void switchTo(uint8_t mode) {
     openMenu();
     choose(mode);
   }
-  // Whether the Keys of the Modes and the one for the Brightness are lit, and
-  // no others.
+  // Whether the Keys of the Modes are lit in colors and the one for the
+  // Brightness in white, and no others.
   bool showsMenu() const {
-    for (uint8_t key = 0; key < KEY_COUNT; key++) {
-      if ((toy.frame().keys[key] != OFF) !=
-          (key < modeCount || key >= Toy::MODE_LIMIT)) return false;
+    for (uint8_t i = 0; i < KEY_COUNT; i++) {
+      if (isWhite(i) != (i == brightnessKey())) return false;
+      if ((key(i) != OFF) != (i < modeCount || i == brightnessKey())) {
+        return false;
+      }
+    }
+    return true;
+  }
+  // Whether the Keys of the levels are lit in white and all others in colors.
+  bool showsBrightness() const {
+    for (uint8_t i = 0; i < KEY_COUNT; i++) {
+      if (key(i) == OFF || isWhite(i) != (i >= levelKey(1))) return false;
     }
     return true;
   }
 
  private:
+  bool isWhite(uint8_t index) const {
+    const Color color = key(index);
+    return color != OFF && color.r == color.g && color.r == color.b;
+  }
   void tapInMenu(uint8_t key) {
     settle();  // in case it is a corner that has just opened the Menu
     press(key);

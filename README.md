@@ -6,7 +6,7 @@ Sixteen light-up buttons, twelve small games, and no screen. You hold it in your
 
 | Menu | Snake | Pairs | Memory |
 |:---:|:---:|:---:|:---:|
-| ![The Menu, with twelve colored keys for the games](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
+| ![The Menu, with twelve colored keys for the games and a white one in the bottom right corner for the brightness](docs/images/menu.png) | ![Snake, with a red head and a green body](docs/images/snake.png) | ![Pairs, with three of the eight colors already cleared](docs/images/pairs.png) | ![Memory, with two different colors uncovered](docs/images/memory.png) |
 
 ## What you can play
 
@@ -31,7 +31,7 @@ The key that blinks there is your best score in that game: in its own color up t
 
 Hold all four corners, then let go. The colored keys at the top are the games, in the order above. Press the corners again to go back without choosing, or wait ten seconds.
 
-The white key in the bottom right corner is for the brightness. It leads to four white keys at the bottom, from dim on the left to bright on the right, and the one that breathes is the current level. Try as many as you like: each one applies at once. Then press the corners to go back to your game, or wait ten seconds. The level stays either way.
+The white key in the bottom right corner is for the brightness. It leads to four white keys at the bottom, from dim on the left to bright on the right, and the one that breathes is the current level. Try as many as you like: each one applies at once. The rainbow above them shows how bright your games will be. Press any key of it to go back to the menu and choose a game. To go straight back to the one you were playing, press the corners or wait ten seconds. The level stays either way.
 
 The toy remembers your game, the brightness, your best scores and your picture when you switch it off. The browser version keeps its own. In the browser there is also a Menu button, because a mouse can't hold four corners at once.
 

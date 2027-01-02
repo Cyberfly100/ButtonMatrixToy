@@ -75,12 +75,12 @@ test('the last Key of the Menu leads to the Brightness, which applies at once an
   simulator.keyPressed(15, now);
   now += SETTLING_MS;
   simulator.keyReleased(15, now);
-  assert.deepEqual(litKeys(), [12, 13, 14, 15]);
+  assert.equal(litKeys().length, 16);  // the levels below a rainbow
   assert.equal(simulator.brightness(), 1);
   now += 5000;
   simulator.keyPressed(13, now);
   simulator.update(now + 9999);
-  assert.deepEqual(litKeys(), [12, 13, 14, 15]);
+  assert.equal(litKeys().length, 16);
   assert.equal(simulator.brightness(), 0.25);
   assert.equal(simulator.takeSaveRequest(), undefined);
   simulator.update(now + 10000);  // nothing was pressed for so long
@@ -91,6 +91,32 @@ test('the last Key of the Menu leads to the Brightness, which applies at once an
       picture: EMPTY_PICTURE,
     });
   assert.equal(simulator.takeSaveRequest(), undefined);
+});
+
+test('the rainbow above the levels stands still and leads back to the Menu', () => {
+  simulator.start(SEED, NOTHING_SAVED, 1000);
+  let now = openMenu(1000);
+  const menu = [...simulator.frame()];
+  simulator.keyPressed(15, now);
+  now += SETTLING_MS;
+  simulator.keyReleased(15, now);
+  const rainbow = () => [...simulator.frame().subarray(0, 3 * 12)];
+  const shown = rainbow();
+  simulator.keyPressed(13, now + 100);
+  simulator.keyReleased(13, now + 200);
+  simulator.update(now + 900);
+  assert.deepEqual(rainbow(), shown);
+  simulator.keyPressed(6, now + 1000);
+  assert.deepEqual([...simulator.frame()], menu);
+  simulator.keyReleased(6, now + 1100);
+  assert.deepEqual([...simulator.frame()], menu);
+  assert.equal(simulator.takeSaveRequest(), undefined);
+  simulator.keyPressed(1, now + 1200);  // Snake
+  assert.deepEqual(simulator.takeSaveRequest(),
+    {
+      mode: 2, brightness: 2, bestScores: NO_BEST_SCORES,
+      picture: EMPTY_PICTURE,
+    });
 });
 
 test('starts in the saved Mode and at the saved Brightness', () => {

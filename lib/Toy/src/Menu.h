@@ -56,7 +56,7 @@ class Menu {
     CLOSED,
     AWAITING_RELEASE,  // shown, but the corners that opened it are still down
     CHOOSING,          // a Mode or the Brightness screen
-    CHOOSING_LEVEL,    // on the Brightness screen
+    CHOOSING_LEVEL,    // on the Brightness screen, or the way back
   };
 
   bool takesChoices() const {

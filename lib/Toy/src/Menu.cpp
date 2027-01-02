@@ -25,9 +25,18 @@ static Color white(uint8_t brightness) {
   return {brightness, brightness, brightness};
 }
 
+// The other Keys of that screen go once around the rainbow: from red at the top
+// left over green and blue, which start the other rows, back towards red. Each
+// gives as much light as the color of a Mode.
+static Color previewColor(uint8_t key) {
+  static const uint8_t RED = 85;
+  const uint8_t steps = key * RAINBOW_COLORS / FIRST_LEVEL_KEY;
+  return rainbow((RED + RAINBOW_COLORS - steps) % RAINBOW_COLORS);
+}
+
 Menu::Outcome Menu::meaningOf(uint8_t key) const {
   if (state_ == State::CHOOSING_LEVEL) {
-    if (key < FIRST_LEVEL_KEY) return NOTHING;
+    if (key < FIRST_LEVEL_KEY) return {Outcome::SCREEN_CHANGED, 0};
     return {Outcome::LEVEL_CHOSEN,
             static_cast<uint8_t>(key - FIRST_LEVEL_KEY + 1)};
   }
@@ -80,7 +89,8 @@ Menu::Outcome Menu::choose(uint8_t key, uint32_t now) {
     return chosen;
   }
   if (chosen.kind == Outcome::SCREEN_CHANGED) {
-    state_ = State::CHOOSING_LEVEL;
+    state_ = state_ == State::CHOOSING ? State::CHOOSING_LEVEL
+                                       : State::CHOOSING;
     choosingCorners_ = 0;  // they were pressed for the other screen
   }
   breathingSince_ = now;  // so that the current level is bright at once
@@ -102,7 +112,9 @@ void Menu::draw(Frame &frame, uint8_t currentLevel, uint32_t now) const {
       // colors.
       frame.keys[key] = rainbow((meaning.number - 1) * 255 / modeCount_);
     } else if (meaning.kind == Outcome::SCREEN_CHANGED) {
-      frame.keys[key] = white(BRIGHTNESS_KEY_WHITE);
+      frame.keys[key] = state_ == State::CHOOSING_LEVEL
+                            ? previewColor(key)
+                            : white(BRIGHTNESS_KEY_WHITE);
     } else if (meaning.kind == Outcome::LEVEL_CHOSEN) {
       frame.keys[key] =
           meaning.number == currentLevel
