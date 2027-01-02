@@ -50,17 +50,35 @@ static val frame() {
 
 static float brightness() { return powered->toy.brightness(); }
 
-// The Best Scores are an array in JavaScript. Missing ones are 0.
+// The Best Scores and the Picture are arrays in JavaScript.
+template <size_t COUNT>
+static val arrayOf(const uint8_t (&bytes)[COUNT]) {
+  return val::array(bytes, bytes + COUNT);
+}
+
+// Missing ones are 0.
+template <size_t COUNT>
+static void setBytes(uint8_t (&bytes)[COUNT], const val &values) {
+  const unsigned given = values["length"].as<unsigned>();
+  for (unsigned i = 0; i < COUNT; i++) {
+    bytes[i] = i < given ? values[i].as<uint8_t>() : 0;
+  }
+}
+
 static val bestScoresOf(const Settings &settings) {
-  return val::array(settings.bestScores,
-                    settings.bestScores + Settings::BEST_SCORES);
+  return arrayOf(settings.bestScores);
 }
 
 static void setBestScores(Settings &settings, const val &scores) {
-  const unsigned count = scores["length"].as<unsigned>();
-  for (unsigned i = 0; i < Settings::BEST_SCORES; i++) {
-    settings.bestScores[i] = i < count ? scores[i].as<uint8_t>() : 0;
-  }
+  setBytes(settings.bestScores, scores);
+}
+
+static val pictureOf(const Settings &settings) {
+  return arrayOf(settings.picture.keys);
+}
+
+static void setPicture(Settings &settings, const val &colors) {
+  setBytes(settings.picture.keys, colors);
 }
 
 // Undefined in JavaScript if there is nothing to save.
@@ -83,7 +101,8 @@ EMSCRIPTEN_BINDINGS(simulator) {
   value_object<Settings>("Settings")
       .field("mode", &Settings::mode)
       .field("brightness", &Settings::brightness)
-      .field("bestScores", &bestScoresOf, &setBestScores);
+      .field("bestScores", &bestScoresOf, &setBestScores)
+      .field("picture", &pictureOf, &setPicture);
   register_optional<Settings>();
   function("start", &start);
   function("keyPressed", &keyPressed);

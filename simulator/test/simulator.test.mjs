@@ -8,10 +8,11 @@ import createSimulator from '../build/simulator.mjs';
 
 const SEED = 1;
 const NO_BEST_SCORES = Array(12).fill(0);
-const NOTHING_SAVED = { mode: 0, brightness: 0, bestScores: [] };
+const EMPTY_PICTURE = Array(16).fill(0);
+const NOTHING_SAVED = { mode: 0, brightness: 0, bestScores: [], picture: [] };
 
 function savedMode(mode, brightness = 4) {
-  return { mode, brightness, bestScores: [] };
+  return { mode, brightness, bestScores: [], picture: [] };
 }
 
 const simulator = await createSimulator();
@@ -60,7 +61,10 @@ test('choosing another Mode gives one save request', () => {
   assert.equal(simulator.takeSaveRequest(), undefined);
   simulator.keyPressed(1, now);
   assert.deepEqual(simulator.takeSaveRequest(),
-    { mode: 2, brightness: 4, bestScores: NO_BEST_SCORES });
+    {
+      mode: 2, brightness: 4, bestScores: NO_BEST_SCORES,
+      picture: EMPTY_PICTURE,
+    });
   simulator.update(now + 10);
   assert.equal(simulator.takeSaveRequest(), undefined);
 });
@@ -76,7 +80,10 @@ test('choosing another Brightness applies at once, and is saved once the Menu ha
   simulator.update(now + 10000);  // nothing was pressed for so long
   assert.deepEqual(litKeys(), []);
   assert.deepEqual(simulator.takeSaveRequest(),
-    { mode: 1, brightness: 2, bestScores: NO_BEST_SCORES });
+    {
+      mode: 1, brightness: 2, bestScores: NO_BEST_SCORES,
+      picture: EMPTY_PICTURE,
+    });
   assert.equal(simulator.takeSaveRequest(), undefined);
 });
 
@@ -218,9 +225,45 @@ test('Paint shows its colors, paints, and keeps the Picture meanwhile', () => {
   assert.deepEqual([colorOf(5), colorOf(6)], [red, orange]);
 });
 
+test('the Picture is saved after ten seconds, and shown after a restart', () => {
+  simulator.start(SEED, savedMode(12), 1000);
+  simulator.keyPressed(5, 2000);
+  simulator.keyReleased(5, 2100);
+  simulator.keyPressed(15, 3000);
+  simulator.keyReleased(15, 3100);
+  simulator.keyPressed(15, 4000);
+  simulator.keyReleased(15, 4100);
+  simulator.update(4000 + 9999);
+  assert.equal(simulator.takeSaveRequest(), undefined);
+  simulator.update(4000 + 10000);
+  const shown = [...simulator.frame()];
+  const saved = simulator.takeSaveRequest();
+  const picture = Array(16).fill(0);
+  picture[5] = 1;
+  picture[15] = 2;
+  assert.deepEqual(saved,
+    { mode: 12, brightness: 4, bestScores: NO_BEST_SCORES, picture });
+  assert.equal(simulator.takeSaveRequest(), undefined);
+
+  simulator.start(SEED, saved, 1000);
+  simulator.update(1000);
+  assert.deepEqual([...simulator.frame()], shown);
+});
+
+test('missing Keys of the Picture and colors that do not exist are dark', () => {
+  simulator.start(SEED,
+    { ...savedMode(12), picture: [0, 9, 255, 8, 1] }, 1000);
+  simulator.update(1000);
+  assert.deepEqual(litKeys(), [3, 4]);
+});
+
 test('a new Best Score is saved with the others, and then blinks', () => {
   simulator.start(
-    SEED, { mode: 4, brightness: 4, bestScores: [0, 0, 7, 0, 0, 16] }, 1000);
+    SEED,
+    {
+      mode: 4, brightness: 4, bestScores: [0, 0, 7, 0, 0, 16], picture: [3],
+    },
+    1000);
   const colorOf = (key) =>
     [...simulator.frame().subarray(3 * key, 3 * key + 3)].join();
   // Presses a Key of Spot that shows the Target, or one that does not. Starts
@@ -243,6 +286,7 @@ test('a new Best Score is saved with the others, and then blinks', () => {
       mode: 4,
       brightness: 4,
       bestScores: [0, 0, 7, 1, 0, 16, 0, 0, 0, 0, 0, 0],
+      picture: [3, ...Array(15).fill(0)],
     });
   assert.equal(simulator.takeSaveRequest(), undefined);
   simulator.update(8000 + 2000);  // after the count-up
