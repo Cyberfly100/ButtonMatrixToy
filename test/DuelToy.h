@@ -8,7 +8,7 @@
 static const uint32_t READY_MS = 1000;
 static const uint32_t SHORTEST_WAIT_MS = 2000;
 static const uint32_t SHORTEST_WAIT_WITH_FAKES_MS = 3000;
-static const uint32_t LONGEST_WAIT_MS = 6000;
+static const uint32_t LONGEST_WAIT_MS = 8000;
 static const uint8_t MOST_FAKES = 2;  // in one Bout
 // Of the Bouts, by their number of Fakes.
 static const double SHARES[MOST_FAKES + 1] = {0.5, 0.25, 0.25};

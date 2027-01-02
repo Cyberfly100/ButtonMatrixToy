@@ -591,7 +591,7 @@ void test_it_does_not_matter_how_often_the_toy_is_updated() {
       late.wait(0);  // as it does not draw when the press was a bounce
       assertSameFrame(t, late);
     };
-    for (uint32_t elapsed = 0; elapsed < 120000; elapsed++) {
+    for (uint32_t elapsed = 0; elapsed < 160000; elapsed++) {
       t.wait(1);
       late.now++;
       if (chance.below(updateGap) == 0) {

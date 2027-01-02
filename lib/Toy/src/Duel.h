@@ -14,7 +14,7 @@ class Duel : public Mode {
   // From the start of a Bout to the Signal.
   static const uint32_t SHORTEST_WAIT_MS = 2000;
   static const uint32_t SHORTEST_WAIT_WITH_FAKES_MS = 3000;
-  static const uint32_t LONGEST_WAIT_MS = 6000;
+  static const uint32_t LONGEST_WAIT_MS = 8000;
 
   // The shares of the Bouts with one and with two Fakes. The rest has none.
   static constexpr float ONE_FAKE_SHARE = 0.25f;
