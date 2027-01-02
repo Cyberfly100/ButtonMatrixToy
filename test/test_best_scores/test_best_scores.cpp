@@ -4,13 +4,14 @@
 #include "../RunChecks.h"
 #include "../SimonToy.h"
 #include "../SpotToy.h"
+#include "../WhackToy.h"
 
 void setUp() {}
 void tearDown() {}
 
 // How each Mode that keeps a score is played in these tests. `endRun` plays
-// from the start of a Run up to the press that makes its score final, which is
-// right now, and returns how long it takes until the score screen is due.
+// from the start of a Run up to the moment its score is final, which is right
+// now, and returns how long it takes until the score screen is due.
 struct SimonPlayer {
   typedef SimonToy ToyType;
   static const uint8_t MODE = 3;
@@ -62,11 +63,27 @@ struct MemoryPlayer {
   }
 };
 
+struct WhackPlayer {
+  typedef WhackToy ToyType;
+  static const uint8_t MODE = 9;
+  static const uint8_t HIGHEST = 32;
+  static uint32_t endRun(WhackToy &t, uint8_t score) {
+    if (score == HIGHEST) {
+      playToTheEnd(t);
+      return CELEBRATION_MS;
+    }
+    playTo(t, score);
+    letEscape(t);
+    return MISTAKE_DISPLAY_MS;
+  }
+};
+
 // Runs a test in every Mode that keeps a score.
 #define RUN_IN_EVERY_MODE(test) \
   RUN_TEST(test<SimonPlayer>);  \
   RUN_TEST(test<SpotPlayer>);   \
-  RUN_TEST(test<MemoryPlayer>)
+  RUN_TEST(test<MemoryPlayer>); \
+  RUN_TEST(test<WhackPlayer>)
 
 // Powered on with this Best Score. The clock wraps around during most Runs.
 template <typename Player>
@@ -331,6 +348,7 @@ static void playUnfinishedRun(SimonToy &t) {
 static void playUnfinishedRun(SpotToy &t) {
   for (uint8_t i = 0; i < 3; i++) find(t, watch(t));
 }
+static void playUnfinishedRun(WhackToy &t) { playTo(t, 3); }
 static void playUnfinishedRun(MemoryToy &t) {
   const Look look = firstPanel(1);
   t.tap(5);
