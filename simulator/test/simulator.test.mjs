@@ -49,7 +49,7 @@ function openMenu(now) {
 test('the four corners open the Menu, with a lit Key per Mode and per level', () => {
   simulator.start(SEED, NOTHING_SAVED, 1000);
   openMenu(1000);
-  assert.ok(simulator.modeCount() >= 8);
+  assert.ok(simulator.modeCount() >= 9);
   const modeKeys = [...Array(simulator.modeCount()).keys()];
   assert.deepEqual(litKeys(), [...modeKeys, 12, 13, 14, 15]);
 });
@@ -124,6 +124,24 @@ test('a press sends a Wave over the grid in Ripples, which then is dark again', 
   assert.deepEqual(litKeys(), []);
 });
 
+test('a Mole lights up in Whack, and a hit makes it flash and go dark', () => {
+  simulator.start(SEED, savedMode(9), 1000);
+  simulator.update(1999);
+  assert.deepEqual(litKeys(), []);
+  simulator.update(2000);
+  const [mole, ...others] = litKeys();
+  assert.deepEqual(others, []);
+  const colorOfMole = () =>
+    [...simulator.frame().subarray(3 * mole, 3 * mole + 3)];
+  assert.deepEqual(colorOfMole(), [0, 255, 0]);
+  simulator.keyPressed(mole, 2300);
+  simulator.update(2301);
+  assert.deepEqual(litKeys(), [mole]);
+  assert.ok(colorOfMole().every((channel) => channel > 100));
+  simulator.update(2300 + 150);
+  assert.deepEqual(litKeys(), []);
+});
+
 test('a new Best Score is saved with the others, and then blinks', () => {
   simulator.start(
     SEED, { mode: 4, brightness: 4, bestScores: [0, 0, 7, 0, 0, 16] }, 1000);
@@ -170,9 +188,9 @@ test('every Mode has a name', () => {
   for (let mode = 1; mode <= simulator.modeCount(); mode++) {
     names.push(simulator.modeName(mode));
   }
-  assert.deepEqual(names.slice(0, 8),
+  assert.deepEqual(names.slice(0, 9),
     ['Fade', 'Snake', 'Simon', 'Spot', 'Pairs', 'Memory', 'Lights Out',
-      'Ripples']);
+      'Ripples', 'Whack']);
   assert.ok(names.every((name) => name.length > 0));
 });
 
