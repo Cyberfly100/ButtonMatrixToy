@@ -73,6 +73,7 @@ void setup() {
   }
 
   toy().start(millis(), loadSettings());
+  toy().turnOnSleep();
   // The lights may still show something from before a reset.
   showFrame(true);
 }
