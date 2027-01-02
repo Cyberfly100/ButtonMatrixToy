@@ -281,6 +281,33 @@ void test_the_current_mode_stays_the_one_the_menu_was_opened_from() {
   TEST_ASSERT_EQUAL_UINT8(3, t.toy.currentMode());
 }
 
+// Knows when it last started.
+class StartTime : public Mode {
+ public:
+  uint32_t startedAt = 0;
+
+  void start(ModeContext &context) override { startedAt = context.now; }
+  void update(ModeContext &) override {}
+  void keyPressed(uint8_t, ModeContext &) override {}
+};
+
+void test_mode_starts_at_the_time_at_which_the_menu_closes() {
+  // By choosing a Mode, by cancelling and by the timeout.
+  for (uint8_t way = 0; way < 3; way++) {
+    StartTime mode;
+    HandheldToy t(1, 0, 1000);
+    t.modes[0] = &mode;
+    t.toy.start(t.now);
+    t.wait(500);
+    t.openMenu();
+    t.wait(5000);
+    if (way == 0) t.choose(1);
+    if (way == 1) t.pressCorners();
+    if (way == 2) t.wait(5000);
+    TEST_ASSERT_EQUAL_UINT32(t.now, mode.startedAt);
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_menu_opens_once_all_corners_are_down_together);
@@ -302,5 +329,6 @@ int main() {
   RUN_TEST(test_key_events_after_the_timeout_go_to_the_mode);
   RUN_TEST(test_timeout_survives_the_clock_wrapping_around);
   RUN_TEST(test_the_current_mode_stays_the_one_the_menu_was_opened_from);
+  RUN_TEST(test_mode_starts_at_the_time_at_which_the_menu_closes);
   return UNITY_END();
 }

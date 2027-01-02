@@ -584,7 +584,7 @@ static void checkMenuAndNewRun(WhackToy &t) {
   TEST_ASSERT_TRUE(t.showsMenu());
   t.wait(5000);
   TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(8);
+  t.choose(WHACK);
   checkRunNobodyPlays(t);
 }
 

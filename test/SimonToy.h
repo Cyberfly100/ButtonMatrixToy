@@ -6,6 +6,8 @@
 #include "RunChecks.h"
 #include "ShippedToy.h"
 
+static const uint8_t SIMON = 3;  // its number as a Mode
+
 typedef std::vector<uint8_t> Keys;
 
 // Powered on with Simon as the saved Mode. Unless given, its Best Score is the
@@ -13,7 +15,7 @@ typedef std::vector<uint8_t> Keys;
 struct SimonToy : ShippedToy {
   explicit SimonToy(uint32_t seed, uint32_t startTime = 0,
                     uint8_t bestScore = 32)
-      : ShippedToy(3, seed, startTime, bestScore) {}
+      : ShippedToy(SIMON, seed, startTime, bestScore) {}
 
   // Watches Playback until this many Keys have lit up and gone dark again, and
   // returns them. What is still lit from Recall is not counted.

@@ -423,7 +423,7 @@ static void checkMenuAndNewRun(MemoryToy &t) {
   TEST_ASSERT_TRUE(t.showsMenu());
   t.wait(50);
   TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(5);
+  t.choose(MEMORY);
   for (uint16_t i = 0; i < 2000; i++) {
     checkAllHidden(t);
     t.wait(1);
@@ -451,32 +451,6 @@ void test_corners_open_the_menu_in_every_phase_and_memory_starts_afresh() {
     t.wait(elapsed);
     checkMenuAndNewRun(t);
   }
-}
-
-void test_memory_starts_afresh_after_the_menu_is_cancelled() {
-  const FourColors k;
-  MemoryToy t(1);
-  for (uint8_t key : {k.a, k.b, k.a, k.b, k.c, k.c2, k.d}) {
-    t.tap(key);
-    t.wait(100);
-  }
-  t.openMenu();
-  t.settle();
-  t.pressCorners();
-  checkAllHidden(t);
-  t.wait(1000);
-  checkAllHidden(t);
-  t.releaseCorners();
-  playPerfectly(t, 0);
-  TEST_ASSERT_EQUAL_UINT8(16, shownScore(t));
-}
-
-void test_memory_can_be_chosen_from_another_mode() {
-  MemoryToy t(1);
-  t.openMenu();
-  t.tap(1);
-  t.wait(1000);
-  checkMenuAndNewRun(t);
 }
 
 int main() {
@@ -508,7 +482,5 @@ int main() {
   RUN_TEST(test_score_drops_to_0_and_no_further);
   RUN_TEST(test_late_updates_do_not_delay_the_score);
   RUN_TEST(test_corners_open_the_menu_in_every_phase_and_memory_starts_afresh);
-  RUN_TEST(test_memory_starts_afresh_after_the_menu_is_cancelled);
-  RUN_TEST(test_memory_can_be_chosen_from_another_mode);
   return UNITY_END();
 }

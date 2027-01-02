@@ -475,8 +475,7 @@ static void checkMenuAndNewRun(SpotToy &t) {
   TEST_ASSERT_TRUE(t.showsMenu());
   t.wait(50);
   TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(3);  // a corner, so it chooses once its release has settled
-  t.settle();
+  t.choose(SPOT);
   checkNewRun(t);
 }
 
@@ -516,15 +515,6 @@ void test_corners_open_the_menu_in_every_phase_and_spot_starts_afresh() {
   SpotToy waiting(1);
   playToScore(waiting, 3);
   checkMenuAndNewRun(waiting);
-}
-
-void test_spot_starts_afresh_after_the_menu_is_cancelled() {
-  SpotToy t(1);
-  playTo(t, 5);
-  t.openMenu();
-  t.settle();
-  t.pressCorners();
-  checkNewRun(t);
 }
 
 // The reference values were calculated separately.
@@ -572,7 +562,6 @@ int main() {
   RUN_TEST(test_presses_during_the_celebration_are_ignored);
   RUN_TEST(test_late_updates_do_not_delay_the_choices);
   RUN_TEST(test_corners_open_the_menu_in_every_phase_and_spot_starts_afresh);
-  RUN_TEST(test_spot_starts_afresh_after_the_menu_is_cancelled);
   RUN_TEST(test_the_distance_used_by_these_tests_is_right);
   return UNITY_END();
 }

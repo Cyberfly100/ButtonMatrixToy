@@ -4,6 +4,8 @@
 #include "RunChecks.h"
 #include "ShippedToy.h"
 
+static const uint8_t DUEL = 10;  // its number as a Mode
+
 // What is likely to be tuned on the board, as the players are to experience it.
 static const uint32_t READY_MS = 1000;
 static const uint32_t SHORTEST_WAIT_MS = 2000;
@@ -48,7 +50,7 @@ inline bool isLeft(uint8_t key) { return key % 4 < 2; }
 // Powered on with Duel as the saved Mode.
 struct DuelToy : ShippedToy {
   explicit DuelToy(uint32_t seed, uint32_t startTime = 0)
-      : ShippedToy(10, seed, startTime) {
+      : ShippedToy(DUEL, seed, startTime) {
     wait(0);
   }
 

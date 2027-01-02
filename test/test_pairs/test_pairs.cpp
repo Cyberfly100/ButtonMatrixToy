@@ -9,10 +9,12 @@
 void setUp() {}
 void tearDown() {}
 
+static const uint8_t PAIRS = 5;  // its number as a Mode
+
 // Powered on with Pairs as the saved Mode.
 struct PairsToy : ShippedToy {
   explicit PairsToy(uint32_t seed, uint32_t startTime = 0)
-      : ShippedToy(5, seed, startTime) {}
+      : ShippedToy(PAIRS, seed, startTime) {}
 };
 
 void test_panel_appears_at_once_and_stays_visible() {
@@ -444,7 +446,7 @@ static void checkMenuAndNewPanel(PairsToy &t) {
   TEST_ASSERT_TRUE(t.showsMenu());
   t.wait(50);
   TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(4);
+  t.choose(PAIRS);
   checkEasiestPanel(t);
   t.wait(1000);
   checkEasiestPanel(t);  // nothing is selected, flashing or fading
@@ -483,30 +485,6 @@ void test_corners_open_the_menu_at_any_moment_and_pairs_starts_afresh() {
   }
 }
 
-void test_pairs_starts_afresh_after_the_menu_is_cancelled() {
-  PairsToy t(1);
-  playTo(t, 16);
-  TEST_ASSERT_TRUE(Look(t).closest() < 9);
-  t.tap(5);
-  t.openMenu();
-  t.settle();
-  t.pressCorners();
-  checkEasiestPanel(t);
-  t.wait(1000);
-  checkEasiestPanel(t);
-}
-
-void test_pairs_can_be_chosen_from_another_mode() {
-  PairsToy t(1);
-  t.openMenu();
-  t.tap(1);
-  t.wait(1000);
-  t.openMenu();
-  TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(4);
-  checkEasiestPanel(t);
-}
-
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_panel_appears_at_once_and_stays_visible);
@@ -529,7 +507,5 @@ int main() {
   RUN_TEST(test_press_counts_before_an_update_has_shown_the_next_panel);
   RUN_TEST(test_late_updates_do_not_delay_the_next_panel);
   RUN_TEST(test_corners_open_the_menu_at_any_moment_and_pairs_starts_afresh);
-  RUN_TEST(test_pairs_starts_afresh_after_the_menu_is_cancelled);
-  RUN_TEST(test_pairs_can_be_chosen_from_another_mode);
   return UNITY_END();
 }

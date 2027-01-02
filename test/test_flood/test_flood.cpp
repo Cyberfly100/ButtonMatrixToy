@@ -850,7 +850,7 @@ static void checkMenuAndFreshStart(FloodToy &t) {
   TEST_ASSERT_TRUE(t.showsMenu());
   t.wait(50);
   TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(FLOOD - 1);
+  t.choose(FLOOD);
   checkFreshStart(t);
 }
 
@@ -905,8 +905,7 @@ void test_first_puzzle_after_starting_afresh_gets_its_own_second_try() {
     t.playOn(8);
     t.pressAll(detour(t.read()));
     t.wait(SECOND_TRY_AFTER_MS);
-    t.openMenu();
-    t.tap(FLOOD - 1);
+    t.switchTo(FLOOD);
     const Grid grid = t.read();
     const std::vector<uint8_t> keys = detour(grid);
     if (keys.empty()) continue;
@@ -916,34 +915,6 @@ void test_first_puzzle_after_starting_afresh_gets_its_own_second_try() {
     detours++;
   }
   TEST_ASSERT_GREATER_THAN_UINT8(5, detours);
-}
-
-void test_flood_starts_afresh_after_the_menu_closes_without_a_choice() {
-  FloodToy cancelled(1);
-  cancelled.playOn(8);
-  cancelled.openMenu();
-  cancelled.settle();
-  cancelled.pressCorners();
-  cancelled.settle();
-  cancelled.releaseCorners();
-  checkFreshStart(cancelled);
-
-  FloodToy timedOut(1);
-  timedOut.playOn(8);
-  timedOut.openMenu();
-  timedOut.wait(Toy::MENU_TIMEOUT_MS);
-  checkFreshStart(timedOut);
-}
-
-void test_flood_can_be_chosen_from_another_mode() {
-  FloodToy t(1);
-  t.openMenu();
-  t.tap(1);
-  t.wait(1000);
-  t.openMenu();
-  TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(FLOOD - 1);
-  checkFreshStart(t);
 }
 
 int main() {
@@ -980,7 +951,5 @@ int main() {
   RUN_TEST(test_corners_open_the_menu_at_any_moment_and_flood_starts_afresh);
   RUN_TEST(test_flood_starts_afresh_without_a_second_try_pending);
   RUN_TEST(test_first_puzzle_after_starting_afresh_gets_its_own_second_try);
-  RUN_TEST(test_flood_starts_afresh_after_the_menu_closes_without_a_choice);
-  RUN_TEST(test_flood_can_be_chosen_from_another_mode);
   return UNITY_END();
 }

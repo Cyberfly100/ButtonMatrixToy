@@ -2,7 +2,7 @@
 
 #include <initializer_list>
 
-#include "../ShippedToy.h"
+#include "../PaintToy.h"
 
 void setUp() {}
 void tearDown() {}
@@ -349,7 +349,6 @@ void test_waking_with_all_corners_does_not_open_the_menu() {
   TEST_ASSERT_TRUE(t.showsMenu());
 }
 
-static const uint8_t PAINT = 12;  // its number as a Mode
 // The Picture stays lit for longer.
 static const uint32_t PAINT_WAIT_MS = 10 * 60 * 1000;
 
@@ -394,21 +393,14 @@ void test_late_update_shows_what_is_due_in_paint() {
   TEST_ASSERT_EQUAL_UINT8(5, painted.litKey());
 }
 
-// Chooses a Mode other than 1 and 4, whose Keys are corners.
-static void choose(uint8_t mode, HandheldToy &t) {
-  t.openMenu();
-  t.settle();
-  t.tap(mode - 1);
-}
-
 void test_changing_the_mode_applies_the_time_of_the_new_one() {
   SleepyShippedToy t(PAINT);
   t.wait(PAINT_WAIT_MS - 1000);  // longer than the other Mode would wait
-  choose(2, t);
+  t.switchTo(2);
   checkFadeStartsIn(WAIT_MS, t);
   t.tap(5);
   t.wait(WAIT_MS - 1000);
-  choose(PAINT, t);
+  t.switchTo(PAINT);
   checkFadeStartsIn(PAINT_WAIT_MS, t);
 }
 
@@ -416,9 +408,10 @@ void test_mode_chosen_by_releasing_a_corner_applies_its_time() {
   SleepyShippedToy t(PAINT);
   t.openMenu();
   t.settle();
-  t.press(3);
+  const uint8_t key = t.menuKey(4);
+  t.press(key);
   t.wait(1000);
-  t.release(3);
+  t.release(key);
   checkFadeStartsIn(WAIT_MS - 1000, t);  // from the press, as always
 }
 
@@ -521,6 +514,8 @@ static void assertSameFrame(const Frame &expected, const HandheldToy &t) {
 
 void test_menu_stands_still_and_goes_on_after_waking() {
   SleepyToy t;
+  const uint8_t modeKey = t.menuKey(2);
+  const uint8_t levelKey = t.levelKey(2);
   t.wait(500);  // so that the current level is not at its brightest
   t.pressCorners();
   t.wait(WAIT_MS);
@@ -528,19 +523,19 @@ void test_menu_stands_still_and_goes_on_after_waking() {
   TEST_ASSERT_TRUE(t.showsMenu());
   t.wait(FADE_MS + 400);
   assertSameFrame(before, t);
-  t.press(1);  // would choose Mode 2
+  t.press(modeKey);  // would choose its Mode
   t.wait(0);
   assertSameFrame(before, t);
   t.releaseCorners();
   t.settle();
-  t.press(13);  // would choose a level, but the other Key is still down
+  t.press(levelKey);  // which does nothing, as the other Key is still down
   t.settle();
   assertLit(t);
-  t.release(1);
-  t.release(13);
+  t.release(modeKey);
+  t.release(levelKey);
   t.settle();
   TEST_ASSERT_TRUE(t.showsMenu());
-  t.press(1);
+  t.press(modeKey);
   assertPlaying(2, 0, t);
 }
 
@@ -638,9 +633,8 @@ void test_every_shipped_mode_goes_on_as_without_sleep() {
 void test_choices_are_still_saved_during_sleep() {
   SleepyToy t;
   t.openMenu();
-  t.settle();
-  t.press(13);
-  t.press(1);
+  t.chooseBrightness(2);
+  t.choose(2);
   t.wait(WAIT_MS + FADE_MS);
   assertAsleep(t);
   Settings toSave;

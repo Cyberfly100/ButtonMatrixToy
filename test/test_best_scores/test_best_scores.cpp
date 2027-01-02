@@ -14,7 +14,7 @@ void tearDown() {}
 // now, and returns how long it takes until the score screen is due.
 struct SimonPlayer {
   typedef SimonToy ToyType;
-  static const uint8_t MODE = 3;
+  static const uint8_t MODE = SIMON;
   static const uint8_t HIGHEST = 32;
   static uint32_t endRun(SimonToy &t, uint8_t score) {
     if (score == HIGHEST) {
@@ -31,7 +31,7 @@ struct SimonPlayer {
 
 struct SpotPlayer {
   typedef SpotToy ToyType;
-  static const uint8_t MODE = 4;
+  static const uint8_t MODE = SPOT;
   static const uint8_t HIGHEST = 32;
   static uint32_t endRun(SpotToy &t, uint8_t score) {
     if (score == HIGHEST) {
@@ -46,7 +46,7 @@ struct SpotPlayer {
 // Only knows the first Panel of a toy with seed 1.
 struct MemoryPlayer {
   typedef MemoryToy ToyType;
-  static const uint8_t MODE = 6;
+  static const uint8_t MODE = MEMORY;
   static const uint8_t HIGHEST = 16;
   static uint32_t endRun(MemoryToy &t, uint8_t score) {
     const Look look = firstPanel(1);
@@ -65,7 +65,7 @@ struct MemoryPlayer {
 
 struct WhackPlayer {
   typedef WhackToy ToyType;
-  static const uint8_t MODE = 9;
+  static const uint8_t MODE = WHACK;
   static const uint8_t HIGHEST = 32;
   static uint32_t endRun(WhackToy &t, uint8_t score) {
     if (score == HIGHEST) {
@@ -277,10 +277,8 @@ void test_run_counts_if_the_menu_opens_before_the_score_screen() {
     TEST_ASSERT_EQUAL_UINT8(Player::MODE, saved.mode);
     assertOnlyBestScore(Player::MODE, score, saved);
     // Choosing something else later saves it along.
-    t.settle();
-    t.tap(13);
-    t.settle();
-    t.tap(1);
+    t.chooseBrightness(2);
+    t.choose(2);
     const Settings later = takeOnlySaveRequest(t);
     TEST_ASSERT_EQUAL_UINT8(2, later.mode);
     TEST_ASSERT_EQUAL_UINT8(2, later.brightness);
@@ -311,7 +309,7 @@ void test_run_counts_if_the_press_that_opens_the_menu_ends_it() {
     holdAllCornersBut(corner, simon);
     if (simon.watch(4)[0] != corner) {
       simon.press(corner);
-      checkMenuOpenedWithScore3(3, simon);
+      checkMenuOpenedWithScore3(SIMON, simon);
       checked++;
     }
 
@@ -320,7 +318,7 @@ void test_run_counts_if_the_press_that_opens_the_menu_ends_it() {
     holdAllCornersBut(corner, spot);
     if (watch(spot).key != corner) {
       spot.press(corner);
-      checkMenuOpenedWithScore3(4, spot);
+      checkMenuOpenedWithScore3(SPOT, spot);
       checked++;
     }
   }
@@ -350,8 +348,7 @@ void test_unfinished_run_does_not_count() {
   playUnfinishedRun(t);
   t.openMenu();
   assertNoSaveRequested(t);
-  t.settle();
-  t.tap(1);
+  t.choose(2);
   assertOnlyBestScore(Player::MODE, 0, takeOnlySaveRequest(t));
 }
 
@@ -370,11 +367,9 @@ void test_press_before_an_update_has_shown_the_score_screen_still_saves() {
 void test_each_mode_has_its_own_best_score() {
   SpotToy t(1, 0, 20);
   t.wait(SpotPlayer::endRun(t, 21));
-  assertOnlyBestScore(4, 21, takeOnlySaveRequest(t));
-  t.openMenu();
-  t.settle();
-  t.tap(5);  // Memory
-  assertOnlyBestScore(4, 21, takeOnlySaveRequest(t));
+  assertOnlyBestScore(SPOT, 21, takeOnlySaveRequest(t));
+  t.switchTo(MEMORY);
+  assertOnlyBestScore(SPOT, 21, takeOnlySaveRequest(t));
   playPerfectly(t, 0);
   Settings saved = takeOnlySaveRequest(t);
   TEST_ASSERT_EQUAL_UINT8(21, saved.bestScores[3]);
@@ -382,10 +377,7 @@ void test_each_mode_has_its_own_best_score() {
   checkNewBestScore(t, 16);
   checkScoreScreen(t, 16, 16);
 
-  t.openMenu();
-  t.settle();
-  t.tap(3);  // a corner, so it chooses at release
-  t.settle();
+  t.switchTo(SPOT);
   saved = takeOnlySaveRequest(t);
   TEST_ASSERT_EQUAL_UINT8(21, saved.bestScores[3]);
   TEST_ASSERT_EQUAL_UINT8(16, saved.bestScores[5]);
@@ -399,9 +391,7 @@ void test_invalid_best_score_counts_as_none() {
     ScoredToy<Player> t(invalid);
     t.wait(Player::endRun(t, 0));
     checkScoreScreen(t, 0, 0);
-    t.openMenu();
-    t.settle();
-    t.tap(1);
+    t.switchTo(2);
     assertOnlyBestScore(Player::MODE, 0, takeOnlySaveRequest(t));
   }
 }
@@ -413,8 +403,7 @@ void test_best_scores_of_unknown_modes_are_kept() {
   saved.bestScores[5] = 12;
   saved.bestScores[11] = 32;
   t.toy.start(t.now, saved);
-  t.openMenu();
-  t.tap(1);
+  t.switchTo(2);
   const Settings later = takeOnlySaveRequest(t);
   TEST_ASSERT_EQUAL_UINT8(12, later.bestScores[5]);
   TEST_ASSERT_EQUAL_UINT8(32, later.bestScores[11]);

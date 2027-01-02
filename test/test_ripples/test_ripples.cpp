@@ -11,6 +11,8 @@
 void setUp() {}
 void tearDown() {}
 
+static const uint8_t RIPPLES = 8;  // its number as a Mode
+
 static const uint32_t CROSSING_MS = 1000;  // from corner to opposite corner
 static const double CROSSING = sqrt(18);   // the same in Keys
 static const double TAIL_MS = 1.5 / CROSSING * CROSSING_MS;
@@ -20,7 +22,7 @@ static const uint32_t LONGEST_MS = 1354;
 // Powered on with Ripples as the saved Mode.
 struct RipplesToy : ShippedToy {
   explicit RipplesToy(uint32_t seed, uint32_t startTime = 0)
-      : ShippedToy(8, seed, startTime) {}
+      : ShippedToy(RIPPLES, seed, startTime) {}
 };
 
 static double distanceBetween(uint8_t a, uint8_t b) {
@@ -339,23 +341,8 @@ void test_corners_open_the_menu_while_waves_move_and_ripples_starts_afresh() {
   TEST_ASSERT_TRUE(t.showsMenu());
   t.wait(50);
   TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(7);
+  t.choose(RIPPLES);
   checkFreshStart(t);
-}
-
-void test_ripples_starts_afresh_after_the_menu_closes_without_a_choice() {
-  RipplesToy cancelled(1);
-  sendSomeWaves(cancelled);
-  cancelled.openMenu();
-  cancelled.settle();
-  cancelled.pressCorners();
-  checkFreshStart(cancelled);
-
-  RipplesToy timedOut(1);
-  sendSomeWaves(timedOut);
-  timedOut.openMenu();
-  timedOut.wait(Toy::MENU_TIMEOUT_MS);
-  checkFreshStart(timedOut);
 }
 
 void test_first_wave_after_a_start_can_have_any_color() {
@@ -370,21 +357,11 @@ void test_first_wave_after_a_start_can_have_any_color() {
     }
     same.tap(15);
     const Color last = same.key(15);
-    t.tap(7);
+    t.choose(RIPPLES);
     t.tap(5);
     if (perceivedDistance(last, t.key(5)) < 25) similar++;
   }
   TEST_ASSERT_GREATER_THAN_UINT8(20, similar);
-}
-
-void test_ripples_can_be_chosen_from_another_mode() {
-  RipplesToy t(1);
-  t.openMenu();
-  t.tap(1);
-  t.wait(1000);
-  t.openMenu();
-  t.tap(7);
-  checkFreshStart(t);
 }
 
 int main() {
@@ -403,8 +380,6 @@ int main() {
   RUN_TEST(test_late_updates_do_not_change_what_shows);
   RUN_TEST(
       test_corners_open_the_menu_while_waves_move_and_ripples_starts_afresh);
-  RUN_TEST(test_ripples_starts_afresh_after_the_menu_closes_without_a_choice);
   RUN_TEST(test_first_wave_after_a_start_can_have_any_color);
-  RUN_TEST(test_ripples_can_be_chosen_from_another_mode);
   return UNITY_END();
 }

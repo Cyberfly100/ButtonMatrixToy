@@ -146,9 +146,6 @@ void test_several_held_keys_are_painted_each() {
   checkPicture({{1, RED}, {2, RED}, {5, RED}, {9, RED}}, t);
 }
 
-// How long a Key is held until it goes dark.
-static const uint32_t ERASE_MS = 500;
-
 void test_key_goes_dark_after_it_was_held() {
   for (uint32_t startTime : {0u, 0u - 200}) {  // the clock wraps around, or not
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
@@ -267,26 +264,18 @@ void test_bouncing_contact_does_not_interrupt_holding() {
   checkPicture({}, t);
 }
 
-// Chooses a Mode in the Menu.
-static void choose(uint8_t mode, HandheldToy &t) {
-  t.openMenu();
-  t.settle();
-  t.tap(mode - 1);
-  t.settle();
-}
-
 void test_picture_stays_while_other_modes_are_played() {
   PaintToy t;
   t.paint(1, 2);
   t.paint(6, 5);
   for (uint8_t mode = 1; mode < PAINT; mode++) {
-    choose(mode, t);
+    t.switchTo(mode);
     t.wait(1000);
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
       t.tap(key);
       t.wait(100);
     }
-    choose(PAINT, t);
+    t.switchTo(PAINT);
     checkPicture({{1, ORANGE}, {6, BLUE}}, t);
   }
 }
@@ -294,8 +283,8 @@ void test_picture_stays_while_other_modes_are_played() {
 void test_brush_is_red_whenever_paint_starts() {
   PaintToy t;
   t.paint(1, 5);
-  choose(1, t);
-  choose(PAINT, t);
+  t.switchTo(1);
+  t.switchTo(PAINT);
   t.paint(2);
   checkPicture({{1, TURQUOISE}, {2, RED}}, t);
 }
@@ -404,15 +393,16 @@ void test_key_that_chose_paint_does_not_paint() {
   PaintToy t;
   t.paint(5);
   t.openMenu();
-  t.press(PAINT - 1);
+  const uint8_t key = t.menuKey(PAINT);
+  t.press(key);
   checkPicture({{5, RED}}, t);
   t.wait(5000);
   checkPicture({{5, RED}}, t);
-  t.release(PAINT - 1);
+  t.release(key);
   t.settle();
   checkPicture({{5, RED}}, t);
-  t.press(PAINT - 1);
-  checkPicture({{5, RED}, {PAINT - 1, RED}}, t);
+  t.press(key);
+  checkPicture({{5, RED}, {key, RED}}, t);
 }
 
 void test_press_that_wakes_the_toy_does_not_paint() {
@@ -427,10 +417,8 @@ void test_press_that_wakes_the_toy_does_not_paint() {
   checkPicture({{5, ORANGE}, {6, ORANGE}}, t);
 }
 
-// How long a single Key is held until the Picture flickers, and until it is
-// cleared.
+// How long a single Key is held until the Picture flickers.
 static const uint32_t FLICKER_MS = 2000;
-static const uint32_t CLEAR_MS = 3000;
 
 // A Picture with all eight colors, and a dark Key at the end.
 static const Picture COLORFUL = {
@@ -603,7 +591,7 @@ void test_keys_held_since_before_paint_started_neither_erase_nor_clear() {
     t.openMenu();
     t.settle();
     if (isChosen) {
-      t.press(PAINT - 1);
+      t.press(t.menuKey(PAINT));
     } else {
       t.pressCorners();
       t.settle();
@@ -829,8 +817,7 @@ void test_colors_are_shown_again_when_paint_starts_still_empty() {
   checkColorsShown(0, t);
   t.wait(SHOWN_MS - 1);
   checkColorsShown(SHOWN_MS - 1, t);
-  t.openMenu();
-  t.press(PAINT - 1);
+  t.switchTo(PAINT);
   checkColorsShown(0, t);
   t.wait(SHOWN_MS);
   t.waitInTheDark(1000);

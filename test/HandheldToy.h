@@ -2,6 +2,7 @@
 // Modes for tests that are not about a particular one.
 #pragma once
 
+#include <KeySet.h>
 #include <Toy.h>
 #include <unity.h>
 
@@ -97,6 +98,19 @@ struct HandheldToy {
     settle();
     releaseCorners();
   }
+  // The Keys for a Mode and for a level of Brightness in the Menu. Only these
+  // and the tests of the Menu itself know its layout.
+  static uint8_t menuKey(uint8_t mode) { return mode - 1; }
+  static uint8_t levelKey(uint8_t level) { return Toy::MODE_LIMIT + level - 1; }
+  // Chooses a Mode in the open Menu. It starts at the current time.
+  void choose(uint8_t mode) { tapInMenu(menuKey(mode)); }
+  // Chooses a level of Brightness in the open Menu, which stays open.
+  void chooseBrightness(uint8_t level) { tapInMenu(levelKey(level)); }
+  // Opens the Menu and chooses a Mode.
+  void switchTo(uint8_t mode) {
+    openMenu();
+    choose(mode);
+  }
   // Whether the Keys of the Modes are lit, and no others.
   bool showsMenu() const {
     for (uint8_t key = 0; key < KEY_COUNT; key++) {
@@ -104,6 +118,14 @@ struct HandheldToy {
           (key < modeCount || key >= Toy::MODE_LIMIT)) return false;
     }
     return true;
+  }
+
+ private:
+  void tapInMenu(uint8_t key) {
+    settle();  // in case it is a corner that has just opened the Menu
+    press(key);
+    if (isCorner(key)) settle();  // as it only chooses at its release
+    release(key);
   }
 };
 

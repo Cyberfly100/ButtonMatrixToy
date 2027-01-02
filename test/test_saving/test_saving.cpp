@@ -59,22 +59,18 @@ void test_choosing_a_different_mode_requests_one_save() {
   SavingToy t(3);
   t.openMenu();
   assertNoSaveRequested(t);
-  t.tap(1);
+  t.choose(2);
   assertOneSaveRequested(2, t);
   t.wait(10);
   assertNoSaveRequested(t);
 
-  t.openMenu();
-  t.settle();
-  t.tap(0);  // a corner, which chooses at release
-  t.settle();
+  t.switchTo(1);  // on a corner, unlike the other
   assertOneSaveRequested(1, t);
 }
 
 void test_choosing_the_current_mode_requests_no_save() {
   SavingToy t(3);
-  t.openMenu();
-  t.tap(2);
+  t.switchTo(3);
   assertPlaying(3, 0, t);
   assertNoSaveRequested(t);
 }
@@ -101,13 +97,12 @@ void test_brightness_is_saved_once_when_the_menu_closes() {
   for (uint8_t way = 0; way < 3; way++) {
     SavingToy t(3);
     t.openMenu();
-    t.settle();
-    t.tap(13);
+    t.chooseBrightness(2);
     t.wait(500);
-    t.tap(14);
+    t.chooseBrightness(3);
     t.wait(500);
     assertNoSaveRequested(t);
-    if (way == 0) t.tap(1);
+    if (way == 0) t.choose(2);
     if (way == 1) t.wait(10000);
     if (way == 2) t.pressCorners();
     assertOneSaveRequested(way == 0 ? 2 : 3, t, 3);
@@ -117,9 +112,8 @@ void test_brightness_is_saved_once_when_the_menu_closes() {
 void test_returning_to_the_saved_brightness_requests_no_save() {
   SavingToy t(3, 2);
   t.openMenu();
-  t.tap(14);
-  t.settle();
-  t.tap(13);
+  t.chooseBrightness(3);
+  t.chooseBrightness(2);
   t.wait(10000);
   assertPlaying(3, 0, t);
   assertNoSaveRequested(t);

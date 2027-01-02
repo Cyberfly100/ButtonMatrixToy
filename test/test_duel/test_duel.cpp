@@ -488,8 +488,7 @@ void test_duel_never_asks_to_save_a_score() {
   playToTheEnd(t);
   t.wait(10000);
   TEST_ASSERT_FALSE(t.toy.takeSaveRequest(saved));
-  t.openMenu();
-  t.tap(1);
+  t.switchTo(2);
   TEST_ASSERT_TRUE(t.toy.takeSaveRequest(saved));
   for (uint8_t score : saved.bestScores) TEST_ASSERT_EQUAL_UINT8(0, score);
 }
@@ -504,7 +503,7 @@ static void checkMenuFrom(void (*play)(DuelToy &t)) {
     TEST_ASSERT_TRUE(t.showsMenu());
     t.wait(5000);
     TEST_ASSERT_TRUE(t.showsMenu());
-    if (way == 0) t.tap(9);
+    if (way == 0) t.choose(DUEL);
     if (way == 1) t.pressCorners();
     if (way == 2) t.wait(Toy::MENU_TIMEOUT_MS);
     t.wait(100);

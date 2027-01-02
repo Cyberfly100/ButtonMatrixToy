@@ -160,24 +160,16 @@ void test_corners_of_the_menu_get_back_their_colors_in_the_saved_picture() {
   assertOneSaveRequested({{RED_NUMBER}}, t);
 }
 
-// Chooses a Mode in the Menu.
-static void choose(uint8_t mode, HandheldToy &t) {
-  t.openMenu();
-  t.settle();
-  t.tap(mode - 1);
-  t.settle();
-}
-
 void test_later_saves_for_other_reasons_keep_the_picture() {
   PaintToy t;
   t.paint(5, 3);
-  choose(4, t);  // as one save, if the first one was not taken yet
+  t.switchTo(4);  // as one save, if the first one was not taken yet
   Settings toSave = takeOnlySaveRequest(t);
   TEST_ASSERT_EQUAL_UINT8(4, toSave.mode);
   assertPicture({{0, 0, 0, 0, 0, YELLOW_NUMBER}}, toSave);
 
   t.openMenu();
-  t.tap(13);  // a Brightness
+  t.chooseBrightness(2);
   t.wait(Toy::MENU_TIMEOUT_MS);
   toSave = takeOnlySaveRequest(t);
   TEST_ASSERT_EQUAL_UINT8(2, toSave.brightness);
@@ -198,29 +190,24 @@ class OnePress : public Mode {
 void test_saving_keeps_the_best_scores_and_they_keep_the_picture() {
   OnePress onePress;
   Paint paint;
-  Mode *modes[] = {&onePress, &paint};
-  Toy toy(modes, 2, 0);
-  toy.start(0, {2, 3, {4}, {}});
-  toy.keyPressed(5, 0);
-  toy.keyReleased(5, 100);
-  toy.update(SAVE_AFTER_MS);
-  Settings toSave;
-  TEST_ASSERT_TRUE(toy.takeSaveRequest(toSave));
+  HandheldToy t(2, 0, 0);
+  t.modes[0] = &onePress;
+  t.modes[1] = &paint;
+  t.toy.start(0, {2, 3, {4}, {}});
+  t.tap(5);
+  t.wait(SAVE_AFTER_MS);
+  Settings toSave = takeOnlySaveRequest(t);
   TEST_ASSERT_EQUAL_UINT8(2, toSave.mode);
   TEST_ASSERT_EQUAL_UINT8(3, toSave.brightness);
   TEST_ASSERT_EQUAL_UINT8(4, toSave.bestScores[0]);
   assertPicture({{0, 0, 0, 0, 0, RED_NUMBER}}, toSave);
 
   // Then a new Best Score in the other Mode.
-  for (uint8_t corner : CORNERS) toy.keyPressed(corner, 20000);
-  for (uint8_t corner : CORNERS) toy.keyReleased(corner, 21000);
-  toy.keyPressed(0, 22000);
-  toy.keyReleased(0, 23000);
-  TEST_ASSERT_TRUE(toy.takeSaveRequest(toSave));
-  TEST_ASSERT_EQUAL_UINT8(1, toSave.mode);
-  toy.keyPressed(9, 24000);
-  toy.update(24000);
-  TEST_ASSERT_TRUE(toy.takeSaveRequest(toSave));
+  t.switchTo(1);
+  TEST_ASSERT_EQUAL_UINT8(1, takeOnlySaveRequest(t).mode);
+  t.press(9);
+  t.wait(0);
+  toSave = takeOnlySaveRequest(t);
   TEST_ASSERT_EQUAL_UINT8(9, toSave.bestScores[0]);
   assertPicture({{0, 0, 0, 0, 0, RED_NUMBER}}, toSave);
 }
@@ -295,8 +282,6 @@ void test_picture_is_saved_once_asleep_if_the_ten_seconds_are_not_over() {
   TEST_ASSERT_FALSE(toy.takeSaveRequest(toSave));
 }
 
-static const uint32_t ERASE_AFTER_MS = 500;
-static const uint32_t CLEAR_AFTER_MS = 3000;
 static const Picture TWO_KEYS = {{0, 0, 0, 0, 0, RED_NUMBER, ORANGE_NUMBER}};
 
 // A toy that plays Paint and has saved TWO_KEYS as its Picture.
@@ -318,7 +303,7 @@ void test_erasing_starts_the_ten_seconds_again() {
       PaintedToy t(startTime);
       t.press(1);
       t.press(5);  // two of them, so that holding clears nothing
-      letPass(ERASE_AFTER_MS + SAVE_AFTER_MS - 1, oftenUpdated, t);
+      letPass(ERASE_MS + SAVE_AFTER_MS - 1, oftenUpdated, t);
       assertNoSaveRequested(t);
       t.wait(1);
       assertOneSaveRequested({{0, 0, 0, 0, 0, 0, ORANGE_NUMBER}}, t);
@@ -335,7 +320,7 @@ void test_clearing_starts_the_ten_seconds_again() {
     for (bool oftenUpdated : {false, true}) {
       PaintedToy t(startTime);
       t.press(5);
-      letPass(CLEAR_AFTER_MS + SAVE_AFTER_MS - 1, oftenUpdated, t);
+      letPass(CLEAR_MS + SAVE_AFTER_MS - 1, oftenUpdated, t);
       assertNoSaveRequested(t);
       t.wait(1);
       assertOneSaveRequested({}, t);
@@ -350,7 +335,7 @@ void test_holding_on_after_erasing_the_last_key_does_not_put_off_the_save() {
   PaintToy t;
   t.toy.start(0, {PAINT, Toy::NO_BRIGHTNESS, {}, {{RED_NUMBER}}});
   t.press(0);
-  letPass(ERASE_AFTER_MS + SAVE_AFTER_MS - 1, true, t);
+  letPass(ERASE_MS + SAVE_AFTER_MS - 1, true, t);
   assertNoSaveRequested(t);
   t.wait(1);
   assertOneSaveRequested({}, t);
@@ -363,9 +348,9 @@ void test_events_bring_about_what_holding_did_before_them() {
     pressed.press(1);
     pressed.press(5);
     if (oftenUpdated) {
-      letPass(ERASE_AFTER_MS + SAVE_AFTER_MS, true, pressed);
+      letPass(ERASE_MS + SAVE_AFTER_MS, true, pressed);
     } else {
-      pressed.now += ERASE_AFTER_MS + SAVE_AFTER_MS;
+      pressed.now += ERASE_MS + SAVE_AFTER_MS;
     }
     pressed.press(2);
     assertOneSaveRequested({{0, 0, 0, 0, 0, 0, ORANGE_NUMBER}}, pressed);
@@ -381,7 +366,7 @@ void test_events_bring_about_what_holding_did_before_them() {
     }
     released.release(5);
     released.release(1);
-    letPass(ERASE_AFTER_MS + SAVE_AFTER_MS - 5000 - 1, oftenUpdated, released);
+    letPass(ERASE_MS + SAVE_AFTER_MS - 5000 - 1, oftenUpdated, released);
     assertNoSaveRequested(released);
     released.wait(1);
     assertOneSaveRequested({{0, 0, 0, 0, 0, 0, ORANGE_NUMBER}}, released);
@@ -390,12 +375,12 @@ void test_events_bring_about_what_holding_did_before_them() {
 
 void test_picture_that_a_corner_cleared_is_not_lost_when_the_menu_opens() {
   // Once before the cleared Picture was saved, and once after.
-  for (uint32_t heldFor : {CLEAR_AFTER_MS, CLEAR_AFTER_MS + SAVE_AFTER_MS}) {
+  for (uint32_t heldFor : {CLEAR_MS, CLEAR_MS + SAVE_AFTER_MS}) {
     PaintedToy t;
     t.press(0);
     t.wait(heldFor);
     TEST_ASSERT_TRUE(t.isDark());
-    const bool wasSaved = heldFor > CLEAR_AFTER_MS;
+    const bool wasSaved = heldFor > CLEAR_MS;
     if (wasSaved) assertOneSaveRequested({}, t);
     for (uint8_t corner : {3, 12, 15}) t.press(corner);
     TEST_ASSERT_TRUE(t.showsMenu());

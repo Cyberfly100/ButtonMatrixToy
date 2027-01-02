@@ -110,9 +110,9 @@ void test_release_of_the_key_that_chose_the_mode_is_not_told() {
   for (uint8_t mode : {1, 2}) {  // the first is on a corner, unlike the other
     t.openMenu();
     t.settle();
-    t.press(mode - 1);
+    t.press(t.menuKey(mode));
     t.settle();
-    t.release(mode - 1);
+    t.release(t.menuKey(mode));
     t.settle();
     TEST_ASSERT_TRUE(t.isDark());
   }

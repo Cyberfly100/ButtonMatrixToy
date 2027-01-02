@@ -6,6 +6,10 @@
 
 static const uint8_t PAINT = 12;  // its number as a Mode
 static const uint8_t PAINT_COLORS = 8;
+// How long a Key is held until it goes dark, and a single one until the Picture
+// is cleared.
+static const uint32_t ERASE_MS = 500;
+static const uint32_t CLEAR_MS = 3000;
 // In the order in which presses step through them.
 enum { RED, ORANGE, YELLOW, GREEN, TURQUOISE, BLUE, VIOLET, WHITE_PAINT };
 

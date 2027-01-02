@@ -6,6 +6,8 @@
 #include "RunChecks.h"
 #include "ShippedToy.h"
 
+static const uint8_t WHACK = 9;  // its number as a Mode
+
 // What is likely to be tuned on the board, as the player is to experience it.
 static const uint8_t MOLES = 160;  // in a complete Run
 static const uint8_t MOLES_PER_POINT = 5;
@@ -47,7 +49,7 @@ inline uint32_t litMsAfter(uint8_t hits) {
 struct WhackToy : ShippedToy {
   explicit WhackToy(uint32_t seed, uint32_t startTime = 0,
                     uint8_t bestScore = 32)
-      : ShippedToy(9, seed, startTime, bestScore) {}
+      : ShippedToy(WHACK, seed, startTime, bestScore) {}
 
   bool isMole(uint8_t index) const {
     const Color color = key(index);

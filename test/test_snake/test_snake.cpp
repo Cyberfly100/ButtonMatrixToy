@@ -8,6 +8,8 @@
 void setUp() {}
 void tearDown() {}
 
+static const uint8_t SNAKE = 2;  // its number as a Mode
+
 static const Color RED = {255, 0, 0};
 static const Color GREEN = {0, 255, 0};
 
@@ -20,13 +22,9 @@ struct SnakeToy : HandheldToy {
       : HandheldToy(2, seed, startTime) {
     modes[0] = &fade;
     modes[1] = &snake;
-    toy.start(now, {2, Toy::NO_BRIGHTNESS, {}, {}});
+    toy.start(now, {SNAKE, Toy::NO_BRIGHTNESS, {}, {}});
   }
 
-  void chooseSnake() {
-    openMenu();
-    tap(1);
-  }
   // Waits for the next step and returns how long it took.
   uint16_t measureStep() {
     const uint8_t before = fullyRedKey();
@@ -158,7 +156,7 @@ void test_snake_is_chosen_in_the_menu_and_has_a_head_and_two_body_keys() {
   SnakeToy t(1);
   t.toy.start(t.now, {1, Toy::NO_BRIGHTNESS, {}, {}});  // in Fade
   TEST_ASSERT_FALSE(t.showsSnake());
-  t.chooseSnake();
+  t.switchTo(SNAKE);
   startingDirection(t);
 }
 
@@ -352,7 +350,7 @@ void test_each_catch_shortens_the_step_by_15_percent_down_to_100_ms() {
 void test_starting_snake_again_restores_the_starting_speed() {
   SnakeToy t(1);
   t.catchSnake();
-  t.chooseSnake();
+  t.switchTo(SNAKE);
   TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
 }
 
@@ -466,7 +464,7 @@ void test_corners_open_the_menu_during_the_ripple() {
   t.wait(2000);
   TEST_ASSERT_TRUE(t.showsMenu());
 
-  t.tap(1);
+  t.choose(SNAKE);
   startingDirection(t);
   TEST_ASSERT_EQUAL_UINT16(600, t.measureStep());
 }
@@ -478,7 +476,7 @@ void test_menu_opens_from_snake_and_a_new_snake_starts_afterwards() {
   TEST_ASSERT_TRUE(t.showsMenu());
 
   t.wait(5000);
-  t.press(1);
+  t.choose(SNAKE);
   startingDirection(t);
   const uint8_t start = t.head();
   t.wait(599);
@@ -656,11 +654,11 @@ void test_starting_snake_again_clears_the_misses_and_the_flash() {
   SnakeToy t(1);
   t.miss();
   t.miss();
-  t.chooseSnake();
+  t.switchTo(SNAKE);
   TEST_ASSERT_TRUE(t.showsSnake());
   t.wait(100);  // the Keys used to choose have to settle
   checkNoMissesCounted(t);
-  t.chooseSnake();
+  t.switchTo(SNAKE);
   TEST_ASSERT_TRUE(t.showsSnake());
 }
 

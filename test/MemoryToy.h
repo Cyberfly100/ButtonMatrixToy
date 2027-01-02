@@ -6,12 +6,14 @@
 #include "PanelChecks.h"
 #include "ShippedToy.h"
 
+static const uint8_t MEMORY = 6;  // its number as a Mode
+
 // Powered on with Memory as the saved Mode. Unless given, its Best Score is the
 // highest possible one, so that no Run brings a new one.
 struct MemoryToy : ShippedToy {
   explicit MemoryToy(uint32_t seed, uint32_t startTime = 0,
                      uint8_t bestScore = 16)
-      : ShippedToy(6, seed, startTime, bestScore) {}
+      : ShippedToy(MEMORY, seed, startTime, bestScore) {}
 };
 
 // Learns a new Panel by pressing every Key once. As a Key is only matched once

@@ -277,9 +277,11 @@ void test_any_key_starts_a_new_run_after_completing_32_keys() {
 void test_score_is_that_of_the_latest_run() {
   SimonToy t(1);
   playToScore(t, 5);
-  t.tap(7);
-  playToScore(t, 1);
-  checkScoreScreen(t, 1, 32);
+  for (uint8_t score : {1, 0}) {
+    t.tap(7);
+    playToScore(t, score);
+    checkScoreScreen(t, score, 32);
+  }
 }
 
 void test_new_run_has_a_new_sequence() {
@@ -411,7 +413,7 @@ static void checkMenuAndNewRun(SimonToy &t) {
   TEST_ASSERT_TRUE(t.showsMenu());
   t.wait(50);
   TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(2);
+  t.choose(SIMON);
   checkNewRun(t);
 }
 
@@ -420,66 +422,46 @@ void test_corners_open_the_menu_in_every_phase_and_simon_starts_afresh() {
   t.wait(300);  // in the opening pause
   checkMenuAndNewRun(t);
 
-  t.openMenu();
-  t.tap(2);
+  t.switchTo(SIMON);
   t.wait(1200);  // in Playback
   t.litKey();
   checkMenuAndNewRun(t);
 
-  t.openMenu();
-  t.tap(2);
+  t.switchTo(SIMON);
   t.recall(t.watch(1));
   const Keys sequence = t.watch(2);
   t.pressCorrectly(sequence[0]);  // in the middle of Recall
   checkMenuAndNewRun(t);
 
-  t.openMenu();
-  t.tap(2);
+  t.switchTo(SIMON);
   t.recall(t.watch(1));
   t.wait(200);  // in the ripple
   TEST_ASSERT_FALSE(t.isDark());
   checkMenuAndNewRun(t);
 
-  t.openMenu();
-  t.tap(2);
+  t.switchTo(SIMON);
   t.recall(t.watch(1));
   t.wait(600);  // in the pause after the ripple
   TEST_ASSERT_TRUE(t.isDark());
   checkMenuAndNewRun(t);
 
-  t.openMenu();
-  t.tap(2);
+  t.switchTo(SIMON);
   playToTheEnd(t);
   t.wait(1000);  // in the celebration
   TEST_ASSERT_FALSE(t.isDark());
   checkMenuAndNewRun(t);
 
-  t.openMenu();
-  t.tap(2);
+  t.switchTo(SIMON);
   const uint8_t key = t.watch(1)[0];
   t.tap(otherKey(key));
   t.wait(600);  // in the Mistake display
   TEST_ASSERT_EQUAL_UINT8(key, t.litKey());
   checkMenuAndNewRun(t);
 
-  t.openMenu();
-  t.tap(2);
+  t.switchTo(SIMON);
   playToScore(t, 2);  // while waiting
   checkScoreScreen(t, 2, 32);
   checkMenuAndNewRun(t);
-}
-
-void test_simon_starts_afresh_after_the_menu_is_cancelled() {
-  SimonToy t(1);
-  for (uint8_t length = 1; length <= 3; length++) t.recall(t.watch(length));
-  t.openMenu();
-  t.settle();
-  t.pressCorners();
-  const uint32_t startedAt = t.now;
-  t.waitInTheDark(1000);
-  t.watch(1);
-  TEST_ASSERT_UINT32_WITHIN(3, 1480, t.now - startedAt);  // the first speed
-  t.waitInTheDark(700);
 }
 
 int main() {
@@ -516,6 +498,5 @@ int main() {
   RUN_TEST(test_presses_during_the_celebration_are_ignored);
   RUN_TEST(test_late_updates_do_not_delay_playback);
   RUN_TEST(test_corners_open_the_menu_in_every_phase_and_simon_starts_afresh);
-  RUN_TEST(test_simon_starts_afresh_after_the_menu_is_cancelled);
   return UNITY_END();
 }

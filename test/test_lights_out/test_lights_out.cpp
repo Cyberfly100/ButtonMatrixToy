@@ -9,6 +9,8 @@
 void setUp() {}
 void tearDown() {}
 
+static const uint8_t LIGHTS_OUT = 7;  // its number as a Mode
+
 // Any number of Keys, with one bit per Key.
 typedef uint16_t Keys;
 static const uint32_t ALL_SETS = 65536;
@@ -63,7 +65,7 @@ static const Solver SOLVER;
 // Powered on with Lights Out as the saved Mode.
 struct LightsOutToy : ShippedToy {
   explicit LightsOutToy(uint32_t seed, uint32_t startTime = 0)
-      : ShippedToy(7, seed, startTime) {}
+      : ShippedToy(LIGHTS_OUT, seed, startTime) {}
 
   // The Keys that are lit at full strength. Those that fade do not count.
   Keys lit() const {
@@ -604,7 +606,7 @@ static void checkMenuAndFreshStart(LightsOutToy &t) {
   TEST_ASSERT_TRUE(t.showsMenu());
   t.wait(50);
   TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(6);
+  t.choose(LIGHTS_OUT);
   checkFreshStart(t);
 }
 
@@ -623,7 +625,7 @@ void test_corners_open_the_menu_at_any_moment_and_lights_out_starts_afresh() {
   awaitHint(hinted);
   checkMenuAndFreshStart(hinted);
 
-  // In the ripple and in the pause after it.
+  // In the rainbow ripple and in the pause after it.
   for (uint16_t elapsed : {300, 1200}) {
     LightsOutToy solved(1);
     playTo(solved, 20);
@@ -631,34 +633,17 @@ void test_corners_open_the_menu_at_any_moment_and_lights_out_starts_afresh() {
     solved.wait(elapsed);
     checkMenuAndFreshStart(solved);
   }
-}
 
-void test_lights_out_starts_afresh_after_the_menu_closes_without_a_choice() {
-  LightsOutToy cancelled(1);
-  playTo(cancelled, 16);
-  cancelled.openMenu();
-  cancelled.settle();
-  cancelled.pressCorners();
-  cancelled.settle();
-  cancelled.releaseCorners();
-  checkFreshStart(cancelled);
-
-  LightsOutToy timedOut(1);
-  playTo(timedOut, 16);
-  timedOut.openMenu();
-  timedOut.wait(Toy::MENU_TIMEOUT_MS);
-  checkFreshStart(timedOut);
-}
-
-void test_lights_out_can_be_chosen_from_another_mode() {
-  LightsOutToy t(1);
-  t.openMenu();
-  t.tap(1);
-  t.wait(1000);
-  t.openMenu();
-  TEST_ASSERT_TRUE(t.showsMenu());
-  t.tap(6);
-  checkFreshStart(t);
+  LightsOutToy detoured(1);
+  playTo(detoured, 20);
+  for (uint8_t i = 0; i < 2; i++) {  // pressed and undone
+    detoured.tap(5);
+    detoured.settle();
+    detoured.settle();
+  }
+  solve(detoured);
+  detoured.wait(200);  // in the green ripple
+  checkMenuAndFreshStart(detoured);
 }
 
 int main() {
@@ -685,8 +670,5 @@ int main() {
   RUN_TEST(test_no_hint_just_before_30_seconds_leaves_the_rainbow);
   RUN_TEST(
       test_corners_open_the_menu_at_any_moment_and_lights_out_starts_afresh);
-  RUN_TEST(
-      test_lights_out_starts_afresh_after_the_menu_closes_without_a_choice);
-  RUN_TEST(test_lights_out_can_be_chosen_from_another_mode);
   return UNITY_END();
 }
