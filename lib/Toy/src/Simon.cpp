@@ -16,6 +16,7 @@ static Color combined(const Color &a, const Color &b) {
 void Simon::start(ModeContext &context) { startRun(context); }
 
 void Simon::startRun(ModeContext &context) {
+  run_.start(context.now);
   clock_.begin(Phase::OPENING_PAUSE, context.now);
   length_ = 0;
   addKey(context.random);
@@ -31,18 +32,20 @@ void Simon::update(ModeContext &context) {
 
 void Simon::keyPressed(uint8_t key, ModeContext &context) {
   endTimedPhases(context);
-  if (clock_.phase() == Phase::RECALL) {
-    recall(key, context);
-  } else if (clock_.phase() == Phase::WAITING) {
+  if (run_.awaitsNext(context.now)) {
     startRun(context);
+  } else if (!run_.isOver() && clock_.phase() == Phase::RECALL) {
+    recall(key, context);
   }
   draw(context);
 }
 
 void Simon::recall(uint8_t key, ModeContext &context) {
-  if (key != sequence_[recalled_]) {
-    clock_.begin(Phase::MISTAKE, context.now);
-    context.bestScore.report(score_, context.now, RunEnd::MISTAKE_MS);
+  const uint8_t correct = sequence_[recalled_];
+  if (key != correct) {
+    presses_.clear();  // so that none fades over the Mistake
+    run_.endWithMistake(context.now, score_, correct, keyColor(correct),
+                        context);
     return;
   }
   presses_.press(key, context.now);
@@ -51,10 +54,9 @@ void Simon::recall(uint8_t key, ModeContext &context) {
   score_ = length_;
   if (length_ < LONGEST_SEQUENCE) {
     clock_.begin(Phase::RIPPLE, context.now);
-    return;
+  } else {
+    run_.complete(context.now, score_, key, context);
   }
-  clock_.begin(Phase::CELEBRATION, context.now);
-  context.bestScore.report(score_, context.now, RunEnd::CELEBRATION_MS);
 }
 
 uint32_t Simon::litMs() const { return stepMs_ * LIT_PERCENT / 100; }
@@ -88,15 +90,8 @@ bool Simon::endPhaseIfOver(ModeContext &context) {
       addKey(context.random);
       speedUp();
       return true;
-    case Phase::CELEBRATION:
-      return clock_.moveOnAfter(RunEnd::CELEBRATION_MS, Phase::WAITING,
-                                context.now);
-    case Phase::MISTAKE:
-      return clock_.moveOnAfter(RunEnd::MISTAKE_MS, Phase::WAITING,
-                                context.now);
     case Phase::RECALL:
-    case Phase::WAITING:
-      return false;  // only end by a Key press
+      return false;  // only ends by a Key press
   }
   return false;
 }
@@ -119,24 +114,16 @@ void Simon::speedUp() {
 void Simon::draw(ModeContext &context) {
   static_assert(LONGEST_SEQUENCE <= RunEnd::HIGHEST_SCORE,
                 "The score would not fit on the Keys");
-  Frame &frame = context.frame;
-  const uint32_t elapsed = clock_.elapsed(context.now);
-  frame.clear();
-  if (clock_.phase() == Phase::PLAYBACK) {
+  context.frame.clear();
+  if (run_.isOver()) {
+    run_.drawEnd(context);
+  } else if (clock_.phase() == Phase::PLAYBACK) {
     drawPlayback(context);
-  } else if (clock_.phase() == Phase::MISTAKE) {
-    const uint8_t correct = sequence_[recalled_];
-    RunEnd::drawMistake(frame, elapsed, correct, keyColor(correct));
-  } else if (clock_.phase() == Phase::WAITING) {
-    RunEnd::drawScoreScreen(context, elapsed, score_);
-  } else {
-    const uint8_t last = sequence_[length_ - 1];
-    if (clock_.phase() == Phase::RIPPLE) drawGreenRipple(frame, elapsed, last);
-    if (clock_.phase() == Phase::CELEBRATION) {
-      RunEnd::drawCelebration(frame, elapsed, last);
-    }
-    drawPresses(context);
+  } else if (clock_.phase() == Phase::RIPPLE) {
+    drawGreenRipple(context.frame, clock_.elapsed(context.now),
+                    sequence_[length_ - 1]);
   }
+  drawPresses(context);
 }
 
 void Simon::drawPlayback(ModeContext &context) const {

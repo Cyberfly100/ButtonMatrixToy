@@ -1,8 +1,7 @@
 #pragma once
 
 #include "Mode.h"
-#include "PhaseClock.h"
-#include "RunEnd.h"
+#include "Run.h"
 
 // Moles and Traps light up on random Keys. The player presses the Moles before
 // they go dark, and leaves the Traps alone.
@@ -53,8 +52,6 @@ class Whack : public Mode {
  private:
   static const uint8_t NO_KEY = KEY_COUNT;
 
-  enum class Phase : uint8_t { PLAY, CELEBRATION, MISTAKE, WAITING };
-
   enum class State : uint8_t {
     DARK,
     MOLE,
@@ -77,14 +74,11 @@ class Whack : public Mode {
   void catchUp(ModeContext &context);
   // Handles what was due first, and returns whether there was anything.
   bool handleNextEvent(ModeContext &context);
-  bool handleNextPlayEvent(ModeContext &context);
   void endState(uint8_t key, ModeContext &context);
   // How long a Key's state lasts, or 0 if nothing will end it.
   uint32_t durationOf(const KeyState &key) const;
   void escape(uint8_t key, uint32_t now, ModeContext &context);
   uint8_t score() const { return hits_ / MOLES_PER_POINT; }
-  // Ends the Run because of this Key.
-  void endRun(Phase phase, uint8_t key, uint32_t now, ModeContext &context);
   // Random, around the one after the hits so far.
   uint32_t nextInterval(RandomSource &random) const;
   // Random, with the chance after the hits so far.
@@ -94,11 +88,11 @@ class Whack : public Mode {
   // A time after the hits so far, on its way from the first to the last value.
   uint32_t atCurrentPace(uint32_t firstMs, uint32_t lastMs) const;
   bool glows(uint32_t now) const;
-  void draw(ModeContext &context) const;
+  void draw(ModeContext &context);
   void drawKeys(ModeContext &context) const;
   Color colorOf(const KeyState &key, uint32_t now) const;
 
-  PhaseClock<Phase> clock_;
+  Run run_;
 
   KeyState keys_[KEY_COUNT] = {};
   uint8_t hits_ = 0;  // in this Run
@@ -108,6 +102,4 @@ class Whack : public Mode {
 
   uint8_t escapes_ = 0;  // in this Run
   uint32_t escapedAt_ = 0;
-
-  uint8_t lastKey_ = 0;  // the one that ended the Run
 };

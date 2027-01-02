@@ -2,6 +2,7 @@
 
 #include "Mode.h"
 #include "PhaseClock.h"
+#include "Run.h"
 
 // The toy shows the Target, and the player finds it among other colors.
 class Spot : public Mode {
@@ -28,12 +29,9 @@ class Spot : public Mode {
     OPENING_PAUSE,
     TARGET,
     DARK_GAP,
-    CHOICE,
+    CHOICE,  // stays once the Run is over
     RIPPLE,
     FOUND_PAUSE,
-    CELEBRATION,
-    MISTAKE,
-    WAITING,
   };
 
   void startRun(ModeContext &context);
@@ -48,8 +46,9 @@ class Spot : public Mode {
   // Chooses the next Target and the other colors of its turn. Puts the Target
   // first, and returns how many colors there are, which is at least four.
   uint8_t chooseColors(uint8_t (&colors)[KEY_COUNT], RandomSource &random);
-  void draw(ModeContext &context) const;
+  void draw(ModeContext &context);
 
+  Run run_;
   PhaseClock<Phase> clock_;
 
   uint8_t found_ = 0;  // how many Targets in this Run, which is the score

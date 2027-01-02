@@ -3,6 +3,7 @@
 #include <math.h>
 
 #include "Brightness.h"
+#include "RunEnd.h"
 
 static const Color MOLE_COLOR = {0, 255, 0};
 static const Color TRAP_COLOR = {255, 0, 0};
@@ -14,7 +15,7 @@ void Whack::startRun(ModeContext &context) {
   static_assert(OPENING_PAUSE_MS >= REST_MS,
                 "The first Key would not have been dark for long enough");
   for (KeyState &key : keys_) key = {State::DARK, 0, context.now};
-  clock_.begin(Phase::PLAY, context.now);
+  run_.start(context.now);
   hits_ = 0;
   escapes_ = 0;
   litUpAt_ = context.now;
@@ -28,15 +29,15 @@ void Whack::update(ModeContext &context) {
 
 void Whack::keyPressed(uint8_t key, ModeContext &context) {
   catchUp(context);
-  if (clock_.phase() == Phase::PLAY) {
+  if (run_.awaitsNext(context.now)) {
+    startRun(context);
+  } else if (!run_.isOver()) {
     const State state = keys_[key].state;
     if (state == State::MOLE || state == State::LATE_MOLE) {
       hit(key, context);
     } else if (state == State::TRAP) {
-      endRun(Phase::MISTAKE, key, context.now, context);
+      run_.endWithMistake(context.now, score(), key, TRAP_COLOR, context);
     }
-  } else if (clock_.phase() == Phase::WAITING) {
-    startRun(context);
   }
   draw(context);
 }
@@ -44,47 +45,23 @@ void Whack::keyPressed(uint8_t key, ModeContext &context) {
 void Whack::hit(uint8_t key, ModeContext &context) {
   keys_[key] = {State::HIT, 0, context.now};
   hits_++;
-  if (hits_ == MOLES) endRun(Phase::CELEBRATION, key, context.now, context);
+  if (hits_ == MOLES) run_.complete(context.now, score(), key, context);
 }
 
 void Whack::escape(uint8_t key, uint32_t now, ModeContext &context) {
   escapes_++;
   escapedAt_ = now;
-  if (escapes_ == ESCAPES) endRun(Phase::MISTAKE, key, now, context);
-}
-
-void Whack::endRun(Phase phase, uint8_t key, uint32_t now,
-                   ModeContext &context) {
-  clock_.begin(phase, now);
-  lastKey_ = key;
-  context.bestScore.report(score(), now,
-                           phase == Phase::CELEBRATION ? RunEnd::CELEBRATION_MS
-                                                       : RunEnd::MISTAKE_MS);
+  if (escapes_ == ESCAPES) {
+    run_.endWithMistake(now, score(), key, MOLE_COLOR, context);
+  }
 }
 
 void Whack::catchUp(ModeContext &context) {
-  while (handleNextEvent(context)) {
+  while (!run_.isOver() && handleNextEvent(context)) {
   }
 }
 
 bool Whack::handleNextEvent(ModeContext &context) {
-  // Without a default, so that the compiler warns about a missing phase.
-  switch (clock_.phase()) {
-    case Phase::PLAY:
-      return handleNextPlayEvent(context);
-    case Phase::CELEBRATION:
-      return clock_.moveOnAfter(RunEnd::CELEBRATION_MS, Phase::WAITING,
-                                context.now);
-    case Phase::MISTAKE:
-      return clock_.moveOnAfter(RunEnd::MISTAKE_MS, Phase::WAITING,
-                                context.now);
-    case Phase::WAITING:
-      return false;  // only ends by a Key press
-  }
-  return false;
-}
-
-bool Whack::handleNextPlayEvent(ModeContext &context) {
   uint8_t next = NO_KEY;
   uint32_t overdue = 0;
   for (uint8_t key = 0; key < KEY_COUNT; key++) {
@@ -179,27 +156,14 @@ bool Whack::glows(uint32_t now) const {
   return now - escapedAt_ < (escapes_ == 1 ? FIRST_GLOW_MS : SECOND_GLOW_MS);
 }
 
-void Whack::draw(ModeContext &context) const {
+void Whack::draw(ModeContext &context) {
   static_assert(MOLES / MOLES_PER_POINT <= RunEnd::HIGHEST_SCORE,
                 "The score would not fit on the Keys");
-  Frame &frame = context.frame;
-  const uint32_t elapsed = clock_.elapsed(context.now);
-  frame.clear();
-  switch (clock_.phase()) {
-    case Phase::PLAY:
-      drawKeys(context);
-      break;
-    case Phase::CELEBRATION:
-      RunEnd::drawCelebration(frame, elapsed, lastKey_);
-      break;
-    case Phase::MISTAKE:
-      RunEnd::drawMistake(frame, elapsed, lastKey_,
-                          keys_[lastKey_].state == State::TRAP ? TRAP_COLOR
-                                                               : MOLE_COLOR);
-      break;
-    case Phase::WAITING:
-      RunEnd::drawScoreScreen(context, elapsed, score());
-      break;
+  context.frame.clear();
+  if (run_.isOver()) {
+    run_.drawEnd(context);
+  } else {
+    drawKeys(context);
   }
 }
 

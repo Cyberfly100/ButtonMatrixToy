@@ -16,6 +16,7 @@ static const uint8_t NEXT_START = 97;
 void Spot::start(ModeContext &context) { startRun(context); }
 
 void Spot::startRun(ModeContext &context) {
+  run_.start(context.now);
   clock_.begin(Phase::OPENING_PAUSE, context.now);
   found_ = 0;
   distance_ = STARTING_DISTANCE;
@@ -28,27 +29,26 @@ void Spot::update(ModeContext &context) {
 
 void Spot::keyPressed(uint8_t key, ModeContext &context) {
   endTimedPhases(context);
-  if (clock_.phase() == Phase::CHOICE) {
-    choose(key, context);
-  } else if (clock_.phase() == Phase::WAITING) {
+  if (run_.awaitsNext(context.now)) {
     startRun(context);
+  } else if (!run_.isOver() && clock_.phase() == Phase::CHOICE) {
+    choose(key, context);
   }
   draw(context);
 }
 
 void Spot::choose(uint8_t key, ModeContext &context) {
   if (key != targetKey_) {
-    clock_.begin(Phase::MISTAKE, context.now);
-    context.bestScore.report(found_, context.now, RunEnd::MISTAKE_MS);
+    run_.endWithMistake(context.now, found_, targetKey_, rainbow(target_),
+                        context);
     return;
   }
   found_++;
   if (found_ < TARGETS) {
     clock_.begin(Phase::RIPPLE, context.now);
-    return;
+  } else {
+    run_.complete(context.now, found_, key, context);
   }
-  clock_.begin(Phase::CELEBRATION, context.now);
-  context.bestScore.report(found_, context.now, RunEnd::CELEBRATION_MS);
 }
 
 void Spot::bringColorsCloser() {
@@ -84,15 +84,8 @@ bool Spot::endPhaseIfOver(ModeContext &context) {
       bringColorsCloser();
       prepareTurn(context.random);
       return true;
-    case Phase::CELEBRATION:
-      return clock_.moveOnAfter(RunEnd::CELEBRATION_MS, Phase::WAITING,
-                                context.now);
-    case Phase::MISTAKE:
-      return clock_.moveOnAfter(RunEnd::MISTAKE_MS, Phase::WAITING,
-                                context.now);
     case Phase::CHOICE:
-    case Phase::WAITING:
-      return false;  // only end by a Key press
+      return false;  // only ends by a Key press
   }
   return false;
 }
@@ -139,12 +132,15 @@ uint8_t Spot::chooseColors(uint8_t (&colors)[KEY_COUNT], RandomSource &random) {
   return count;
 }
 
-void Spot::draw(ModeContext &context) const {
+void Spot::draw(ModeContext &context) {
   static_assert(TARGETS <= RunEnd::HIGHEST_SCORE,
                 "The score would not fit on the Keys");
   Frame &frame = context.frame;
-  const uint32_t elapsed = clock_.elapsed(context.now);
   frame.clear();
+  if (run_.isOver()) {
+    run_.drawEnd(context);
+    return;
+  }
   switch (clock_.phase()) {
     case Phase::OPENING_PAUSE:
     case Phase::DARK_GAP:
@@ -159,16 +155,7 @@ void Spot::draw(ModeContext &context) const {
       }
       break;
     case Phase::RIPPLE:
-      drawGreenRipple(frame, elapsed, targetKey_);
-      break;
-    case Phase::CELEBRATION:
-      RunEnd::drawCelebration(frame, elapsed, targetKey_);
-      break;
-    case Phase::MISTAKE:
-      RunEnd::drawMistake(frame, elapsed, targetKey_, rainbow(target_));
-      break;
-    case Phase::WAITING:
-      RunEnd::drawScoreScreen(context, elapsed, found_);
+      drawGreenRipple(frame, clock_.elapsed(context.now), targetKey_);
       break;
   }
 }

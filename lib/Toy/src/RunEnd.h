@@ -3,9 +3,10 @@
 #include "Mode.h"
 
 // What a Mode shows once a Run is over: the Mistake or the celebration, and
-// then the score screen until a Key is pressed. Everything is drawn over the
-// whole frame except for the celebration. `elapsed` is the time in milliseconds
-// since that part began; the Mode moves on once its duration is over.
+// then the score screen until a Key is pressed. `Run` plays all of it in order;
+// these are its parts, for Modes that only need one of them. Everything is
+// drawn over the whole frame except for the celebration. `elapsed` is the time
+// in milliseconds since that part began.
 namespace RunEnd {
 
 // A Mistake flashes the grid red, and then the correct Key blinks.

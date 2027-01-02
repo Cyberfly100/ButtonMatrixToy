@@ -3,6 +3,7 @@
 #include "KeyFades.h"
 #include "Mode.h"
 #include "PhaseClock.h"
+#include "Run.h"
 
 // The toy plays back a growing Sequence of Keys, and the player repeats it.
 class Simon : public Mode {
@@ -29,12 +30,9 @@ class Simon : public Mode {
   enum class Phase : uint8_t {
     OPENING_PAUSE,
     PLAYBACK,
-    RECALL,
+    RECALL,  // stays once the Run is over
     RIPPLE,
     COMPLETED_PAUSE,
-    CELEBRATION,
-    MISTAKE,
-    WAITING,
   };
 
   void startRun(ModeContext &context);
@@ -51,6 +49,7 @@ class Simon : public Mode {
   void drawPlayback(ModeContext &context) const;
   void drawPresses(ModeContext &context);
 
+  Run run_;
   PhaseClock<Phase> clock_;
 
   uint8_t sequence_[LONGEST_SEQUENCE] = {};

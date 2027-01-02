@@ -67,7 +67,7 @@ The browser version needs [Emscripten](https://emscripten.org/) in the version g
 - `src` connects that to the board.
 - `simulator` connects it to a web page.
 
-To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. If it keeps a score, `RunEnd.h` has the score screen, and the toy takes care of the best score. The menu has room for twelve games and is full now, so another one needs a new place first. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
+To add a game, write a class that implements `Mode` and add it to `lib/Toy/src/ModeList.h`. It then shows up on the toy and in the browser. If it keeps a score, `Run.h` plays everything that follows the end of a run, up to the score screen, and the toy takes care of the best score. The menu has room for twelve games and is full now, so another one needs a new place first. The code calls games "Modes"; [GLOSSARY.md](GLOSSARY.md) explains this and the other terms.
 
 Every push to `main` runs the tests and, if they pass, updates the public page.
 
