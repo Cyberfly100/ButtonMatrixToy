@@ -232,6 +232,16 @@ test('a new Best Score is saved with the others, and then blinks', () => {
   assert.equal(simulator.takeSaveRequest(), undefined);
 });
 
+test('the lights stay on however long nothing is pressed', () => {
+  simulator.start(SEED, savedMode(5), 0);  // Pairs, which is never dark
+  const MINUTE_MS = 60 * 1000;
+  for (let now = 0; now <= 10 * MINUTE_MS; now += 1000) {
+    simulator.update(now);
+    assert.equal(simulator.brightness(), 1);
+    assert.equal(litKeys().length, 16);
+  }
+});
+
 test('every Mode has a name', () => {
   const names = [];
   for (let mode = 1; mode <= simulator.modeCount(); mode++) {
