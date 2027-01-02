@@ -8,3 +8,6 @@ typedef uint16_t KeySet;
 inline KeySet keyBit(uint8_t key) { return 1u << key; }
 
 inline uint8_t countOf(KeySet keys) { return __builtin_popcount(keys); }
+
+// The Key with the lowest number. There has to be one.
+inline uint8_t firstOf(KeySet keys) { return __builtin_ctz(keys); }
