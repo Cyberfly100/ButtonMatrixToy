@@ -1,0 +1,100 @@
+#pragma once
+
+#include "Mode.h"
+#include "PhaseClock.h"
+#include "RunEnd.h"
+
+// Moles and Traps light up on random Keys. The player presses the Moles before
+// they go dark, and leaves the Traps alone.
+class Whack : public Mode {
+ public:
+  static const uint8_t MOLES = 32;  // to hit in a complete Run
+
+  static const uint32_t OPENING_PAUSE_MS = 1000;
+  // Both shrink by the same percentage with every hit, from the first value
+  // without any to the last one before the final hit.
+  static const uint32_t FIRST_INTERVAL_MS = 1200;  // between new Keys
+  static const uint32_t LAST_INTERVAL_MS = 250;
+  static const uint32_t FIRST_LIT_MS = 2000;
+  static const uint32_t LAST_LIT_MS = 600;
+  // What a Key has dimmed to when it goes dark.
+  static constexpr float DIMMEST_LEVEL = 0.2f;
+
+  // From then on, the chance that a new Key is a Trap rises evenly with every
+  // hit, up to this share before the final one.
+  static const uint8_t HITS_WITHOUT_TRAPS = 3;
+  static constexpr float HIGHEST_TRAP_SHARE = 1 / 3.0f;
+
+  // How long a Key has to be dark before it can light up again.
+  static const uint32_t REST_MS = 500;
+  static const uint8_t MAXIMUM_LIT = 5;  // Keys at once
+
+  static const uint32_t HIT_FLASH_MS = 150;
+  // How long a Mole that went dark can still be hit.
+  static const uint32_t GRACE_MS = 100;
+
+  static const uint8_t ESCAPES = 3;  // that end the Run
+  // Of the dark Keys after an Escape. Dimmer than a Trap ever gets.
+  static const uint8_t GLOW_BRIGHTNESS = 20;  // of 255
+  static const uint32_t FIRST_GLOW_MS = 150;
+  static const uint32_t SECOND_GLOW_MS = 300;
+
+  void start(ModeContext &context) override;
+  void update(ModeContext &context) override;
+  void keyPressed(uint8_t key, ModeContext &context) override;
+  uint8_t highestPossibleScore() const override { return MOLES; }
+
+ private:
+  static const uint8_t NO_KEY = KEY_COUNT;
+
+  enum class Phase : uint8_t { PLAY, CELEBRATION, MISTAKE, WAITING };
+
+  enum class State : uint8_t {
+    DARK,
+    MOLE,
+    LATE_MOLE,  // went dark, but can still be hit
+    TRAP,
+    HIT,        // flashes at first, and is dark then
+  };
+  struct KeyState {
+    State state;
+    uint16_t litMs;  // how long it stays lit, if it is
+    uint32_t since;  // when it lit up, was hit or went dark
+  };
+
+  void startRun(ModeContext &context);
+  // Handles everything that was due until now, in that order and as of then, so
+  // that it does not matter how often the Mode is updated.
+  void catchUp(ModeContext &context);
+  // Handles what was due first, and returns whether there was anything.
+  bool handleNextEvent(ModeContext &context);
+  bool handleNextPlayEvent(ModeContext &context);
+  void endState(uint8_t key, ModeContext &context);
+  // How long a Key's state lasts, or 0 if nothing will end it.
+  uint32_t durationOf(const KeyState &key) const;
+  void escape(uint8_t key, uint32_t now, ModeContext &context);
+  // Ends the Run because of this Key.
+  void endRun(Phase phase, uint8_t key, uint32_t now, ModeContext &context);
+  bool drawIsTrap(RandomSource &random) const;
+  void lightUpKey(uint32_t now, RandomSource &random);
+  void hit(uint8_t key, ModeContext &context);
+  // A time after the hits so far, on its way from the first to the last value.
+  uint32_t shrunk(uint32_t firstMs, uint32_t lastMs) const;
+  bool glows(uint32_t now) const;
+  void draw(ModeContext &context) const;
+  void drawKeys(ModeContext &context) const;
+  Color colorOf(const KeyState &key, uint32_t now) const;
+
+  PhaseClock<Phase> clock_;
+
+  KeyState keys_[KEY_COUNT] = {};
+  uint8_t hits_ = 0;  // in this Run, which is the score
+  // When a Key last lit up, and how long after that the next one does.
+  uint32_t litUpAt_ = 0;
+  uint32_t intervalMs_ = 0;
+
+  uint8_t escapes_ = 0;  // in this Run
+  uint32_t escapedAt_ = 0;
+
+  uint8_t lastKey_ = 0;  // the one that ended the Run
+};

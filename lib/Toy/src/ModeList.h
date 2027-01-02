@@ -12,6 +12,7 @@
 #include "Snake.h"
 #include "Spot.h"
 #include "Toy.h"
+#include "Whack.h"
 
 // The ordered list of Modes, each with its name for display. To add one, include
 // its header and add it at the end, so that the others keep their numbers.
@@ -23,7 +24,8 @@
   ENTRY(Pairs, "Pairs")          \
   ENTRY(Memory, "Memory")        \
   ENTRY(LightsOut, "Lights Out") \
-  ENTRY(Ripples, "Ripples")
+  ENTRY(Ripples, "Ripples")     \
+  ENTRY(Whack, "Whack")
 
 // One toy's own instances of all Modes in the list. Must outlive the Toy.
 class ModeList {
