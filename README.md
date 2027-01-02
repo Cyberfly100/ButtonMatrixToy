@@ -32,6 +32,12 @@ Hold all four corners, then let go. The colored keys at the top are the games, i
 
 The toy remembers your game, the brightness and your best scores when you switch it off. The browser version keeps its own. In the browser there is also a Menu button, because a mouse can't hold four corners at once.
 
+## When you put it down
+
+After two minutes without a press, the real toy fades out and goes to sleep. Press any key to wake it up. That press does nothing else, and your game goes on exactly where it was. The browser version never goes dark.
+
+On the battery or a plain charger, its processor stops as well, so that the battery lasts longer. The small lights under the keys still use some power even when they are dark, so for longer breaks, use the switch.
+
 ## Building a real one
 
 The hardware is Adafruit's [4x4 NeoTrellis Feather M4 kit](https://www.adafruit.com/product/4352). With [PlatformIO](https://platformio.org/) installed, connect the board and run:
@@ -39,6 +45,8 @@ The hardware is Adafruit's [4x4 NeoTrellis Feather M4 kit](https://www.adafruit.
 ```sh
 pio run -t upload
 ```
+
+You can also upload while the toy is asleep, if it was connected when it went dark. If the computer does not find it, for example because you only plugged it in afterwards or the computer was asleep itself, press a key first. If that does not help either, press the reset button on the board twice, quickly, and upload again.
 
 The firmware expects the button board's interrupt line on pin 10.
 

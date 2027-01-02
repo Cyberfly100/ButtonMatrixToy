@@ -9,7 +9,9 @@
 // What a Mode is given on every call. The frame keeps its contents between
 // calls, so a Mode only needs to draw what changes.
 struct ModeContext {
-  uint32_t now;  // milliseconds; wraps around, so only compare differences
+  // Milliseconds. Wraps around, so only compare differences. Stands still
+  // during Sleep.
+  uint32_t now;
   Frame &frame;
   RandomSource &random;
   BestScore &bestScore;  // of this Mode, if it keeps a score

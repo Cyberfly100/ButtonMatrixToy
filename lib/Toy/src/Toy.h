@@ -6,6 +6,7 @@
 #include "KeySet.h"
 #include "Mode.h"
 #include "RandomSource.h"
+#include "Sleep.h"
 
 // What the toy remembers through power loss.
 struct Settings {
@@ -52,14 +53,29 @@ class Toy {
   // and at full Brightness if they do not exist.
   void start(uint32_t now,
              const Settings &saved = {NO_MODE, NO_BRIGHTNESS, {}});
+  // Lets the toy go to Sleep, which it otherwise never does. To be called
+  // before the first update.
+  void turnOnSleep() { sleep_.turnOn(); }
+
   void keyPressed(uint8_t key, uint32_t now);
   void keyReleased(uint8_t key, uint32_t now);
   void update(uint32_t now);
 
   // At full Brightness; whoever shows it has to dim it.
   const Frame &frame() const { return frame_; }
-  // How much of each channel to show, up to 1.
+  // How much of each channel to show, up to 1. Falls to 0 as the toy goes to
+  // Sleep.
   float brightness() const;
+
+  // Whether the lights are dark and stay so until a Key is pressed.
+  bool isAsleep() const { return sleep_.isAsleep(); }
+
+  // Whether nothing happens until the next Key event, so that the clock may
+  // stop until then. Not while a Key settles, as a press that is put off needs
+  // the clock, nor while there is something to save. Valid after an update.
+  bool canStandStill() const {
+    return isAsleep() && !settling_ && !saveRequested_;
+  }
 
   // Returns whether there is something to save, and if so, sets it. That is once
   // after the Menu has closed with another Mode or Brightness than before, and
@@ -73,6 +89,11 @@ class Toy {
     OPEN,
   };
 
+  // There are two times. `now` is what the Toy is given. Keys settle by it, and
+  // it determines when the toy goes to Sleep. `modeTime` is for the Mode and
+  // the Menu, and stands still from the start of the fade until a Key wakes the
+  // toy.
+
   // Notes what a Key event reports, and acts on it unless the Key is settling.
   void keyReported(uint8_t key, bool down, uint32_t now);
   // Ends the settling of Keys whose time is over, and acts on the changes that
@@ -80,19 +101,24 @@ class Toy {
   // never before anything already handled, and they are taken in that order.
   void endSettling(uint32_t now);
   void acceptChange(uint8_t key, uint32_t now);
-  void handlePress(uint8_t key, uint32_t now);
-  void handleRelease(uint8_t key, uint32_t now);
+  // Brings the Mode or the Menu to where the fade starts, and leaves it there.
+  void startFadeIfDue(uint32_t now);
+  // Lets presses count again after the one that woke the toy.
+  void heedPressesIfAllReleased();
+  void handlePress(uint8_t key, uint32_t modeTime);
+  void handleRelease(uint8_t key, uint32_t modeTime);
 
+  void updateModeOrMenu(uint32_t modeTime);
   // What the current Mode is given at this time.
-  ModeContext contextAt(uint32_t now);
-  void startCurrentMode(uint32_t now);
-  void openMenu(uint32_t now);
-  void drawMenu(uint32_t now);
+  ModeContext contextAt(uint32_t modeTime);
+  void startCurrentMode(uint32_t modeTime);
+  void openMenu(uint32_t modeTime);
+  void drawMenu(uint32_t modeTime);
   // Starts the Mode or sets the Brightness of a Key in the Menu, if it has one.
-  void choose(uint8_t key, uint32_t now);
+  void choose(uint8_t key, uint32_t modeTime);
   void requestSaveIfChanged();
   void requestBestScoreSaveIfNew();
-  void closeMenuIfTimedOut(uint32_t now);
+  void closeMenuIfTimedOut(uint32_t modeTime);
 
   Mode *const *modes_;
   uint8_t modeCount_;
@@ -108,7 +134,12 @@ class Toy {
   KeySet settling_ = 0;
   uint32_t changedAt_[KEY_COUNT] = {};  // when the latest change was accepted
 
+  Sleep sleep_;
+  // From the start of the fade until all Keys are released after waking.
+  bool ignoresPresses_ = false;
+
   Menu menu_ = Menu::CLOSED;
+  // Both of these in `modeTime`.
   uint32_t menuShownSince_ = 0;
   // When the opening corners were released or a Brightness was last chosen.
   uint32_t menuWaitingSince_ = 0;
