@@ -60,11 +60,13 @@ static bool computerIsAwake() {
 }
 
 void keepUsbOn() {
+  // So that the toy always looks for a computer for the full time once it is
+  // asleep. The frame number may be the same as last time by chance.
+  lastFrameAt = millis();
   if (usbIsOn) return;
   USBDevice.init();
   USBDevice.attach();
   usbIsOn = true;
-  lastFrameAt = millis();
 }
 
 // Left on, it would keep its clock running during standby, and USBDevice has no

@@ -480,12 +480,12 @@ void test_menu_closes_in_time_if_its_corners_are_released_during_sleep() {
 
 // Two toys of the same Mode and seed in the same hands, of which only one goes
 // to Sleep. Their times differ once it has.
-struct Pair {
+struct TwinToys {
   ShippedToy sleepy;
   ShippedToy awake;
   RandomSource random;
 
-  Pair(uint8_t mode, uint32_t seed, uint32_t startTime)
+  TwinToys(uint8_t mode, uint32_t seed, uint32_t startTime)
       : sleepy(mode, seed, startTime),
         awake(mode, seed, startTime),
         random(seed) {
@@ -520,7 +520,7 @@ void test_every_shipped_mode_goes_on_as_without_sleep() {
     for (uint32_t seed = 1; seed <= 4; seed++) {
       const uint32_t sleepTime = WAKING_TIMES[seed - 1] - WAIT_MS;
       const bool isUpdatedLate = seed % 2 == 0;
-      Pair pair(mode, seed, 0u - seed * WAIT_MS / 2);
+      TwinToys pair(mode, seed, 0u - seed * WAIT_MS / 2);
       pair.playAtRandom(30);
       const uint8_t lastKey = pair.random.below(KEY_COUNT);
       pair.sleepy.press(lastKey);

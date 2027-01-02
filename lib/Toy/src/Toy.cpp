@@ -58,7 +58,7 @@ void Toy::keyReported(uint8_t key, bool down, uint32_t now) {
     reported_ |= keyBit(key);
   } else {
     reported_ &= ~keyBit(key);
-    countPressesIfAllReleased();
+    heedPressesIfAllReleased();
   }
   if ((reported_ ^ down_) & ~settling_ & keyBit(key)) acceptChange(key, now);
 }
@@ -82,7 +82,7 @@ void Toy::endSettling(uint32_t now) {
 }
 
 void Toy::acceptChange(uint8_t key, uint32_t now) {
-  goToSleepIfDue(now);
+  startFadeIfDue(now);
   down_ ^= keyBit(key);
   settling_ |= keyBit(key);
   changedAt_[key] = now;
@@ -94,17 +94,17 @@ void Toy::acceptChange(uint8_t key, uint32_t now) {
     handlePress(key, modeTime);
   } else {
     handleRelease(key, modeTime);
-    countPressesIfAllReleased();
+    heedPressesIfAllReleased();
   }
 }
 
-void Toy::goToSleepIfDue(uint32_t now) {
+void Toy::startFadeIfDue(uint32_t now) {
   if (!sleep_.beginIfDue(now)) return;
   ignoresPresses_ = true;
   updateModeOrMenu(sleep_.modeTime(now));
 }
 
-void Toy::countPressesIfAllReleased() {
+void Toy::heedPressesIfAllReleased() {
   // A press that is still put off began while another Key was down, so it does
   // not count either.
   if (sleep_.isAwake() && !(down_ | reported_)) ignoresPresses_ = false;
@@ -141,7 +141,7 @@ void Toy::handleRelease(uint8_t key, uint32_t modeTime) {
 
 void Toy::update(uint32_t now) {
   endSettling(now);
-  goToSleepIfDue(now);
+  startFadeIfDue(now);
   if (sleep_.isAwake()) {
     updateModeOrMenu(sleep_.modeTime(now));
   } else {

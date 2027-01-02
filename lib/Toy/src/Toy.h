@@ -102,8 +102,9 @@ class Toy {
   void endSettling(uint32_t now);
   void acceptChange(uint8_t key, uint32_t now);
   // Brings the Mode or the Menu to where the fade starts, and leaves it there.
-  void goToSleepIfDue(uint32_t now);
-  void countPressesIfAllReleased();
+  void startFadeIfDue(uint32_t now);
+  // Lets presses count again after the one that woke the toy.
+  void heedPressesIfAllReleased();
   void handlePress(uint8_t key, uint32_t modeTime);
   void handleRelease(uint8_t key, uint32_t modeTime);
 
