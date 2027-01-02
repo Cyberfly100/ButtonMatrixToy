@@ -6,6 +6,7 @@
 #include "Frame.h"
 #include "Picture.h"
 #include "RandomSource.h"
+#include "Sleep.h"
 
 // What a Mode is given on every call. The frame keeps its contents between
 // calls, so a Mode only needs to draw what changes.
@@ -37,6 +38,10 @@ class Mode {
   // The Menu is about to be shown, as all corners are down. Comes after the
   // press of the last one. The Mode does not go on, but may be started again.
   virtual void menuOpening(ModeContext &) {}
+
+  // How long after the last press the toy goes to Sleep, in milliseconds. Also
+  // applies to the Menu if it was opened from this Mode.
+  virtual uint32_t sleepWait() const { return Sleep::WAIT_MS; }
 
   // 0 if the Mode keeps no score. Otherwise it has to report each finished Run
   // to the Best Score.

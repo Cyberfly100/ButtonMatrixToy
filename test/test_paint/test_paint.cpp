@@ -627,6 +627,22 @@ void test_keys_held_since_before_paint_started_neither_erase_nor_clear() {
   }
 }
 
+void test_picture_is_the_same_after_sleep() {
+  PaintToy t;
+  t.toy.turnOnSleep();
+  startWith(COLORFUL, t);
+  for (uint32_t elapsed = 0; elapsed < 10 * 60 * 1000; elapsed += 1000) {
+    TEST_ASSERT_EQUAL_FLOAT(1, t.toy.brightness());
+    t.wait(1000);
+    checkColorful(DARK_KEY, t);
+  }
+  t.wait(60 * 60 * 1000);
+  TEST_ASSERT_TRUE(t.toy.isAsleep());
+  t.paint(6);
+  TEST_ASSERT_EQUAL_FLOAT(1, t.toy.brightness());
+  checkColorful(DARK_KEY, t);
+}
+
 void test_press_that_wakes_the_toy_neither_erases_nor_clears() {
   PaintToy t;
   t.toy.turnOnSleep();
@@ -882,6 +898,7 @@ int main() {
   RUN_TEST(test_press_after_a_late_clear_paints_the_cleared_picture);
   RUN_TEST(test_clearing_keeps_the_brush_and_works_again);
   RUN_TEST(test_keys_held_since_before_paint_started_neither_erase_nor_clear);
+  RUN_TEST(test_picture_is_the_same_after_sleep);
   RUN_TEST(test_press_that_wakes_the_toy_neither_erases_nor_clears);
   RUN_TEST(test_key_held_into_sleep_is_done_when_it_is_released);
   RUN_TEST(test_opening_the_menu_undoes_what_holding_a_corner_did);

@@ -99,7 +99,7 @@ void Toy::acceptChange(uint8_t key, uint32_t now) {
 }
 
 void Toy::startFadeIfDue(uint32_t now) {
-  if (!sleep_.beginIfDue(now)) return;
+  if (!sleep_.beginIfDue(now, modes_[currentIndex_]->sleepWait())) return;
   ignoresPresses_ = true;
   updateModeOrMenu(sleep_.modeTime(now));
 }

@@ -35,7 +35,7 @@ The toy remembers your game, the brightness and your best scores when you switch
 
 ## When you put it down
 
-After two minutes without a press, the real toy fades out and goes to sleep. Press any key to wake it up. That press does nothing else, and your game goes on exactly where it was. The browser version never goes dark.
+After two minutes without a press, or ten in Paint, the real toy fades out and goes to sleep. Press any key to wake it up. That press does nothing else, and your game goes on exactly where it was. The browser version never goes dark.
 
 On the battery or a plain charger, its processor stops as well, so that the battery lasts longer. The small lights under the keys still use some power even when they are dark, so for longer breaks, use the switch.
 

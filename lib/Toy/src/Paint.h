@@ -25,11 +25,16 @@ class Paint : public Mode {
   static const uint32_t COLOR_STEP_MS = 100;    // from one color to the next
   static const uint32_t SHOW_COLORS_MS = 1000;  // from the start until dark
 
+  // How long after the last press the toy goes to Sleep. Longer than in other
+  // Modes, so that the player can look at the Picture for a while.
+  static const uint32_t SLEEP_WAIT_MS = 10 * 60 * 1000;
+
   void start(ModeContext &context) override;
   void update(ModeContext &context) override;
   void keyPressed(uint8_t key, ModeContext &context) override;
   void keyReleased(uint8_t key, ModeContext &context) override;
   void menuOpening(ModeContext &context) override;
+  uint32_t sleepWait() const override { return SLEEP_WAIT_MS; }
 
  private:
   // Does what holding Keys has led to by now.

@@ -9,7 +9,8 @@
 // go on or stop during Sleep.
 class Sleep {
  public:
-  // How long after the last press the lights start to fade.
+  // How long after the last press the lights start to fade, unless the Mode
+  // asks for another time.
   static const uint32_t WAIT_MS = 120000;
 
   // How long they take until they are dark.
@@ -45,11 +46,12 @@ class Sleep {
     return (isAwake() ? now : fadingSince_) - stoodStillFor_;
   }
 
-  // Starts the fade if it is due, and returns whether it does.
-  bool beginIfDue(uint32_t now) {
-    if (!isOn_ || !isAwake() || now - waitingSince_ < WAIT_MS) return false;
+  // Starts the fade if it is due this long after the last press, and returns
+  // whether it does.
+  bool beginIfDue(uint32_t now, uint32_t wait) {
+    if (!isOn_ || !isAwake() || now - waitingSince_ < wait) return false;
     state_ = State::FADING;
-    fadingSince_ = waitingSince_ + WAIT_MS;
+    fadingSince_ = waitingSince_ + wait;
     return true;
   }
 
