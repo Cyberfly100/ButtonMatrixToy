@@ -19,8 +19,7 @@ struct Settings {
   // Of each Mode in order. 0 if it has none, be it yet or because it keeps no
   // score.
   uint8_t bestScores[BEST_SCORES];
-  // Not kept by the firmware and the Simulator yet, so it is dark there.
-  Picture picture;
+  Picture picture;  // colors that do not exist count as dark
 };
 
 // The hardware-independent core of the toy: Key events and the current time
@@ -33,6 +32,10 @@ class Toy {
 
   // How long a Key's contact may bounce after it was pressed or released.
   static const uint32_t DEBOUNCE_MS = 30;
+
+  // How long the Picture has to stay the same before it is saved, so that a
+  // player who goes on painting does not wear the memory.
+  static const uint32_t PICTURE_SAVE_MS = 10000;
 
   // Stands for the absence of a Mode number, as those start at 1.
   static const uint8_t NO_MODE = 0;
@@ -81,8 +84,9 @@ class Toy {
   }
 
   // Returns whether there is something to save, and if so, sets it. That is once
-  // after the Menu has closed with another Mode or Brightness than before, and
-  // once per new Best Score.
+  // after the Menu has closed with another Mode or Brightness than before, once
+  // per new Best Score, and once the Picture has stayed different from the saved
+  // one for PICTURE_SAVE_MS, or the Menu opens or the toy falls asleep earlier.
   bool takeSaveRequest(Settings &toSave);
 
  private:
@@ -121,6 +125,13 @@ class Toy {
   void choose(uint8_t key, uint32_t modeTime);
   void requestSaveIfChanged();
   void requestBestScoreSaveIfNew();
+  // To be called with the Picture from before each call of the Mode that may
+  // have changed it.
+  void notePictureChange(const Picture &before, uint32_t modeTime);
+  void requestPictureSaveIfDue(uint32_t modeTime);
+  void requestPictureSaveIfChanged();
+  // Every save goes through this, so that none brings back an old Picture.
+  void requestSave();
   void closeMenuIfTimedOut(uint32_t modeTime);
 
   Mode *const *modes_;
@@ -130,8 +141,9 @@ class Toy {
   Settings saved_ = {NO_MODE, NO_BRIGHTNESS, {}, {}};  // or about to be
   bool saveRequested_ = false;
   BestScore bestScore_{0};  // of the current Mode
-  // As it is now. The one in `saved_` is as it was at the start.
-  Picture picture_ = {};
+  Picture picture_ = {};  // as it is now, unlike the one in `saved_`
+  // In `modeTime`. Only matters while the Picture differs from the saved one.
+  uint32_t pictureChangedAt_ = 0;
 
   // One bit per Key. A Key settles for DEBOUNCE_MS after an accepted change.
   KeySet reported_ = 0;  // down according to the latest event

@@ -124,8 +124,12 @@ void Toy::handlePress(uint8_t key, uint32_t modeTime) {
     return;
   }
 
+  // Even if no update came in time, so that it is saved without this press.
+  requestPictureSaveIfDue(modeTime);
+  const Picture before = picture_;
   ModeContext context = contextAt(modeTime);
   modes_[currentIndex_]->keyPressed(key, context);
+  notePictureChange(before, modeTime);
   if (isCorner(key) && allCornersDown) openMenu(modeTime);
 }
 
@@ -146,8 +150,11 @@ void Toy::update(uint32_t now) {
     updateModeOrMenu(sleep_.modeTime(now));
   } else {
     sleep_.updateFade(now);
-    // Even if its score screen is not due yet, as the battery may run out.
-    if (sleep_.isAsleep()) requestBestScoreSaveIfNew();
+    // Even if they are not due yet, as the battery may run out.
+    if (sleep_.isAsleep()) {
+      requestBestScoreSaveIfNew();
+      requestPictureSaveIfChanged();
+    }
   }
 }
 
@@ -157,8 +164,11 @@ void Toy::updateModeOrMenu(uint32_t modeTime) {
     drawMenu(modeTime);
     return;
   }
+  const Picture before = picture_;
   ModeContext context = contextAt(modeTime);
   modes_[currentIndex_]->update(context);
+  notePictureChange(before, modeTime);
+  requestPictureSaveIfDue(modeTime);
   // Not before, as saving would interrupt the animation of the Mistake or the
   // celebration.
   if (bestScore_.isScreenDue(modeTime)) requestBestScoreSaveIfNew();
@@ -180,13 +190,32 @@ void Toy::requestSaveIfChanged() {
   if (mode == saved_.mode && brightness_ == saved_.brightness) return;
   saved_.mode = mode;
   saved_.brightness = brightness_;
-  saveRequested_ = true;
+  requestSave();
 }
 
 void Toy::requestBestScoreSaveIfNew() {
   uint8_t &saved = saved_.bestScores[currentIndex_];
   if (bestScore_.value() == saved) return;
   saved = bestScore_.value();
+  requestSave();
+}
+
+void Toy::notePictureChange(const Picture &before, uint32_t modeTime) {
+  if (!(picture_ == before)) pictureChangedAt_ = modeTime;
+}
+
+void Toy::requestPictureSaveIfDue(uint32_t modeTime) {
+  if (modeTime - pictureChangedAt_ >= PICTURE_SAVE_MS) {
+    requestPictureSaveIfChanged();
+  }
+}
+
+void Toy::requestPictureSaveIfChanged() {
+  if (!(picture_ == saved_.picture)) requestSave();
+}
+
+void Toy::requestSave() {
+  saved_.picture = picture_;
   saveRequested_ = true;
 }
 
@@ -208,6 +237,8 @@ void Toy::startCurrentMode(uint32_t modeTime) {
 void Toy::openMenu(uint32_t modeTime) {
   ModeContext context = contextAt(modeTime);
   modes_[currentIndex_]->menuOpening(context);
+  // Only now, as that took back the presses for the Menu.
+  requestPictureSaveIfChanged();
   requestBestScoreSaveIfNew();  // as the Mode will not go on
   menu_ = Menu::AWAITING_RELEASE;
   menuShownSince_ = modeTime;

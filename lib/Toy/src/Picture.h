@@ -17,4 +17,11 @@ struct Picture {
     }
     return true;
   }
+
+  bool operator==(const Picture &other) const {
+    for (uint8_t key = 0; key < KEY_COUNT; key++) {
+      if (keys[key] != other.keys[key]) return false;
+    }
+    return true;
+  }
 };

@@ -201,17 +201,6 @@ void test_colors_that_do_not_exist_are_dark() {
   checkPicture({{0, RED}, {1, RED}}, t);
 }
 
-void test_picture_requests_no_save() {
-  PaintToy t;
-  Settings toSave;
-  t.paint(1, 2);
-  t.wait(60000);
-  t.openMenu();
-  t.wait(Toy::MENU_TIMEOUT_MS);
-  checkPicture({{1, ORANGE}}, t);
-  TEST_ASSERT_FALSE(t.toy.takeSaveRequest(toSave));
-}
-
 void test_opening_the_menu_leaves_the_corners_as_they_were() {
   uint8_t order[] = {0, 3, 12, 15};
   do {
@@ -406,7 +395,6 @@ int main() {
   RUN_TEST(test_brush_is_red_whenever_paint_starts);
   RUN_TEST(test_paint_shows_the_picture_of_the_settings);
   RUN_TEST(test_colors_that_do_not_exist_are_dark);
-  RUN_TEST(test_picture_requests_no_save);
   RUN_TEST(test_opening_the_menu_leaves_the_corners_as_they_were);
   RUN_TEST(test_cancelling_the_menu_leaves_the_corners_as_they_were);
   RUN_TEST(test_keys_painted_while_the_menu_opens_keep_their_colors);
