@@ -21,6 +21,9 @@ class RainbowLooks {
   uint8_t takeFrom(uint8_t start, float minimumDistance, uint8_t *taken,
                    uint8_t limit) const;
 
+  // Takes this many colors in the same way, and as far apart as that allows.
+  void takeFarthestFrom(uint8_t start, uint8_t *taken, uint8_t count) const;
+
  private:
   ColorLook looks_[RAINBOW_COLORS];
 };
