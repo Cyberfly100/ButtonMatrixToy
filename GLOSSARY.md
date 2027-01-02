@@ -143,7 +143,7 @@ A green Key the player has to press before it goes dark. Each one pressed in tim
 _Avoid_: Target, which belongs to Spot
 
 **Trap**:
-A red Key the player must not press. Left alone, it goes dark without consequences. Later in a Run, some Moles turn into Traps while they are lit.
+A red Key the player must not press. Left alone, it goes dark without consequences.
 _Avoid_: Bomb, decoy
 
 **Escape**:

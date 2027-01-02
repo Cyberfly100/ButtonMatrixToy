@@ -21,11 +21,6 @@ static const uint32_t REST_MS = 500;
 static const uint8_t HITS_WITHOUT_TRAPS = 10;
 static const double HIGHEST_TRAP_SHARE = 0.5;
 static const uint8_t MAXIMUM_LIT = 9;
-static const uint8_t HITS_WITHOUT_TURNS = 40;
-static const double HIGHEST_TURN_SHARE = 0.2;
-static const double EARLIEST_TURN = 0.35;  // of the time it stays lit
-static const double LATEST_TURN = 0.65;
-static const uint32_t TURN_GRACE_MS = 200;  // for a hit after a Mole turned
 static const uint32_t HIT_FLASH_MS = 150;
 static const uint32_t FIRST_GLOW_MS = 150;
 static const uint32_t SECOND_GLOW_MS = 300;
@@ -139,8 +134,7 @@ inline uint8_t letEscape(WhackToy &t, uint8_t escapes = 3) {
   for (uint16_t waited = 0; !t.isOver(); waited++) {
     TEST_ASSERT_LESS_THAN_UINT16_MESSAGE(20000, waited, "the Run goes on");
     for (uint8_t i = 0; i < KEY_COUNT; i++) {
-      // Those that turn into Traps do not escape.
-      if (wasMole[i] && !t.isLit(i) && count < escapes) {
+      if (wasMole[i] && !t.isMole(i) && count < escapes) {
         latest = i;
         count++;
       }

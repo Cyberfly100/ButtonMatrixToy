@@ -452,15 +452,15 @@ void test_traps_keep_dimming_while_dark_keys_glow() {
     const uint8_t hits = 100;
     playTo(t, hits);
     uint32_t litUpAt[KEY_COUNT] = {};
-    bool wasLit[KEY_COUNT];
-    for (uint8_t i = 0; i < KEY_COUNT; i++) wasLit[i] = t.isLit(i);
+    bool wasTrap[KEY_COUNT];
+    for (uint8_t i = 0; i < KEY_COUNT; i++) wasTrap[i] = t.isTrap(i);
     // Nothing is hit from here on, so that Moles escape while Traps are lit.
     while (!t.isOver()) {
       bool glows = false;
       for (const Color &color : t.toy.frame().keys) glows |= color == GLOW;
       for (uint8_t i = 0; i < KEY_COUNT; i++) {
-        if (t.isLit(i) && !wasLit[i]) litUpAt[i] = t.now;
-        wasLit[i] = t.isLit(i);
+        if (t.isTrap(i) && !wasTrap[i]) litUpAt[i] = t.now;
+        wasTrap[i] = t.isTrap(i);
         // Those from before are not checked, as they have other lit times.
         if (!glows || !t.isTrap(i) || litUpAt[i] == 0) continue;
         assertSimilarColor(
@@ -471,81 +471,6 @@ void test_traps_keep_dimming_while_dark_keys_glow() {
     }
   }
   TEST_ASSERT_GREATER_THAN_UINT32(1000, checked);
-}
-
-void test_some_moles_turn_into_traps_later_in_a_run() {
-  for (uint8_t hits : {HITS_WITHOUT_TURNS, uint8_t(100), uint8_t(MOLES - 1)}) {
-    static const uint16_t RUNS = 300;
-    uint16_t turned = 0;
-    for (uint32_t seed = 0; seed < RUNS; seed++) {
-      WhackToy t(seed);
-      playTo(t, hits);
-      const uint8_t mole = t.waitForMole();
-      const uint32_t litMs = litMsAfter(hits);
-      bool isTrap = false;
-      for (uint32_t elapsed = 0; elapsed < litMs; elapsed++) {
-        if (t.isTrap(mole) && !isTrap) {
-          isTrap = true;
-          turned++;
-          TEST_ASSERT_TRUE(elapsed >= floor(EARLIEST_TURN * litMs));
-          TEST_ASSERT_TRUE(elapsed <= ceil(LATEST_TURN * litMs));
-        }
-        // It keeps dimming, and does not turn back.
-        assertSimilarColor(dimmed(isTrap ? TRAP : MOLE, elapsed, litMs),
-                           t.key(mole));
-        t.wait(1);
-      }
-      TEST_ASSERT_FALSE(t.isLit(mole));
-    }
-    const double share = HIGHEST_TURN_SHARE * (hits - HITS_WITHOUT_TURNS) /
-                         (MOLES - 1 - HITS_WITHOUT_TURNS);
-    TEST_ASSERT_TRUE_MESSAGE(fabs(turned - RUNS * share) <=
-                                 4 * sqrt(RUNS * share * (1 - share)),
-                             "the share of Moles that turn");
-  }
-}
-
-// Hits every Mole as late as it can still turn, until one does right now.
-// Returns its Key.
-static uint8_t playToATurn(WhackToy &t) {
-  uint8_t hits = 100;
-  playTo(t, hits);
-  uint32_t hitAt[KEY_COUNT] = {};
-  bool wasMole[KEY_COUNT] = {};
-  while (hits < MOLES - 1) {
-    for (uint8_t i = 0; i < KEY_COUNT; i++) {
-      if (wasMole[i] && t.isTrap(i)) return i;
-      if (t.isMole(i) && !wasMole[i]) {
-        hitAt[i] = t.now + lround(LATEST_TURN * litMsAfter(hits)) + 2;
-      }
-      wasMole[i] = t.isMole(i);
-      if (!wasMole[i] || t.now < hitAt[i]) continue;
-      t.tap(i);
-      hits++;
-      wasMole[i] = false;
-    }
-    t.wait(1);
-  }
-  TEST_FAIL_MESSAGE("no Mole turns");
-  return KEY_COUNT;
-}
-
-void test_mole_that_turned_can_be_hit_for_another_200_ms() {
-  for (uint32_t seed = 0; seed < 10; seed++) {
-    for (uint32_t late : {0u, 1u, TURN_GRACE_MS - 1}) {
-      WhackToy t(seed);
-      const uint8_t turned = playToATurn(t);
-      if (late > 0) t.wait(late);
-      TEST_ASSERT_TRUE(t.isTrap(turned));
-      t.tap(turned);
-      checkBrightWhite(t.key(turned));
-    }
-    WhackToy t(seed);
-    const uint8_t turned = playToATurn(t);
-    t.wait(TURN_GRACE_MS);
-    t.tap(turned);
-    checkMistakeDisplay(t, turned, TRAP);
-  }
 }
 
 void test_pressed_trap_ends_the_run_and_blinks_red() {
@@ -774,8 +699,6 @@ int main() {
   RUN_TEST(test_traps_get_more_common_after_the_first_hits);
   RUN_TEST(test_trap_left_alone_dims_like_a_mole_and_has_no_consequences);
   RUN_TEST(test_traps_keep_dimming_while_dark_keys_glow);
-  RUN_TEST(test_some_moles_turn_into_traps_later_in_a_run);
-  RUN_TEST(test_mole_that_turned_can_be_hit_for_another_200_ms);
   RUN_TEST(test_pressed_trap_ends_the_run_and_blinks_red);
   RUN_TEST(test_pressing_dark_and_flashing_keys_has_no_effect);
   RUN_TEST(test_it_does_not_matter_how_often_the_toy_is_updated);
