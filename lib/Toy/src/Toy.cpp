@@ -40,6 +40,7 @@ void Toy::start(uint32_t now, const Settings &saved) {
   reported_ = 0;
   down_ = 0;
   settling_ = 0;
+  sleep_.restartWait(now);
   startCurrentMode(now);
 }
 
@@ -84,6 +85,7 @@ void Toy::acceptChange(uint8_t key, uint32_t now) {
   changedAt_[key] = now;
   closeMenuIfTimedOut(now);
   if (down_ & keyBit(key)) {
+    sleep_.restartWait(now);
     handlePress(key, now);
   } else {
     handleRelease(key, now);
@@ -120,6 +122,8 @@ void Toy::handleRelease(uint8_t key, uint32_t now) {
 
 void Toy::update(uint32_t now) {
   endSettling(now);
+  sleep_.beginIfDue(now);
+  sleep_.updateFade(now);
   closeMenuIfTimedOut(now);
   if (menu_ != Menu::CLOSED) {
     drawMenu(now);
@@ -132,7 +136,9 @@ void Toy::update(uint32_t now) {
   if (bestScore_.isScreenDue(now)) requestBestScoreSaveIfNew();
 }
 
-float Toy::brightness() const { return BRIGHTNESSES[brightness_ - 1]; }
+float Toy::brightness() const {
+  return BRIGHTNESSES[brightness_ - 1] * sleep_.level();
+}
 
 bool Toy::takeSaveRequest(Settings &toSave) {
   if (!saveRequested_) return false;

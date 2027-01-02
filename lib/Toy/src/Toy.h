@@ -6,6 +6,7 @@
 #include "KeySet.h"
 #include "Mode.h"
 #include "RandomSource.h"
+#include "Sleep.h"
 
 // What the toy remembers through power loss.
 struct Settings {
@@ -52,14 +53,22 @@ class Toy {
   // and at full Brightness if they do not exist.
   void start(uint32_t now,
              const Settings &saved = {NO_MODE, NO_BRIGHTNESS, {}});
+  // Lets the toy go to Sleep, which it otherwise never does. To be called before
+  // the first update.
+  void turnOnSleep() { sleep_.turnOn(); }
+
   void keyPressed(uint8_t key, uint32_t now);
   void keyReleased(uint8_t key, uint32_t now);
   void update(uint32_t now);
 
   // At full Brightness; whoever shows it has to dim it.
   const Frame &frame() const { return frame_; }
-  // How much of each channel to show, up to 1.
+  // How much of each channel to show, up to 1. Falls to 0 as the toy goes to
+  // Sleep.
   float brightness() const;
+
+  // Whether the lights are dark and stay so until a Key is pressed.
+  bool isAsleep() const { return sleep_.isAsleep(); }
 
   // Returns whether there is something to save, and if so, sets it. That is once
   // after the Menu has closed with another Mode or Brightness than before, and
@@ -107,6 +116,8 @@ class Toy {
   KeySet down_ = 0;      // as accepted, which is all the rest of the Toy sees
   KeySet settling_ = 0;
   uint32_t changedAt_[KEY_COUNT] = {};  // when the latest change was accepted
+
+  Sleep sleep_;
 
   Menu menu_ = Menu::CLOSED;
   uint32_t menuShownSince_ = 0;
