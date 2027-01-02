@@ -40,6 +40,7 @@ void Toy::start(uint32_t now, const Settings &saved) {
   reported_ = 0;
   down_ = 0;
   settling_ = 0;
+  ignoresPresses_ = false;
   sleep_.restartWait(now);
   startCurrentMode(now);
 }
@@ -57,6 +58,7 @@ void Toy::keyReported(uint8_t key, bool down, uint32_t now) {
     reported_ |= keyBit(key);
   } else {
     reported_ &= ~keyBit(key);
+    countPressesIfAllReleased();
   }
   if ((reported_ ^ down_) & ~settling_ & keyBit(key)) acceptChange(key, now);
 }
@@ -80,6 +82,7 @@ void Toy::endSettling(uint32_t now) {
 }
 
 void Toy::acceptChange(uint8_t key, uint32_t now) {
+  goToSleepIfDue(now);
   down_ ^= keyBit(key);
   settling_ |= keyBit(key);
   changedAt_[key] = now;
@@ -89,10 +92,22 @@ void Toy::acceptChange(uint8_t key, uint32_t now) {
     handlePress(key, now);
   } else {
     handleRelease(key, now);
+    countPressesIfAllReleased();
   }
 }
 
+void Toy::goToSleepIfDue(uint32_t now) {
+  if (sleep_.beginIfDue(now)) ignoresPresses_ = true;
+}
+
+void Toy::countPressesIfAllReleased() {
+  // A press that is still put off began while another Key was down, so it does
+  // not count either.
+  if (sleep_.isAwake() && !(down_ | reported_)) ignoresPresses_ = false;
+}
+
 void Toy::handlePress(uint8_t key, uint32_t now) {
+  if (ignoresPresses_) return;
   const bool allCornersDown = (down_ & ALL_CORNERS) == ALL_CORNERS;
   if (menu_ == Menu::AWAITING_RELEASE) return;
   if (menu_ == Menu::OPEN) {
@@ -122,7 +137,7 @@ void Toy::handleRelease(uint8_t key, uint32_t now) {
 
 void Toy::update(uint32_t now) {
   endSettling(now);
-  sleep_.beginIfDue(now);
+  goToSleepIfDue(now);
   sleep_.updateFade(now);
   closeMenuIfTimedOut(now);
   if (menu_ != Menu::CLOSED) {

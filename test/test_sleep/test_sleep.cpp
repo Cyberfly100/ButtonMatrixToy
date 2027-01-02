@@ -130,6 +130,195 @@ void test_falling_asleep_survives_the_clock_wrapping_around() {
   }
 }
 
+// From the last press until a moment at which a press only wakes the toy: as
+// the fade starts, during it, as it ends, and long after.
+static const uint32_t WAKING_TIMES[] = {WAIT_MS, WAIT_MS + FADE_MS / 2,
+                                        WAIT_MS + FADE_MS, 50 * WAIT_MS};
+
+void test_waking_press_brings_the_lights_back_at_once_and_does_not_count() {
+  for (uint8_t level = 1; level <= FULL; level++) {
+    for (uint32_t time : WAKING_TIMES) {
+      SleepyToy t(0, level);
+      t.press(5);
+      t.settle();
+      t.release(5);
+      t.wait(time - Toy::DEBOUNCE_MS);
+      t.press(6);
+      assertLit(t, level);
+      t.wait(0);
+      assertLit(t, level);
+      assertPlaying(1, 1, t);
+      t.settle();
+      t.release(6);
+      t.settle();
+      t.press(6);
+      assertPlaying(1, 2, t);
+    }
+  }
+}
+
+void test_waking_press_restarts_the_wait() {
+  for (uint32_t time : WAKING_TIMES) {
+    SleepyToy t;
+    t.wait(time);
+    t.press(6);
+    checkFadeStartsIn(WAIT_MS, t);
+  }
+}
+
+void test_press_that_comes_before_a_late_update_only_wakes_the_toy() {
+  for (uint32_t time : WAKING_TIMES) {
+    SleepyToy t;
+    t.now += time;
+    t.press(5);
+    assertPlaying(1, 0, t);
+    checkFadeStartsIn(WAIT_MS, t);
+  }
+  SleepyToy t;
+  t.now += WAIT_MS - 1;  // just in time
+  t.press(5);
+  assertPlaying(1, 1, t);
+}
+
+void test_put_off_press_counts_if_it_is_accepted_before_the_fade() {
+  for (bool inTime : {true, false}) {
+    SleepyToy t;
+    t.wait(WAIT_MS - Toy::DEBOUNCE_MS - 10);
+    t.press(5);
+    t.wait(WAIT_MS - Toy::DEBOUNCE_MS - (inTime ? 1 : 0));
+    t.release(5);
+    t.press(5);  // accepted once the Key has settled
+    t.wait(1000);
+    assertLit(t);
+    assertPlaying(1, inTime ? 2 : 1, t);
+  }
+}
+
+void test_no_press_counts_until_all_keys_are_released() {
+  SleepyToy t;
+  t.press(0);  // stays down while the toy sleeps
+  t.wait(WAIT_MS + FADE_MS);
+  t.press(5);
+  t.press(6);
+  t.settle();
+  t.release(5);
+  t.release(6);
+  t.settle();
+  t.press(5);  // while the first Key is still down
+  t.settle();
+  assertPlaying(1, 1, t);
+  t.release(0);
+  t.settle();
+  t.press(6);
+  assertPlaying(1, 1, t);
+  t.settle();
+  t.release(5);
+  t.release(6);
+  t.settle();
+  t.press(6);
+  assertPlaying(1, 2, t);
+}
+
+void test_keys_released_during_sleep_need_no_further_release() {
+  SleepyToy t;
+  t.press(0);
+  t.wait(WAIT_MS + FADE_MS);
+  t.release(0);
+  t.wait(1000);
+  t.press(5);
+  t.settle();
+  t.release(5);
+  t.press(6);
+  assertPlaying(1, 2, t);
+}
+
+void test_presses_without_effect_after_waking_restart_the_wait() {
+  SleepyToy t;
+  t.press(0);
+  t.wait(WAIT_MS + FADE_MS);
+  t.press(5);
+  t.wait(1000);
+  t.press(6);
+  checkFadeStartsIn(WAIT_MS, t);
+  t.wait(FADE_MS);
+  t.press(7);
+  assertPlaying(1, 1, t);  // after falling asleep without all released
+}
+
+void test_releasing_a_key_does_not_wake_the_toy() {
+  SleepyToy t;
+  t.press(5);
+  t.press(6);
+  t.wait(WAIT_MS + FADE_MS / 2);
+  const float level = t.toy.brightness();
+  t.release(5);
+  t.wait(0);
+  TEST_ASSERT_EQUAL_FLOAT(level, t.toy.brightness());
+  t.wait(FADE_MS);
+  // Its contact bounces.
+  t.release(6);
+  t.wait(2);
+  t.press(6);
+  t.wait(2);
+  t.release(6);
+  assertAsleep(t);
+  t.wait(1000);
+  assertAsleep(t);
+}
+
+void test_contacts_that_bounce_while_the_toy_is_woken_press_nothing() {
+  for (uint32_t heldFor : {0u, 5u, 29u, 30u, 200u}) {
+    SleepyToy t;
+    t.wait(WAIT_MS + FADE_MS);
+    t.press(5);
+    t.wait(2);
+    t.release(5);
+    t.wait(2);
+    t.press(5);
+    t.wait(heldFor);
+    t.release(5);
+    t.wait(2);
+    t.press(5);
+    t.wait(2);
+    t.release(5);
+    t.wait(1000);
+    assertPlaying(1, 0, t);
+    t.press(5);
+    assertPlaying(1, 1, t);
+  }
+}
+
+void test_press_that_is_put_off_while_others_are_held_does_not_count() {
+  SleepyToy t;
+  t.wait(WAIT_MS + FADE_MS);
+  t.press(5);
+  t.press(6);
+  t.settle();
+  t.release(6);
+  t.wait(2);
+  t.press(6);  // put off, and the last other Key is released meanwhile
+  t.wait(2);
+  t.release(5);
+  t.wait(1000);
+  assertPlaying(1, 0, t);
+  t.release(6);
+  t.settle();
+  t.press(6);
+  assertPlaying(1, 1, t);
+}
+
+void test_waking_with_all_corners_does_not_open_the_menu() {
+  SleepyToy t;
+  t.press(0);
+  t.wait(WAIT_MS + FADE_MS);
+  for (uint8_t corner : {3, 12, 15}) t.press(corner);
+  t.wait(1000);
+  assertPlaying(1, 1, t);
+  t.releaseCorners();
+  t.openMenu();
+  TEST_ASSERT_TRUE(t.showsMenu());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_lights_fade_after_the_wait_and_then_the_toy_is_asleep);
@@ -140,5 +329,16 @@ int main() {
   RUN_TEST(test_toy_stays_asleep_however_much_time_goes_by);
   RUN_TEST(test_late_update_shows_what_is_due);
   RUN_TEST(test_falling_asleep_survives_the_clock_wrapping_around);
+  RUN_TEST(test_waking_press_brings_the_lights_back_at_once_and_does_not_count);
+  RUN_TEST(test_waking_press_restarts_the_wait);
+  RUN_TEST(test_press_that_comes_before_a_late_update_only_wakes_the_toy);
+  RUN_TEST(test_put_off_press_counts_if_it_is_accepted_before_the_fade);
+  RUN_TEST(test_no_press_counts_until_all_keys_are_released);
+  RUN_TEST(test_keys_released_during_sleep_need_no_further_release);
+  RUN_TEST(test_presses_without_effect_after_waking_restart_the_wait);
+  RUN_TEST(test_releasing_a_key_does_not_wake_the_toy);
+  RUN_TEST(test_contacts_that_bounce_while_the_toy_is_woken_press_nothing);
+  RUN_TEST(test_press_that_is_put_off_while_others_are_held_does_not_count);
+  RUN_TEST(test_waking_with_all_corners_does_not_open_the_menu);
   return UNITY_END();
 }

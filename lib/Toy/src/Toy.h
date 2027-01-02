@@ -89,6 +89,8 @@ class Toy {
   // never before anything already handled, and they are taken in that order.
   void endSettling(uint32_t now);
   void acceptChange(uint8_t key, uint32_t now);
+  void goToSleepIfDue(uint32_t now);
+  void countPressesIfAllReleased();
   void handlePress(uint8_t key, uint32_t now);
   void handleRelease(uint8_t key, uint32_t now);
 
@@ -118,6 +120,8 @@ class Toy {
   uint32_t changedAt_[KEY_COUNT] = {};  // when the latest change was accepted
 
   Sleep sleep_;
+  // From the start of the fade until all Keys are released after waking.
+  bool ignoresPresses_ = false;
 
   Menu menu_ = Menu::CLOSED;
   uint32_t menuShownSince_ = 0;
